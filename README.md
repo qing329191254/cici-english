@@ -47,6 +47,20 @@ flutter run
 
 App 默认 API：`http://120.27.15.145`（见 `app/lib/config/api_config.dart`）。
 
+### 苹果开发者认证用官网（GitHub Pages）
+
+仓库 `docs/` 目录为公司介绍 + 支持 + 协议的静态站（HTTPS）。启用方式：
+
+1. GitHub 仓库 → **Settings → Pages**
+2. Source 选 **Deploy from a branch**
+3. Branch 选 `master`，文件夹选 `/docs` → Save
+
+约 1 分钟后访问：
+
+`https://qing329191254.github.io/cici-english/`
+
+苹果账号认证的 Website 可填上述地址；备案域名就绪后再换成 `cicilongkou.cn`。
+
 ### iOS TestFlight（GitHub Actions）
 
 公开仓库可用 Actions 在云端 Mac 打 IPA 并上传 TestFlight：
