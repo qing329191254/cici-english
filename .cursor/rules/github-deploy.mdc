@@ -11,7 +11,11 @@ alwaysApply: true
 
 - Workflow：`.github/workflows/deploy-ecs.yml`（**Deploy ECS**）
 - 触发：push `master` 且改动了 `server/`、`website/`、`admin/`、`deploy/`；或 Actions 里手动 Run
-- 机制：CI 打 tar → **SCP 上传** → 服务器解压执行 `deploy/apply_release_tarball.sh` → `update.sh` 重启 `cici-api`；admin 在 CI `npm run build` 后覆盖 `/opt/cici-english/admin/`
+- **按路径分流（勿再改回全量每次）**：
+  - 只改 `admin/` → 只 build + 上传后台静态资源，**跳过**服务端 tar / 解压 / 重启 API
+  - 只改 `server/`、`website/`、`deploy/` → 只打 SCP 包并 apply，**跳过** admin build
+  - 两边都改、改了 workflow 本身、或手动 `workflow_dispatch` → 全量
+- 机制：有 backend 变更时 CI 打 tar → **SCP 上传** → 服务器解压执行 `deploy/apply_release_tarball.sh` → `update.sh` 重启 `cici-api`；有 admin 变更时 CI `npm run build` 后覆盖 `/opt/cici-english/admin/`
 - **禁止**让 ECS `git pull` / `curl raw.githubusercontent.com`（国内机器访问 GitHub 不稳定，曾因此失败）
 - 保留服务器：`server/.env`、`.venv`、`data/`
 - Secrets：`ECS_HOST`、`ECS_USER`、`ECS_SSH_PRIVATE_KEY`

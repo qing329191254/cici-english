@@ -6,6 +6,7 @@
 #   ECS_SSH_PRIVATE_KEY   能登录该机的私钥全文
 #
 # 说明：由 GitHub Actions 打包后 SCP 上传（ECS 无需访问 GitHub，适合国内网络）。
+# 按变更路径分流：只改 admin 时跳过服务端打包；只改 server/website/deploy 时跳过 admin build。
 
 name: Deploy ECS
 
@@ -32,8 +33,50 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect deploy targets
+        id: targets
+        run: |
+          set -euo pipefail
+          admin=false
+          backend=false
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            admin=true
+            backend=true
+          else
+            before="${{ github.event.before }}"
+            if [ -z "$before" ] || [ "$before" = "0000000000000000000000000000000000000000" ]; then
+              admin=true
+              backend=true
+            else
+              mapfile -t files < <(git diff --name-only "$before" "${{ github.sha }}")
+              for f in "${files[@]}"; do
+                case "$f" in
+                  admin/*) admin=true ;;
+                  server/*|website/*|deploy/*) backend=true ;;
+                  .github/workflows/deploy-ecs.yml)
+                    admin=true
+                    backend=true
+                    ;;
+                esac
+              done
+              # 未知路径 / 空 diff：保守全量
+              if [ "$admin" = false ] && [ "$backend" = false ]; then
+                admin=true
+                backend=true
+              fi
+            fi
+          fi
+
+          echo "admin=$admin" >> "$GITHUB_OUTPUT"
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          echo "Deploy targets: admin=$admin backend=$backend"
 
       - name: Setup Node
+        if: steps.targets.outputs.admin == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -41,6 +84,7 @@ jobs:
           cache-dependency-path: admin/package-lock.json
 
       - name: Build admin
+        if: steps.targets.outputs.admin == 'true'
         working-directory: admin
         run: |
           npm ci
@@ -48,6 +92,7 @@ jobs:
           test -f dist/index.html
 
       - name: Pack server website deploy
+        if: steps.targets.outputs.backend == 'true'
         run: |
           set -euo pipefail
           tar -czf /tmp/cici-release.tar.gz server website deploy
@@ -55,6 +100,7 @@ jobs:
           cp /tmp/cici-release.tar.gz cici-release.tar.gz
 
       - name: Upload release tarball
+        if: steps.targets.outputs.backend == 'true'
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.ECS_HOST }}
@@ -65,6 +111,7 @@ jobs:
           overwrite: true
 
       - name: Apply release on ECS
+        if: steps.targets.outputs.backend == 'true'
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.ECS_HOST }}
@@ -80,6 +127,7 @@ jobs:
             bash /tmp/cici-apply/deploy/apply_release_tarball.sh /tmp/cici-release.tar.gz
 
       - name: Upload admin dist
+        if: steps.targets.outputs.admin == 'true'
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.ECS_HOST }}
