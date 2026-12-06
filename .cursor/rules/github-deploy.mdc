@@ -1,0 +1,39 @@
+---
+description: GitHub 为源、Actions 部署 ECS / 打 IPA 的标准发版流程
+alwaysApply: true
+---
+
+# 发版与部署（GitHub 优先）
+
+代码以 GitHub 为准：`https://github.com/qing329191254/cici-english`（`master`）。改完先 commit + push，不要默认再靠本机反复 scp 当主流程。
+
+## 服务端 / 官网 / 运营后台 → ECS
+
+- Workflow：`.github/workflows/deploy-ecs.yml`（**Deploy ECS**）
+- 触发：push `master` 且改动了 `server/`、`website/`、`admin/`、`deploy/`；或 Actions 里手动 Run
+- 机制：CI 打 tar → **SCP 上传** → 服务器解压执行 `deploy/apply_release_tarball.sh` → `update.sh` 重启 `cici-api`；admin 在 CI `npm run build` 后覆盖 `/opt/cici-english/admin/`
+- **禁止**让 ECS `git pull` / `curl raw.githubusercontent.com`（国内机器访问 GitHub 不稳定，曾因此失败）
+- 保留服务器：`server/.env`、`.venv`、`data/`
+- Secrets：`ECS_HOST`、`ECS_USER`、`ECS_SSH_PRIVATE_KEY`
+- 只改 `app/`（Flutter）**不会**触发服务器部署
+
+## 安卓客户包
+
+- 打 APK → 运营后台上传 → 填版本号（如 `1.0.0`）→ App 内更新
+- 签名须长期固定；当前 release 仍可能用 debug 签名，换正式 keystore 前勿当永久客户渠道
+
+## iOS TestFlight
+
+- Workflow：`.github/workflows/ios-testflight.yml`（跑在 **GitHub macOS**，不经过 ECS）
+- 与国内服务器网络无关；需 ASC/证书类 Secrets（见 workflow 顶部注释）
+- 未配证书前不要指望能跑通
+
+## 域名备案后
+
+- Deploy Secrets 一般仍用 ECS IP，不必改
+- 需改：App `api_config.dart`、服务器 `.env` 的 `PUBLIC_BASE_URL` / `CORS_ORIGINS`，并重新出 App 包
+
+## 排障
+
+- Actions 红叉：先看失败步骤；SSH 通但旧流程挂 → 多半是 ECS 访 GitHub，应走 SCP 包
+- 本机推 GitHub 若代理 `127.0.0.1:7897` 挂掉：`git -c http.proxy= -c https.proxy= push`
