@@ -1,0 +1,9 @@
+---
+description: Pin server Python to 3.11
+alwaysApply: true
+---
+
+# Python 运行时
+
+- 后端 **固定 Python 3.11**（见 [`server/.python-version`](server/.python-version)）。
+- 完整 ECS 路径、后台目录、Nginx 约定见 [`ecs-deploy.mdc`](ecs-deploy.mdc)。

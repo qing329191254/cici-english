@@ -1,0 +1,22 @@
+---
+description: Flutter 确认弹窗必须用 App 自定义样式，禁止默认 AlertDialog
+alwaysApply: true
+---
+
+# Flutter 弹窗样式
+
+确认 / 提示弹窗 **禁止** 使用 Material 默认 `AlertDialog`（系统灰底、右下角 TextButton 那套）。
+
+统一参考个人资料页样式（如 [`mine_page.dart`](app/lib/pages/mine_page.dart) 里 `_LogoutConfirmDialog` / `_ClearCacheConfirmDialog`）：
+
+- `Dialog` + 白底 + `elevation: 0`
+- `insetPadding: EdgeInsets.symmetric(horizontal: 36)`
+- `RoundedRectangleBorder(borderRadius: BorderRadius.circular(24))`
+- 内边距约 `fromLTRB(24, 28, 24, 24)`
+- 标题居中：`fontSize 18` / `FontWeight.w800` / `AppTheme.ink`
+- 正文：`fontSize 14–15` / `FontWeight.w600` / `height 1.4–1.5`
+- 底部双按钮横排、等高约 46、圆角胶囊 `borderRadius: 999`
+  - 左侧：描边 `OutlinedButton`（确认/破坏性操作也可放左侧）
+  - 右侧：实心 `FilledButton`（`AppTheme.primary`，常为「再想想」/取消）
+
+新建确认弹窗时复制上述结构，不要另起一套默认对话框。

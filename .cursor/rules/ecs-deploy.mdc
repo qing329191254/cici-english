@@ -1,0 +1,54 @@
+---
+description: ECS 生产部署约定（API / 运营后台 / 路径）
+alwaysApply: true
+---
+
+# ECS 生产部署约定
+
+服务器：阿里云 ECS `120.27.15.145`（Alibaba Cloud Linux 3）  
+代码根目录：`/opt/cici-english`
+
+## Python / FastAPI
+
+- **固定 Python 3.11**（生产实测 `3.11.13`）。禁止用系统默认 `python3`（多为 3.6）。
+- 标记文件：[`server/.python-version`](server/.python-version)
+- 虚拟环境：`/opt/cici-english/server/.venv`
+- systemd 服务名：`cici-api`（监听 `127.0.0.1:8000`）
+- 公网：Nginx `:80` 反代 `/api`、`/docs`
+- 健康检查：http://120.27.15.145/api/v1/health
+- 更新 API：改代码后上传/同步到 `server/`，再 `bash deploy/update.sh` 或 `systemctl restart cici-api`
+
+## 运营后台（Vue）
+
+- **生产 URL**：http://120.27.15.145/admin/
+- **静态文件目录**：`/opt/cici-english/admin/`（上传的是 `admin/dist/*` 的内容，不是 dist 文件夹本身）
+- 生产 `base` 为 `/admin/`（见 [`admin/vite.config.ts`](admin/vite.config.ts)）
+- 同域调 API：生产构建用空的 `VITE_API_BASE_URL`（[`.env.production`](admin/.env.production)）
+- 一键部署：`powershell -File deploy/deploy-admin.ps1`
+- 手动：`cd admin && npm run build` → 覆盖上传到 `/opt/cici-english/admin/`
+
+## Nginx / 路由规划
+
+- `/api/`、`/docs` → FastAPI
+- `/admin/` → 运营后台静态资源
+- `/` → 预留给官网（当前为简单提示文本）
+- 配置文件：[`deploy/nginx.conf`](deploy/nginx.conf) → 服务器 `/etc/nginx/conf.d/cici-api.conf`
+- 安全组需放行 **TCP 22、80**（暂不强制 HTTPS）
+- **不用 Docker**（2C4G 单机起步）
+
+## 账号（部署种子）
+
+- 运营：`admin` / `admin123`（上线后应修改）
+- 测试学生：`1001` / `123456`
+- 测试老师：`2001` / `123456`
+
+## 对象存储 OSS
+
+- Bucket：`cici-english-media`
+- 地域：华北 1（青岛），与 ECS 同城
+- Endpoint：`https://oss-cn-qingdao.aliyuncs.com`
+- 存储类型：标准；权限：私有（用签名 URL 访问）
+- 代码封装：[`server/app/core/oss.py`](server/app/core/oss.py)
+- 环境变量：`OSS_ENDPOINT` / `OSS_BUCKET` / `OSS_ACCESS_KEY_ID` / `OSS_ACCESS_KEY_SECRET` / `OSS_PREFIX`
+- AccessKey 用 RAM 子账号，只写入服务器 `/opt/cici-english/server/.env`，禁止提交到 Git / 聊天
+- 改 `.env` 后执行：`systemctl restart cici-api`
