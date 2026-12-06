@@ -44,7 +44,7 @@
               {{
                 uploading
                   ? '上传中，大文件可能需要一两分钟…'
-                  : '上传后会自动填好下方下载链接（走服务器稳定地址）。'
+                  : '上传到服务器本地并覆盖旧包，下载链接走稳定地址（不经 OSS）。'
               }}
             </span>
           </div>
@@ -150,7 +150,7 @@ const platform = computed<AppPlatform>(() =>
 const pageHint = computed(() =>
   platform.value === 'ios'
     ? '苹果安装包仍在 App Store Connect 上传；本页只负责提醒用户去 TestFlight 更新。公开下载页：/download/'
-    : '可直接上传 APK，或粘贴外部下载链接。公开下载页会同步这里的链接：/download/',
+    : '可直接上传 APK（每次覆盖服务器上的同一文件），或粘贴外部下载链接。公开下载页：/download/',
 )
 
 const apkInput = ref<HTMLInputElement | null>(null)
