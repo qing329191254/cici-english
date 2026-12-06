@@ -1,0 +1,896 @@
+from __future__ import annotations
+
+import re
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Literal
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from sqlalchemy import case, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.avatar_util import resolve_avatar_preset, signed_avatar_url
+from app.api.deps import get_current_user, require_teacher
+from app.core import oss
+from app.db.models import (
+    Homework,
+    HomeworkProgress,
+    HomeworkSpeakReviewStatus,
+    HomeworkSpeakSubmission,
+    HomeworkWord,
+    PointsLedger,
+    User,
+    UserRole,
+)
+from app.db.session import get_db
+from app.schemas.homework import (
+    HomeworkCreate,
+    HomeworkOut,
+    HomeworkRecipientOut,
+    TeacherHomeworkCountsOut,
+    TeacherHomeworkListOut,
+    TeacherHomeworkSummaryOut,
+)
+from app.schemas.homework_modes import ALL_HOMEWORK_MODES, modes_or_all, normalize_modes
+from app.schemas.homework_speak import (
+    HomeworkSpeakSubmissionOut,
+    TeacherReviewOut,
+    TeacherReviewSubmit,
+)
+from app.schemas.words import WordEntryOut
+
+teacher_router = APIRouter(prefix="/teacher/homework", tags=["teacher-homework"])
+student_router = APIRouter(prefix="/homework", tags=["homework"])
+teacher_reviews_router = APIRouter(prefix="/teacher/reviews", tags=["teacher-reviews"])
+
+_DONE_RECENT_DAYS = 30
+
+
+async def _recipients_for(
+    db: AsyncSession, homework_id: int
+) -> list[HomeworkRecipientOut]:
+    rows = list(
+        (
+            await db.execute(
+                select(HomeworkProgress, User)
+                .join(User, User.id == HomeworkProgress.student_id)
+                .where(HomeworkProgress.homework_id == homework_id)
+                .order_by(User.id)
+            )
+        ).all()
+    )
+    out: list[HomeworkRecipientOut] = []
+    for prog, student in rows:
+        out.append(
+            HomeworkRecipientOut(
+                student_id=student.id,
+                username=student.username,
+                nickname=(student.nickname or student.username).strip() or student.username,
+                done=bool(prog.done),
+                avatar_id=resolve_avatar_preset(student),
+                avatar_url=signed_avatar_url(student.avatar_key),
+                allowed_modes=modes_or_all(prog.allowed_modes),
+            )
+        )
+    return out
+
+
+async def _homework_out(
+    db: AsyncSession,
+    row: Homework,
+    *,
+    student_id: int | None = None,
+    include_recipients: bool = True,
+) -> HomeworkOut:
+    words = list(
+        (
+            await db.execute(
+                select(HomeworkWord)
+                .where(HomeworkWord.homework_id == row.id)
+                .order_by(HomeworkWord.sort_order, HomeworkWord.id)
+            )
+        ).scalars().all()
+    )
+    recipients: list[HomeworkRecipientOut] = []
+    done: bool | None = None
+    allowed_modes: list[str] = list(ALL_HOMEWORK_MODES)
+    if include_recipients:
+        recipients = await _recipients_for(db, row.id)
+        if student_id is not None:
+            match = next((r for r in recipients if r.student_id == student_id), None)
+            done = bool(match.done) if match else False
+            if match is not None:
+                allowed_modes = list(match.allowed_modes)
+    elif student_id is not None:
+        prog = (
+            await db.execute(
+                select(HomeworkProgress).where(
+                    HomeworkProgress.homework_id == row.id,
+                    HomeworkProgress.student_id == student_id,
+                )
+            )
+        ).scalar_one_or_none()
+        done = bool(prog.done) if prog else False
+        if prog is not None:
+            allowed_modes = modes_or_all(prog.allowed_modes)
+    return HomeworkOut(
+        id=row.id,
+        teacher_id=row.teacher_id,
+        title=row.title,
+        subtitle=row.subtitle or "",
+        class_name=row.class_name,
+        created_at=row.created_at,
+        words=[WordEntryOut.model_validate(w) for w in words],
+        done=done,
+        recipients=recipients,
+        allowed_modes=allowed_modes,
+    )
+
+
+async def _get_teacher_homework(db: AsyncSession, hw_id: int, teacher: User) -> Homework:
+    row = (await db.execute(select(Homework).where(Homework.id == hw_id))).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="作业不存在")
+    if teacher.role != UserRole.admin and row.teacher_id != teacher.id:
+        raise HTTPException(status_code=403, detail="无权操作此作业")
+    return row
+
+
+def _progress_agg_subq():
+    return (
+        select(
+            HomeworkProgress.homework_id.label("homework_id"),
+            func.count().label("recipient_count"),
+            func.coalesce(
+                func.sum(case((HomeworkProgress.done.is_(True), 1), else_=0)),
+                0,
+            ).label("completed_count"),
+        )
+        .group_by(HomeworkProgress.homework_id)
+        .subquery()
+    )
+
+
+def _word_agg_subq():
+    return (
+        select(
+            HomeworkWord.homework_id.label("homework_id"),
+            func.count().label("word_count"),
+        )
+        .group_by(HomeworkWord.homework_id)
+        .subquery()
+    )
+
+
+def _pending_agg_subq():
+    return (
+        select(
+            HomeworkSpeakSubmission.homework_id.label("homework_id"),
+            func.count().label("pending_review_count"),
+        )
+        .where(HomeworkSpeakSubmission.status == HomeworkSpeakReviewStatus.pending)
+        .group_by(HomeworkSpeakSubmission.homework_id)
+        .subquery()
+    )
+
+
+def _teacher_hw_scope(teacher: User):
+    if teacher.role == UserRole.admin:
+        return None
+    return Homework.teacher_id == teacher.id
+
+
+def _is_done_expr(recipient_count, completed_count):
+    return (recipient_count > 0) & (completed_count >= recipient_count)
+
+
+def _is_active_expr(recipient_count, completed_count):
+    return (recipient_count == 0) | (completed_count < recipient_count)
+
+
+async def _modes_summary_by_homework(
+    db: AsyncSession, homework_ids: list[int]
+) -> dict[int, list[str]]:
+    """各作业收件人 allowed_modes 的并集（保持固定顺序）。"""
+    if not homework_ids:
+        return {}
+    rows = list(
+        (
+            await db.execute(
+                select(
+                    HomeworkProgress.homework_id,
+                    HomeworkProgress.allowed_modes,
+                ).where(HomeworkProgress.homework_id.in_(homework_ids))
+            )
+        ).all()
+    )
+    buckets: dict[int, set[str]] = {}
+    for hw_id, stored in rows:
+        hid = int(hw_id)
+        bucket = buckets.setdefault(hid, set())
+        for key in modes_or_all(stored):
+            bucket.add(key)
+    return {
+        hid: [m for m in ALL_HOMEWORK_MODES if m in modes]
+        for hid, modes in buckets.items()
+    }
+
+
+async def _teacher_homework_counts(
+    db: AsyncSession, teacher: User, *, cutoff: datetime
+) -> TeacherHomeworkCountsOut:
+    progress = _progress_agg_subq()
+    recipient_count = func.coalesce(progress.c.recipient_count, 0)
+    completed_count = func.coalesce(progress.c.completed_count, 0)
+    is_done = _is_done_expr(recipient_count, completed_count)
+    is_active = _is_active_expr(recipient_count, completed_count)
+
+    stmt = (
+        select(
+            func.coalesce(func.sum(case((is_active, 1), else_=0)), 0),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (is_done & (Homework.created_at >= cutoff), 1),
+                        else_=0,
+                    )
+                ),
+                0,
+            ),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (is_done & (Homework.created_at < cutoff), 1),
+                        else_=0,
+                    )
+                ),
+                0,
+            ),
+        )
+        .select_from(Homework)
+        .outerjoin(progress, progress.c.homework_id == Homework.id)
+    )
+    scope = _teacher_hw_scope(teacher)
+    if scope is not None:
+        stmt = stmt.where(scope)
+    active, done_recent, done_older = (await db.execute(stmt)).one()
+
+    pending_stmt = (
+        select(func.count())
+        .select_from(HomeworkSpeakSubmission)
+        .join(Homework, Homework.id == HomeworkSpeakSubmission.homework_id)
+        .where(HomeworkSpeakSubmission.status == HomeworkSpeakReviewStatus.pending)
+    )
+    if scope is not None:
+        pending_stmt = pending_stmt.where(scope)
+    pending_review = int((await db.execute(pending_stmt)).scalar_one() or 0)
+
+    return TeacherHomeworkCountsOut(
+        active=int(active or 0),
+        done_recent=int(done_recent or 0),
+        done_older=int(done_older or 0),
+        pending_review=pending_review,
+    )
+
+
+@teacher_router.post("", response_model=HomeworkOut, status_code=status.HTTP_201_CREATED)
+async def create_homework(
+    body: HomeworkCreate,
+    teacher: User = Depends(require_teacher),
+    db: AsyncSession = Depends(get_db),
+):
+    if teacher.role == UserRole.admin:
+        raise HTTPException(status_code=400, detail="请使用老师账号布置作业")
+
+    modes_by_student: dict[int, list[str]] = {}
+    if body.recipients:
+        for r in body.recipients:
+            modes_by_student[int(r.student_id)] = normalize_modes(r.modes)
+    elif body.student_ids:
+        for sid in body.student_ids:
+            modes_by_student[int(sid)] = list(ALL_HOMEWORK_MODES)
+
+    student_ids = sorted(modes_by_student.keys())
+    if not student_ids:
+        raise HTTPException(status_code=400, detail="请至少选择一名学生")
+
+    students = list(
+        (
+            await db.execute(
+                select(User).where(
+                    User.id.in_(student_ids),
+                    User.role == UserRole.student,
+                )
+            )
+        ).scalars().all()
+    )
+    found = {s.id for s in students}
+    missing = [sid for sid in student_ids if sid not in found]
+    if missing:
+        raise HTTPException(status_code=400, detail=f"学生不存在: {missing[0]}")
+
+    row = Homework(
+        teacher_id=teacher.id,
+        title=body.title.strip(),
+        subtitle=(body.subtitle or "").strip(),
+        class_name=None,
+    )
+    db.add(row)
+    await db.flush()
+    for i, w in enumerate(body.words):
+        db.add(
+            HomeworkWord(
+                homework_id=row.id,
+                en=w.en.strip(),
+                zh=(w.zh or "").strip(),
+                ipa_uk=(w.ipa_uk or "").strip(),
+                ipa_us=(w.ipa_us or "").strip(),
+                example_en=(w.example_en or "").strip(),
+                example_zh=(w.example_zh or "").strip(),
+                kind=w.kind,
+                sort_order=w.sort_order if w.sort_order else i,
+            )
+        )
+    for sid in student_ids:
+        db.add(
+            HomeworkProgress(
+                homework_id=row.id,
+                student_id=sid,
+                done=False,
+                allowed_modes=modes_by_student[sid],
+            )
+        )
+    await db.commit()
+    await db.refresh(row)
+    return await _homework_out(db, row)
+
+
+@teacher_router.get("", response_model=TeacherHomeworkListOut)
+async def list_teacher_homework(
+    status_filter: Literal["active", "done"] = Query("active", alias="status"),
+    older: bool = Query(False),
+    limit: int = Query(20, ge=1, le=50),
+    offset: int = Query(0, ge=0),
+    q: str | None = Query(None, max_length=64, description="按标题/副标题搜索"),
+    student_id: int | None = Query(None, description="只看布置给该学生的作业"),
+    teacher: User = Depends(require_teacher),
+    db: AsyncSession = Depends(get_db),
+):
+    cutoff = datetime.now(timezone.utc) - timedelta(days=_DONE_RECENT_DAYS)
+    counts = await _teacher_homework_counts(db, teacher, cutoff=cutoff)
+
+    progress = _progress_agg_subq()
+    words = _word_agg_subq()
+    pending = _pending_agg_subq()
+    recipient_count = func.coalesce(progress.c.recipient_count, 0)
+    completed_count = func.coalesce(progress.c.completed_count, 0)
+    word_count = func.coalesce(words.c.word_count, 0)
+    pending_review_count = func.coalesce(pending.c.pending_review_count, 0)
+
+    base = (
+        select(
+            Homework.id,
+            Homework.teacher_id,
+            Homework.title,
+            Homework.subtitle,
+            Homework.class_name,
+            Homework.created_at,
+            word_count.label("word_count"),
+            recipient_count.label("recipient_count"),
+            completed_count.label("completed_count"),
+            pending_review_count.label("pending_review_count"),
+        )
+        .select_from(Homework)
+        .outerjoin(progress, progress.c.homework_id == Homework.id)
+        .outerjoin(words, words.c.homework_id == Homework.id)
+        .outerjoin(pending, pending.c.homework_id == Homework.id)
+    )
+    scope = _teacher_hw_scope(teacher)
+    if scope is not None:
+        base = base.where(scope)
+
+    q_norm = (q or "").strip()
+    if q_norm:
+        like = f"%{q_norm}%"
+        base = base.where(
+            or_(Homework.title.like(like), Homework.subtitle.like(like))
+        )
+
+    if student_id is not None:
+        base = base.where(
+            Homework.id.in_(
+                select(HomeworkProgress.homework_id).where(
+                    HomeworkProgress.student_id == int(student_id)
+                )
+            )
+        )
+
+    if status_filter == "active":
+        base = base.where(_is_active_expr(recipient_count, completed_count))
+    else:
+        base = base.where(_is_done_expr(recipient_count, completed_count))
+        if older:
+            base = base.where(Homework.created_at < cutoff)
+        else:
+            base = base.where(Homework.created_at >= cutoff)
+
+    total_stmt = select(func.count()).select_from(base.order_by(None).subquery())
+    total = int((await db.execute(total_stmt)).scalar_one() or 0)
+
+    page_stmt = base.order_by(Homework.id.desc()).offset(offset).limit(limit)
+    rows = list((await db.execute(page_stmt)).all())
+    modes_map = await _modes_summary_by_homework(
+        db, [int(r.id) for r in rows]
+    )
+    items = [
+        TeacherHomeworkSummaryOut(
+            id=int(r.id),
+            teacher_id=int(r.teacher_id),
+            title=r.title,
+            subtitle=r.subtitle or "",
+            class_name=r.class_name,
+            created_at=r.created_at,
+            word_count=int(r.word_count or 0),
+            recipient_count=int(r.recipient_count or 0),
+            completed_count=int(r.completed_count or 0),
+            pending_review_count=int(r.pending_review_count or 0),
+            modes_summary=modes_map.get(int(r.id), list(ALL_HOMEWORK_MODES)),
+        )
+        for r in rows
+    ]
+    return TeacherHomeworkListOut(
+        items=items,
+        total=total,
+        has_more=(offset + len(items)) < total,
+        counts=counts,
+    )
+
+
+@teacher_router.get("/{hw_id}", response_model=HomeworkOut)
+async def get_teacher_homework(
+    hw_id: int,
+    teacher: User = Depends(require_teacher),
+    db: AsyncSession = Depends(get_db),
+):
+    row = await _get_teacher_homework(db, hw_id, teacher)
+    return await _homework_out(db, row, include_recipients=True)
+
+
+@teacher_router.delete("/{hw_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_homework(
+    hw_id: int,
+    teacher: User = Depends(require_teacher),
+    db: AsyncSession = Depends(get_db),
+):
+    row = await _get_teacher_homework(db, hw_id, teacher)
+    await db.delete(row)
+    await db.commit()
+
+
+@student_router.get("", response_model=list[HomeworkOut])
+async def list_student_homework(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if user.role != UserRole.student:
+        raise HTTPException(status_code=403, detail="仅学生可查看作业列表")
+    hw_ids = list(
+        (
+            await db.execute(
+                select(HomeworkProgress.homework_id).where(
+                    HomeworkProgress.student_id == user.id
+                )
+            )
+        ).scalars().all()
+    )
+    if not hw_ids:
+        return []
+    rows = list(
+        (
+            await db.execute(
+                select(Homework)
+                .where(Homework.id.in_(hw_ids))
+                .order_by(Homework.id.desc())
+            )
+        ).scalars().all()
+    )
+    # 学生列表不需要全班收件人，避免作业一多就卡
+    return [
+        await _homework_out(db, r, student_id=user.id, include_recipients=False)
+        for r in rows
+    ]
+
+
+@student_router.post("/{hw_id}/complete", response_model=HomeworkOut)
+async def complete_homework(
+    hw_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if user.role != UserRole.student:
+        raise HTTPException(status_code=403, detail="仅学生可完成作业")
+    row = (await db.execute(select(Homework).where(Homework.id == hw_id))).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="作业不存在")
+    prog = (
+        await db.execute(
+            select(HomeworkProgress).where(
+                HomeworkProgress.homework_id == hw_id,
+                HomeworkProgress.student_id == user.id,
+            )
+        )
+    ).scalar_one_or_none()
+    if prog is None:
+        raise HTTPException(status_code=403, detail="该作业未布置给你")
+    now = datetime.now(timezone.utc)
+    prog.done = True
+    prog.completed_at = now
+    await db.commit()
+    return await _homework_out(
+        db, row, student_id=user.id, include_recipients=False
+    )
+
+
+@student_router.post("/{hw_id}/uncomplete", response_model=HomeworkOut)
+async def uncomplete_homework(
+    hw_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if user.role != UserRole.student:
+        raise HTTPException(status_code=403, detail="仅学生可撤回完成状态")
+    row = (await db.execute(select(Homework).where(Homework.id == hw_id))).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="作业不存在")
+    prog = (
+        await db.execute(
+            select(HomeworkProgress).where(
+                HomeworkProgress.homework_id == hw_id,
+                HomeworkProgress.student_id == user.id,
+            )
+        )
+    ).scalar_one_or_none()
+    if prog is None:
+        raise HTTPException(status_code=403, detail="该作业未布置给你")
+    prog.done = False
+    prog.completed_at = None
+    await db.commit()
+    return await _homework_out(
+        db, row, student_id=user.id, include_recipients=False
+    )
+
+
+def _slug_word(word: str) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9]+", "_", (word or "").strip())[:48].strip("_")
+    return cleaned or "word"
+
+
+async def _student_assigned(db: AsyncSession, hw_id: int, student_id: int) -> HomeworkProgress:
+    prog = (
+        await db.execute(
+            select(HomeworkProgress).where(
+                HomeworkProgress.homework_id == hw_id,
+                HomeworkProgress.student_id == student_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if prog is None:
+        raise HTTPException(status_code=403, detail="该作业未布置给你")
+    return prog
+
+
+@student_router.post(
+    "/{hw_id}/speak-submissions",
+    response_model=HomeworkSpeakSubmissionOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def submit_homework_speak(
+    hw_id: int,
+    word: str = Form(...),
+    ai_score: float = Form(...),
+    word_zh: str = Form(""),
+    audio: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if user.role != UserRole.student:
+        raise HTTPException(status_code=403, detail="仅学生可提交跟读录音")
+    if not oss.is_configured():
+        raise HTTPException(status_code=503, detail="对象存储未配置，无法保存录音")
+
+    hw = (await db.execute(select(Homework).where(Homework.id == hw_id))).scalar_one_or_none()
+    if hw is None:
+        raise HTTPException(status_code=404, detail="作业不存在")
+    await _student_assigned(db, hw_id, user.id)
+
+    text = word.strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="单词不能为空")
+    score = max(0.0, min(100.0, float(ai_score)))
+    audio_bytes = await audio.read()
+    if not audio_bytes:
+        raise HTTPException(status_code=400, detail="录音内容为空")
+    if len(audio_bytes) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="录音过大（上限 8MB）")
+
+    # 匹配作业词表里的中文释义（若有）
+    zh = (word_zh or "").strip()
+    if not zh:
+        matched = (
+            await db.execute(
+                select(HomeworkWord).where(
+                    HomeworkWord.homework_id == hw_id,
+                    HomeworkWord.en == text,
+                )
+            )
+        ).scalar_one_or_none()
+        if matched is not None:
+            zh = matched.zh or ""
+
+    key = oss.object_key(
+        "homework",
+        str(hw_id),
+        str(user.id),
+        f"{_slug_word(text)}_{uuid.uuid4().hex}.wav",
+    )
+    content_type = audio.content_type or "audio/wav"
+    try:
+        oss.upload_bytes(key, audio_bytes, content_type=content_type)
+    except oss.OssNotConfiguredError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"录音上传失败：{exc}") from exc
+
+    existing = (
+        await db.execute(
+            select(HomeworkSpeakSubmission).where(
+                HomeworkSpeakSubmission.homework_id == hw_id,
+                HomeworkSpeakSubmission.student_id == user.id,
+                HomeworkSpeakSubmission.word == text,
+            )
+        )
+    ).scalar_one_or_none()
+
+    if existing is None:
+        row = HomeworkSpeakSubmission(
+            homework_id=hw_id,
+            student_id=user.id,
+            word=text,
+            word_zh=zh,
+            audio_key=key,
+            ai_score=score,
+            status=HomeworkSpeakReviewStatus.pending,
+        )
+        db.add(row)
+    else:
+        existing.audio_key = key
+        existing.ai_score = score
+        existing.word_zh = zh or existing.word_zh
+        existing.status = HomeworkSpeakReviewStatus.pending
+        existing.comment = ""
+        existing.points_delta = None
+        existing.reviewed_at = None
+        row = existing
+
+    await db.commit()
+    await db.refresh(row)
+    return HomeworkSpeakSubmissionOut.model_validate(row)
+
+
+def _sign_audio(audio_key: str | None) -> str | None:
+    if not audio_key or not oss.is_configured():
+        return None
+    try:
+        return oss.sign_url(audio_key, expires=3600)
+    except Exception:
+        return None
+
+
+async def _review_out(
+    db: AsyncSession,
+    row: HomeworkSpeakSubmission,
+    *,
+    homework: Homework,
+    student: User,
+    word_count: int,
+    spoken_count: int,
+    homework_completed: bool,
+) -> TeacherReviewOut:
+    nick = (student.nickname or student.username).strip() or student.username
+    return TeacherReviewOut(
+        id=row.id,
+        batch_id=f"hw_{homework.id}",
+        batch_title=homework.title,
+        student_id=student.id,
+        student_name=nick,
+        student_avatar_id=resolve_avatar_preset(student),
+        student_avatar_url=signed_avatar_url(student.avatar_key),
+        word=row.word,
+        word_zh=row.word_zh or "",
+        ai_score=int(round(row.ai_score)),
+        audio_url=_sign_audio(row.audio_key),
+        submitted_at=row.created_at,
+        status=row.status.value if hasattr(row.status, "value") else str(row.status),
+        homework_word_count=word_count,
+        spoken_count=spoken_count,
+        homework_completed=homework_completed,
+        comment=(row.comment or None),
+        points_delta=row.points_delta,
+        reviewed_at=row.reviewed_at,
+    )
+
+
+@teacher_reviews_router.get("", response_model=list[TeacherReviewOut])
+async def list_teacher_reviews(
+    homework_id: int | None = None,
+    teacher: User = Depends(require_teacher),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = (
+        select(HomeworkSpeakSubmission, Homework, User)
+        .join(Homework, Homework.id == HomeworkSpeakSubmission.homework_id)
+        .join(User, User.id == HomeworkSpeakSubmission.student_id)
+        .order_by(HomeworkSpeakSubmission.id.desc())
+    )
+    if teacher.role != UserRole.admin:
+        stmt = stmt.where(Homework.teacher_id == teacher.id)
+    if homework_id is not None:
+        stmt = stmt.where(HomeworkSpeakSubmission.homework_id == homework_id)
+
+    rows = list((await db.execute(stmt)).all())
+    if not rows:
+        return []
+
+    hw_ids = {hw.id for _, hw, _ in rows}
+    word_counts = dict(
+        (
+            await db.execute(
+                select(HomeworkWord.homework_id, func.count())
+                .where(HomeworkWord.homework_id.in_(hw_ids))
+                .group_by(HomeworkWord.homework_id)
+            )
+        ).all()
+    )
+    spoken_counts = {
+        (hw_id, student_id): int(cnt)
+        for hw_id, student_id, cnt in (
+            await db.execute(
+                select(
+                    HomeworkSpeakSubmission.homework_id,
+                    HomeworkSpeakSubmission.student_id,
+                    func.count(),
+                )
+                .where(HomeworkSpeakSubmission.homework_id.in_(hw_ids))
+                .group_by(
+                    HomeworkSpeakSubmission.homework_id,
+                    HomeworkSpeakSubmission.student_id,
+                )
+            )
+        ).all()
+    }
+    progress_rows = list(
+        (
+            await db.execute(
+                select(HomeworkProgress).where(HomeworkProgress.homework_id.in_(hw_ids))
+            )
+        ).scalars().all()
+    )
+    done_map = {(p.homework_id, p.student_id): bool(p.done) for p in progress_rows}
+
+    out: list[TeacherReviewOut] = []
+    for sub, hw, student in rows:
+        out.append(
+            await _review_out(
+                db,
+                sub,
+                homework=hw,
+                student=student,
+                word_count=int(word_counts.get(hw.id, 0)),
+                spoken_count=spoken_counts.get((hw.id, student.id), 0),
+                homework_completed=done_map.get((hw.id, student.id), False),
+            )
+        )
+    return out
+
+
+async def _load_review_bundle(
+    db: AsyncSession, review_id: int, teacher: User
+) -> tuple[HomeworkSpeakSubmission, Homework, User]:
+    row = (
+        await db.execute(
+            select(HomeworkSpeakSubmission, Homework, User)
+            .join(Homework, Homework.id == HomeworkSpeakSubmission.homework_id)
+            .join(User, User.id == HomeworkSpeakSubmission.student_id)
+            .where(HomeworkSpeakSubmission.id == review_id)
+        )
+    ).one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="录音不存在")
+    sub, hw, student = row
+    if teacher.role != UserRole.admin and hw.teacher_id != teacher.id:
+        raise HTTPException(status_code=403, detail="无权查看")
+    return sub, hw, student
+
+
+async def _build_review_out(
+    db: AsyncSession,
+    *,
+    sub: HomeworkSpeakSubmission,
+    hw: Homework,
+    student: User,
+) -> TeacherReviewOut:
+    word_count = (
+        await db.execute(
+            select(func.count()).select_from(HomeworkWord).where(HomeworkWord.homework_id == hw.id)
+        )
+    ).scalar_one()
+    spoken_count = (
+        await db.execute(
+            select(func.count())
+            .select_from(HomeworkSpeakSubmission)
+            .where(
+                HomeworkSpeakSubmission.homework_id == hw.id,
+                HomeworkSpeakSubmission.student_id == student.id,
+            )
+        )
+    ).scalar_one()
+    prog = (
+        await db.execute(
+            select(HomeworkProgress).where(
+                HomeworkProgress.homework_id == hw.id,
+                HomeworkProgress.student_id == student.id,
+            )
+        )
+    ).scalar_one_or_none()
+    return await _review_out(
+        db,
+        sub,
+        homework=hw,
+        student=student,
+        word_count=int(word_count or 0),
+        spoken_count=int(spoken_count or 0),
+        homework_completed=bool(prog.done) if prog else False,
+    )
+
+
+@teacher_reviews_router.get("/{review_id}", response_model=TeacherReviewOut)
+async def get_teacher_review(
+    review_id: int,
+    teacher: User = Depends(require_teacher),
+    db: AsyncSession = Depends(get_db),
+):
+    sub, hw, student = await _load_review_bundle(db, review_id, teacher)
+    return await _build_review_out(db, sub=sub, hw=hw, student=student)
+
+
+@teacher_reviews_router.post("/{review_id}", response_model=TeacherReviewOut)
+async def submit_teacher_review(
+    review_id: int,
+    body: TeacherReviewSubmit,
+    teacher: User = Depends(require_teacher),
+    db: AsyncSession = Depends(get_db),
+):
+    sub, hw, student = await _load_review_bundle(db, review_id, teacher)
+
+    delta = int(body.points_delta or 0)
+    if delta != 0:
+        next_points = student.points + delta
+        if next_points < 0:
+            raise HTTPException(status_code=400, detail="学生积分不足，无法扣减")
+        student.points = next_points
+        db.add(
+            PointsLedger(
+                user_id=student.id,
+                delta=delta,
+                title=f"作业跟读点评 · {sub.word}",
+                actor_user_id=teacher.id,
+            )
+        )
+
+    sub.comment = (body.comment or "").strip()
+    sub.points_delta = delta
+    sub.status = HomeworkSpeakReviewStatus.done
+    sub.reviewed_at = datetime.now(timezone.utc)
+    await db.commit()
+    await db.refresh(sub)
+    return await _build_review_out(db, sub=sub, hw=hw, student=student)

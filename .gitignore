@@ -1,0 +1,58 @@
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.cursor/
+*.iml
+
+# Python
+server/.venv/
+server/**/__pycache__/
+server/*.db
+server/data/
+server/.env
+*.pyc
+
+# Deploy artifacts
+deploy/dist/
+deploy/cici-english-server.tar.gz
+deploy/_payload.b64
+
+# Node
+admin/node_modules/
+admin/dist/
+admin/.env
+admin/.env.local
+admin/.env.*.local
+
+# Local junk
+dist/
+assets_tmp*
+
+# Flutter
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/.packages
+app/build/
+app/.pub-cache/
+app/.pub/
+app/**/*.iml
+app/android/.gradle/
+app/android/local.properties
+app/android/**/gradle-wrapper.jar.bak
+app/ios/Pods/
+app/ios/.symlinks/
+app/ios/Flutter/Flutter.podspec
+app/ios/Flutter/Generated.xcconfig
+app/ios/Flutter/flutter_export_environment.sh
+app/ios/Flutter/ephemeral/
+
+# Unity
+unity/**/Library/
+unity/**/Temp/
+unity/**/Obj/
+unity/**/Logs/
+unity/**/Build/
+unity/**/Builds/

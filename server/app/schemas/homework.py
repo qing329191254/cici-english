@@ -1,0 +1,94 @@
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import BaseModel, Field, model_validator
+
+from app.schemas.homework_modes import normalize_modes
+from app.schemas.words import WordEntryCreate, WordEntryOut
+
+
+class HomeworkWordOut(WordEntryOut):
+    pass
+
+
+class HomeworkRecipientOut(BaseModel):
+    student_id: int
+    username: str
+    nickname: str
+    done: bool = False
+    avatar_id: str = "face_blue"
+    avatar_url: str | None = None
+    allowed_modes: list[str] = Field(default_factory=list)
+
+
+class HomeworkOut(BaseModel):
+    id: int
+    teacher_id: int
+    title: str
+    subtitle: str = ""
+    class_name: str | None = None  # 兼容旧字段，不再用于布置
+    created_at: datetime | None = None
+    words: list[HomeworkWordOut] = Field(default_factory=list)
+    done: bool | None = None
+    recipients: list[HomeworkRecipientOut] = Field(default_factory=list)
+    # 学生视角：本人被开放的模式；老师列表可能为空
+    allowed_modes: list[str] = Field(default_factory=list)
+
+    model_config = {"from_attributes": True}
+
+
+class HomeworkRecipientIn(BaseModel):
+    student_id: int
+    modes: list[str] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _normalize(self) -> HomeworkRecipientIn:
+        modes = normalize_modes(self.modes)
+        return self.model_copy(update={"modes": modes})
+
+
+class HomeworkCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=128)
+    subtitle: str = Field(default="", max_length=256)
+    words: list[WordEntryCreate] = Field(min_length=1)
+    # 新：按人带模式；与 student_ids 二选一（优先 recipients）
+    recipients: list[HomeworkRecipientIn] | None = None
+    student_ids: list[int] | None = None
+
+    @model_validator(mode="after")
+    def _require_audience(self) -> HomeworkCreate:
+        if self.recipients:
+            return self
+        if self.student_ids:
+            return self
+        raise ValueError("请至少选择一名学生")
+
+
+class TeacherHomeworkCountsOut(BaseModel):
+    active: int = 0
+    done_recent: int = 0
+    done_older: int = 0
+    pending_review: int = 0
+
+
+class TeacherHomeworkSummaryOut(BaseModel):
+    id: int
+    teacher_id: int
+    title: str
+    subtitle: str = ""
+    class_name: str | None = None
+    created_at: datetime | None = None
+    word_count: int = 0
+    recipient_count: int = 0
+    completed_count: int = 0
+    pending_review_count: int = 0
+    # 收件人开放模式的并集（列表卡片摘要）
+    modes_summary: list[str] = Field(default_factory=list)
+
+
+class TeacherHomeworkListOut(BaseModel):
+    items: list[TeacherHomeworkSummaryOut] = Field(default_factory=list)
+    total: int = 0
+    has_more: bool = False
+    counts: TeacherHomeworkCountsOut = Field(default_factory=TeacherHomeworkCountsOut)

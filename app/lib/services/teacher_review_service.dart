@@ -1,0 +1,331 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
+import '../config/api_config.dart';
+import '../models/teacher_review.dart';
+import 'api_http.dart';
+import 'auth_service.dart';
+
+/// 老师点评队列：作业跟读录音（服务端 /teacher/reviews）。
+class TeacherReviewService extends ChangeNotifier {
+  TeacherReviewService._();
+
+  static final TeacherReviewService instance = TeacherReviewService._();
+  static const historyPageSize = 8;
+  static const historyRecentDays = 30;
+
+  final _auth = AuthService();
+  List<TeacherReviewItem> _items = const [];
+  var _loading = false;
+  String? _loadError;
+
+  List<TeacherReviewItem> get items => List.unmodifiable(_items);
+  bool get isLoading => _loading;
+  String? get loadError => _loadError;
+
+  int get pendingCount =>
+      _items.where((e) => e.status == TeacherReviewStatus.pending).length;
+
+  int get doneCount =>
+      _items.where((e) => e.status == TeacherReviewStatus.done).length;
+
+  Future<void> ensureLoaded({bool force = false}) async {
+    if (_loading) return;
+    if (_items.isNotEmpty && !force && _loadError == null) return;
+    await refresh();
+  }
+
+  Future<void> refresh() async {
+    _loading = true;
+    _loadError = null;
+    notifyListeners();
+    try {
+      final session = await _auth.restoreSession();
+      final token = session?.token;
+      if (token == null || token.isEmpty) {
+        throw ApiHttpException('请先登录');
+      }
+      final response = await apiGet(token, ApiConfig.uri('/teacher/reviews'));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ApiHttpException(parseApiDetail(response));
+      }
+      final raw = jsonDecode(response.body);
+      if (raw is! List) {
+        _items = const [];
+      } else {
+        _items = [
+          for (final item in raw)
+            if (item is Map<String, dynamic>) _itemFromJson(item),
+        ];
+      }
+      _loadError = null;
+    } catch (e) {
+      _loadError = e.toString();
+      _items = const [];
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
+  }
+
+  TeacherReviewItem? byId(String id) {
+    for (final item in _items) {
+      if (item.id == id) return item;
+    }
+    return null;
+  }
+
+  List<TeacherReviewItem> itemsInBatch(
+    String batchId, {
+    TeacherReviewStatus? status,
+    String? studentId,
+    bool includeIncompleteHomework = true,
+  }) {
+    return _items
+        .where((e) {
+          if (e.batchId != batchId) return false;
+          if (status != null && e.status != status) return false;
+          if (studentId != null && e.studentId != studentId) return false;
+          if (!includeIncompleteHomework && !e.homeworkCompleted) {
+            return false;
+          }
+          return true;
+        })
+        .toList()
+      ..sort((a, b) => b.submittedAt.compareTo(a.submittedAt));
+  }
+
+  List<TeacherReviewStudentGroup> studentGroupsInBatch(
+    String batchId, {
+    TeacherReviewStatus? status,
+    bool includeIncompleteHomework = true,
+  }) {
+    final items = itemsInBatch(
+      batchId,
+      status: status,
+      includeIncompleteHomework: includeIncompleteHomework,
+    );
+    final map = <String, List<TeacherReviewItem>>{};
+    for (final item in items) {
+      (map[item.studentId] ??= []).add(item);
+    }
+    final groups = <TeacherReviewStudentGroup>[];
+    for (final entry in map.entries) {
+      final list = entry.value
+        ..sort((a, b) => b.submittedAt.compareTo(a.submittedAt));
+      final first = list.first;
+      groups.add(
+        TeacherReviewStudentGroup(
+          batchId: batchId,
+          batchTitle: first.batchTitle,
+          studentId: first.studentId,
+          studentName: first.studentName,
+          studentAvatarId: first.studentAvatarId,
+          homeworkCompleted: first.homeworkCompleted,
+          spokenCount: first.spokenCount,
+          homeworkWordCount: first.homeworkWordCount,
+          items: List.unmodifiable(list),
+        ),
+      );
+    }
+    groups.sort((a, b) {
+      final ap = a.hasPending ? 0 : 1;
+      final bp = b.hasPending ? 0 : 1;
+      if (ap != bp) return ap.compareTo(bp);
+      return a.studentName.compareTo(b.studentName);
+    });
+    return groups;
+  }
+
+  TeacherReviewBatch? batchById(String batchId) {
+    final items = itemsInBatch(batchId);
+    if (items.isEmpty) return null;
+    return _batchFromItems(batchId, items);
+  }
+
+  List<TeacherReviewBatch> batches({
+    TeacherReviewStatus? status,
+    bool onlyPending = false,
+    String keyword = '',
+  }) {
+    final key = keyword.trim().toLowerCase();
+    final byId = <String, List<TeacherReviewItem>>{};
+    for (final item in _items) {
+      if (onlyPending && !item.isPending) continue;
+      if (status != null && item.status != status) continue;
+      (byId[item.batchId] ??= []).add(item);
+    }
+    final result = <TeacherReviewBatch>[];
+    for (final entry in byId.entries) {
+      final batch = _batchFromItems(entry.key, entry.value);
+      if (key.isNotEmpty) {
+        final hitTitle = batch.title.toLowerCase().contains(key);
+        final hitStudent = batch.studentPreview
+            .any((s) => s.name.toLowerCase().contains(key));
+        if (!hitTitle && !hitStudent) continue;
+      }
+      if (onlyPending && batch.pendingCount <= 0) continue;
+      result.add(batch);
+    }
+    result.sort((a, b) => b.latestSubmittedAt.compareTo(a.latestSubmittedAt));
+    return result;
+  }
+
+  TeacherReviewHistoryPage historyPage({
+    required int recentLimit,
+    required int olderLimit,
+    int recentDays = historyRecentDays,
+    String keyword = '',
+  }) {
+    final all = batches(keyword: keyword);
+    final cutoff = DateTime.now().subtract(Duration(days: recentDays));
+    final recent = <TeacherReviewBatch>[];
+    final older = <TeacherReviewBatch>[];
+    for (final batch in all) {
+      if (batch.latestSubmittedAt.isAfter(cutoff)) {
+        recent.add(batch);
+      } else {
+        older.add(batch);
+      }
+    }
+    final recentShown = recent.take(recentLimit).toList();
+    final olderShown = older.take(olderLimit).toList();
+    return TeacherReviewHistoryPage(
+      items: [...recentShown, ...olderShown],
+      recentTotal: recent.length,
+      olderTotal: older.length,
+      recentShown: recentShown.length,
+      olderShown: olderShown.length,
+      recentDays: recentDays,
+    );
+  }
+
+  Future<bool> submit({
+    required String id,
+    required String comment,
+    required int pointsDelta,
+  }) async {
+    final current = byId(id);
+    if (current == null || current.status == TeacherReviewStatus.done) {
+      return false;
+    }
+    try {
+      final session = await _auth.restoreSession();
+      final token = session?.token;
+      if (token == null || token.isEmpty) return false;
+      final response = await apiPost(
+        token,
+        ApiConfig.uri('/teacher/reviews/$id'),
+        body: {
+          'comment': comment.trim(),
+          'points_delta': pointsDelta,
+        },
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return false;
+      }
+      final data = jsonDecode(response.body);
+      if (data is Map<String, dynamic>) {
+        final updated = _itemFromJson(data);
+        _items = [
+          for (final item in _items)
+            if (item.id == id) updated else item,
+        ];
+      } else {
+        final idx = _items.indexWhere((e) => e.id == id);
+        if (idx >= 0) {
+          _items = [
+            ..._items.sublist(0, idx),
+            _items[idx].copyWith(
+              status: TeacherReviewStatus.done,
+              comment: comment.trim(),
+              pointsDelta: pointsDelta,
+              reviewedAt: DateTime.now(),
+            ),
+            ..._items.sublist(idx + 1),
+          ];
+        }
+      }
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  TeacherReviewBatch _batchFromItems(
+    String batchId,
+    List<TeacherReviewItem> items,
+  ) {
+    final pending = items.where((e) => e.isPending).length;
+    final done = items.length - pending;
+    DateTime latest = items.first.submittedAt;
+    for (final item in items) {
+      if (item.submittedAt.isAfter(latest)) latest = item.submittedAt;
+    }
+    final previewMap = <String, ({String name, String avatarId})>{};
+    for (final item in items) {
+      previewMap.putIfAbsent(
+        item.studentId,
+        () => (name: item.studentName, avatarId: item.studentAvatarId),
+      );
+    }
+    final pendingFromCompleted = items
+        .where((e) => e.isPending && e.homeworkCompleted)
+        .length;
+    final pendingFromIncomplete = items
+        .where((e) => e.isPending && !e.homeworkCompleted)
+        .length;
+    return TeacherReviewBatch(
+      id: batchId,
+      title: items.first.batchTitle,
+      pendingCount: pending,
+      doneCount: done,
+      latestSubmittedAt: latest,
+      studentPreview: previewMap.values.take(4).toList(),
+      pendingFromCompleted: pendingFromCompleted,
+      pendingFromIncomplete: pendingFromIncomplete,
+    );
+  }
+
+  static TeacherReviewItem _itemFromJson(Map<String, dynamic> json) {
+    final statusRaw = (json['status'] as String?)?.trim() ?? 'pending';
+    final status = statusRaw == 'done'
+        ? TeacherReviewStatus.done
+        : TeacherReviewStatus.pending;
+    final submitted = DateTime.tryParse(json['submitted_at'] as String? ?? '') ??
+        DateTime.now();
+    final reviewed = DateTime.tryParse(json['reviewed_at'] as String? ?? '');
+    return TeacherReviewItem(
+      id: '${json['id']}',
+      batchId: (json['batch_id'] as String?)?.trim().isNotEmpty == true
+          ? (json['batch_id'] as String).trim()
+          : 'hw_${json['homework_id'] ?? 0}',
+      batchTitle: (json['batch_title'] as String?)?.trim().isNotEmpty == true
+          ? (json['batch_title'] as String).trim()
+          : '作业',
+      studentId: '${json['student_id']}',
+      studentName: (json['student_name'] as String?)?.trim().isNotEmpty == true
+          ? (json['student_name'] as String).trim()
+          : '学生',
+      studentAvatarId:
+          (json['student_avatar_id'] as String?)?.trim().isNotEmpty == true
+              ? (json['student_avatar_id'] as String).trim()
+              : 'face_blue',
+      studentAvatarUrl: (json['student_avatar_url'] as String?)?.trim(),
+      word: (json['word'] as String?)?.trim() ?? '',
+      wordZh: (json['word_zh'] as String?)?.trim() ?? '',
+      aiScore: (json['ai_score'] as num?)?.round() ?? 0,
+      audioUrl: (json['audio_url'] as String?)?.trim(),
+      submittedAt: submitted,
+      status: status,
+      homeworkWordCount: (json['homework_word_count'] as num?)?.toInt() ?? 0,
+      spokenCount: (json['spoken_count'] as num?)?.toInt() ?? 0,
+      homeworkCompleted: json['homework_completed'] as bool? ?? false,
+      comment: (json['comment'] as String?)?.trim(),
+      pointsDelta: (json['points_delta'] as num?)?.toInt(),
+      reviewedAt: reviewed,
+    );
+  }
+}

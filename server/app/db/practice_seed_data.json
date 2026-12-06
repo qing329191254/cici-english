@@ -1,0 +1,768 @@
+{
+  "topics": [
+    {
+      "slug": "hobby",
+      "title": "业余爱好",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊业余爱好"
+    },
+    {
+      "slug": "fav_music",
+      "title": "喜欢的音乐",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊喜欢的音乐"
+    },
+    {
+      "slug": "fav_movie",
+      "title": "最爱的电影",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊最爱的电影"
+    },
+    {
+      "slug": "fav_book",
+      "title": "最爱的一本书",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊最爱的一本书"
+    },
+    {
+      "slug": "fav_show",
+      "title": "喜欢的综艺",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊喜欢的综艺"
+    },
+    {
+      "slug": "fav_series",
+      "title": "喜欢的电视剧",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊喜欢的电视剧"
+    },
+    {
+      "slug": "dream_city",
+      "title": "最想去的城市",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊最想去的城市"
+    },
+    {
+      "slug": "fav_activity",
+      "title": "最爱做的事情",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊最爱做的事情"
+    },
+    {
+      "slug": "travel_memory",
+      "title": "难忘的旅行",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊一次难忘的旅行"
+    },
+    {
+      "slug": "idol",
+      "title": "我的偶像",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊你的偶像"
+    },
+    {
+      "slug": "fav_game",
+      "title": "最爱的游戏",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊喜欢的游戏"
+    },
+    {
+      "slug": "good_at_sport",
+      "title": "擅长的运动",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊擅长的运动"
+    },
+    {
+      "slug": "instrument",
+      "title": "喜欢的乐器",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊喜欢的乐器"
+    },
+    {
+      "slug": "photo",
+      "title": "摄影",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊摄影"
+    },
+    {
+      "slug": "diy",
+      "title": "DIY 手工",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊 DIY 手工"
+    },
+    {
+      "slug": "dance",
+      "title": "跳舞",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊跳舞"
+    },
+    {
+      "slug": "calligraphy",
+      "title": "书法",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊书法"
+    },
+    {
+      "slug": "ball_games",
+      "title": "球赛",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊球类运动"
+    },
+    {
+      "slug": "cycling",
+      "title": "骑行",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊骑行"
+    },
+    {
+      "slug": "board_games",
+      "title": "棋类",
+      "category": "兴趣爱好",
+      "focus_en": "聊聊桌游和棋类"
+    },
+    {
+      "slug": "fav_food",
+      "title": "最爱的美食",
+      "category": "食物",
+      "focus_en": "聊聊最爱的美食"
+    },
+    {
+      "slug": "fav_restaurant",
+      "title": "最喜欢的餐厅",
+      "category": "食物",
+      "focus_en": "聊聊最喜欢的餐厅"
+    },
+    {
+      "slug": "cooking",
+      "title": "做饭经历",
+      "category": "食物",
+      "focus_en": "聊聊做饭经历"
+    },
+    {
+      "slug": "healthy_eat",
+      "title": "健康饮食",
+      "category": "食物",
+      "focus_en": "聊聊健康饮食"
+    },
+    {
+      "slug": "food_culture",
+      "title": "饮食文化",
+      "category": "食物",
+      "focus_en": "聊聊饮食文化"
+    },
+    {
+      "slug": "dining_out",
+      "title": "用餐经历",
+      "category": "食物",
+      "focus_en": "聊聊外出用餐体验"
+    },
+    {
+      "slug": "street_food",
+      "title": "街边小吃",
+      "category": "食物",
+      "focus_en": "聊聊街边小吃"
+    },
+    {
+      "slug": "local_food",
+      "title": "地方特产",
+      "category": "食物",
+      "focus_en": "聊聊地方特产"
+    },
+    {
+      "slug": "food_festival",
+      "title": "美食节日",
+      "category": "食物",
+      "focus_en": "聊聊美食节日"
+    },
+    {
+      "slug": "canteen",
+      "title": "食堂午餐",
+      "category": "食物",
+      "focus_en": "聊聊学校食堂"
+    },
+    {
+      "slug": "snacks",
+      "title": "零食甜品",
+      "category": "食物",
+      "focus_en": "聊聊零食甜品"
+    },
+    {
+      "slug": "organic",
+      "title": "有机食品",
+      "category": "食物",
+      "focus_en": "聊聊有机食品"
+    },
+    {
+      "slug": "life_rant",
+      "title": "生活吐槽",
+      "category": "个人分享",
+      "focus_en": "聊聊生活吐槽"
+    },
+    {
+      "slug": "personal_story",
+      "title": "个人经历",
+      "category": "个人分享",
+      "focus_en": "聊聊一次个人经历"
+    },
+    {
+      "slug": "learning_story",
+      "title": "学习经历",
+      "category": "个人分享",
+      "focus_en": "聊聊学习经历"
+    },
+    {
+      "slug": "family_intro",
+      "title": "家庭介绍",
+      "category": "个人分享",
+      "focus_en": "介绍自己的家人"
+    },
+    {
+      "slug": "best_friend",
+      "title": "最好的朋友",
+      "category": "个人分享",
+      "focus_en": "聊聊最好的朋友"
+    },
+    {
+      "slug": "childhood",
+      "title": "童年回忆",
+      "category": "个人分享",
+      "focus_en": "聊聊童年回忆"
+    },
+    {
+      "slug": "highlight",
+      "title": "高光时刻",
+      "category": "个人分享",
+      "focus_en": "聊聊一次高光时刻"
+    },
+    {
+      "slug": "future_plan",
+      "title": "未来规划",
+      "category": "个人分享",
+      "focus_en": "聊聊未来规划"
+    },
+    {
+      "slug": "growth",
+      "title": "成长故事",
+      "category": "个人分享",
+      "focus_en": "聊聊成长故事"
+    },
+    {
+      "slug": "challenge",
+      "title": "挑战与突破",
+      "category": "个人分享",
+      "focus_en": "聊聊挑战与突破"
+    },
+    {
+      "slug": "gratitude",
+      "title": "感恩日记",
+      "category": "个人分享",
+      "focus_en": "聊聊值得感恩的事"
+    },
+    {
+      "slug": "reflection",
+      "title": "失败与反思",
+      "category": "个人分享",
+      "focus_en": "聊聊失败与反思"
+    },
+    {
+      "slug": "self_intro",
+      "title": "自我介绍",
+      "category": "个人分享",
+      "focus_en": "做个自我介绍"
+    },
+    {
+      "slug": "life_insight",
+      "title": "人生感悟",
+      "category": "个人分享",
+      "focus_en": "聊聊人生感悟"
+    },
+    {
+      "slug": "ai_human",
+      "title": "AI 与人类",
+      "category": "科技前沿",
+      "focus_en": "聊聊 AI 与人类"
+    },
+    {
+      "slug": "gadgets",
+      "title": "电子产品",
+      "category": "科技前沿",
+      "focus_en": "聊聊电子产品"
+    },
+    {
+      "slug": "future_world",
+      "title": "未来世界",
+      "category": "科技前沿",
+      "focus_en": "聊聊未来世界"
+    },
+    {
+      "slug": "virtual_world",
+      "title": "虚拟世界",
+      "category": "科技前沿",
+      "focus_en": "聊聊虚拟世界"
+    },
+    {
+      "slug": "space",
+      "title": "太空探索",
+      "category": "科技前沿",
+      "focus_en": "聊聊太空探索"
+    },
+    {
+      "slug": "life_science",
+      "title": "生命科学",
+      "category": "科技前沿",
+      "focus_en": "聊聊生命科学"
+    },
+    {
+      "slug": "cyber_security",
+      "title": "网络安全",
+      "category": "科技前沿",
+      "focus_en": "聊聊网络安全"
+    },
+    {
+      "slug": "privacy",
+      "title": "网络隐私",
+      "category": "科技前沿",
+      "focus_en": "聊聊网络隐私"
+    },
+    {
+      "slug": "smart_home",
+      "title": "智能家居",
+      "category": "科技前沿",
+      "focus_en": "聊聊智能家居"
+    },
+    {
+      "slug": "virtual_assistant",
+      "title": "虚拟助手",
+      "category": "科技前沿",
+      "focus_en": "聊聊虚拟助手"
+    },
+    {
+      "slug": "eco_tech",
+      "title": "生态科技",
+      "category": "科技前沿",
+      "focus_en": "聊聊生态科技"
+    },
+    {
+      "slug": "biotech",
+      "title": "生物技术",
+      "category": "科技前沿",
+      "focus_en": "聊聊生物技术"
+    },
+    {
+      "slug": "china_history",
+      "title": "中国历史",
+      "category": "历史与哲学",
+      "focus_en": "聊聊中国历史"
+    },
+    {
+      "slug": "world_history",
+      "title": "世界历史",
+      "category": "历史与哲学",
+      "focus_en": "聊聊世界历史"
+    },
+    {
+      "slug": "meaning_life",
+      "title": "人生的意义",
+      "category": "历史与哲学",
+      "focus_en": "聊聊生命的意义"
+    },
+    {
+      "slug": "china_culture",
+      "title": "中国文化",
+      "category": "历史与哲学",
+      "focus_en": "聊聊中国文化"
+    },
+    {
+      "slug": "east_west",
+      "title": "中西方差异",
+      "category": "历史与哲学",
+      "focus_en": "聊聊东西方差异"
+    },
+    {
+      "slug": "ancient_thought",
+      "title": "古代哲学思想",
+      "category": "历史与哲学",
+      "focus_en": "聊聊古代哲学思想"
+    },
+    {
+      "slug": "ancient_civ",
+      "title": "古代文明",
+      "category": "历史与哲学",
+      "focus_en": "聊聊古代文明"
+    },
+    {
+      "slug": "moral_phil",
+      "title": "道德哲学",
+      "category": "历史与哲学",
+      "focus_en": "聊聊道德哲学"
+    },
+    {
+      "slug": "modern_history",
+      "title": "现代史",
+      "category": "历史与哲学",
+      "focus_en": "聊聊近现代史"
+    },
+    {
+      "slug": "phil_think",
+      "title": "哲学思考",
+      "category": "历史与哲学",
+      "focus_en": "聊聊哲学思考"
+    },
+    {
+      "slug": "culture_change",
+      "title": "文化演变",
+      "category": "历史与哲学",
+      "focus_en": "聊聊文化变迁"
+    },
+    {
+      "slug": "social_progress",
+      "title": "社会进步",
+      "category": "历史与哲学",
+      "focus_en": "聊聊社会进步"
+    },
+    {
+      "slug": "public_transport",
+      "title": "公共交通",
+      "category": "社会",
+      "focus_en": "聊聊公共交通"
+    },
+    {
+      "slug": "environment",
+      "title": "环境保护",
+      "category": "社会",
+      "focus_en": "聊聊环境保护"
+    },
+    {
+      "slug": "etiquette",
+      "title": "社交礼仪",
+      "category": "社会",
+      "focus_en": "聊聊社交礼仪"
+    },
+    {
+      "slug": "edu_fair",
+      "title": "教育公平",
+      "category": "社会",
+      "focus_en": "聊聊教育公平"
+    },
+    {
+      "slug": "charity",
+      "title": "慈善事业",
+      "category": "社会",
+      "focus_en": "聊聊慈善公益"
+    },
+    {
+      "slug": "public_safety",
+      "title": "公共安全",
+      "category": "社会",
+      "focus_en": "聊聊公共安全"
+    },
+    {
+      "slug": "internet_impact",
+      "title": "网络的影响",
+      "category": "社会",
+      "focus_en": "聊聊互联网的影响"
+    },
+    {
+      "slug": "ai_ethics",
+      "title": "人工智能伦理",
+      "category": "社会",
+      "focus_en": "聊聊人工智能伦理"
+    },
+    {
+      "slug": "social_duty",
+      "title": "社会责任",
+      "category": "社会",
+      "focus_en": "聊聊社会责任"
+    },
+    {
+      "slug": "community",
+      "title": "社区建设",
+      "category": "社会",
+      "focus_en": "聊聊社区建设"
+    },
+    {
+      "slug": "cultural_diversity",
+      "title": "文化多样性",
+      "category": "社会",
+      "focus_en": "聊聊文化多样性"
+    },
+    {
+      "slug": "urban_life",
+      "title": "城市化",
+      "category": "社会",
+      "focus_en": "聊聊城市化生活"
+    }
+  ],
+  "scenes": [
+    {
+      "slug": "scene_greeting",
+      "title": "打招呼",
+      "focus_en": "和新同学打招呼，开始简短对话",
+      "ai_role": "新同学",
+      "learner_role": "我",
+      "ai_role_en": "new classmate",
+      "learner_role_en": "yourself"
+    },
+    {
+      "slug": "scene_ask_way",
+      "title": "问路",
+      "focus_en": "向路人问路",
+      "ai_role": "路人",
+      "learner_role": "问路的人",
+      "ai_role_en": "passerby",
+      "learner_role_en": "traveler asking for directions"
+    },
+    {
+      "slug": "scene_buy_clothes",
+      "title": "买衣服",
+      "focus_en": "在服装店买衣服",
+      "ai_role": "店员",
+      "learner_role": "顾客",
+      "ai_role_en": "shop assistant",
+      "learner_role_en": "customer"
+    },
+    {
+      "slug": "scene_hotel_checkin",
+      "title": "酒店入住",
+      "focus_en": "在酒店办理入住",
+      "ai_role": "前台",
+      "learner_role": "住客",
+      "ai_role_en": "hotel receptionist",
+      "learner_role_en": "guest"
+    },
+    {
+      "slug": "scene_hotel_book",
+      "title": "酒店预定",
+      "focus_en": "预定酒店房间",
+      "ai_role": "酒店客服",
+      "learner_role": "预订人",
+      "ai_role_en": "hotel booking staff",
+      "learner_role_en": "customer booking a room"
+    },
+    {
+      "slug": "scene_rent",
+      "title": "租房",
+      "focus_en": "租房并询问房间情况",
+      "ai_role": "房东",
+      "learner_role": "租客",
+      "ai_role_en": "landlord",
+      "learner_role_en": "tenant"
+    },
+    {
+      "slug": "scene_study_abroad",
+      "title": "留学申请",
+      "focus_en": "讨论留学申请",
+      "ai_role": "招生老师",
+      "learner_role": "申请学生",
+      "ai_role_en": "admissions officer",
+      "learner_role_en": "applicant student"
+    },
+    {
+      "slug": "scene_ask_leave",
+      "title": "请假申请",
+      "focus_en": "向老师请假",
+      "ai_role": "老师",
+      "learner_role": "学生",
+      "ai_role_en": "teacher",
+      "learner_role_en": "student"
+    },
+    {
+      "slug": "scene_restaurant",
+      "title": "餐厅点餐",
+      "focus_en": "在餐厅点餐",
+      "ai_role": "服务员",
+      "learner_role": "顾客",
+      "ai_role_en": "waiter",
+      "learner_role_en": "customer"
+    },
+    {
+      "slug": "scene_convenience",
+      "title": "便利店",
+      "focus_en": "在便利店购物",
+      "ai_role": "店员",
+      "learner_role": "顾客",
+      "ai_role_en": "cashier",
+      "learner_role_en": "customer"
+    },
+    {
+      "slug": "scene_haircut",
+      "title": "理发",
+      "focus_en": "去理发店理发",
+      "ai_role": "理发师",
+      "learner_role": "顾客",
+      "ai_role_en": "barber",
+      "learner_role_en": "customer"
+    },
+    {
+      "slug": "scene_doctor",
+      "title": "见医生",
+      "focus_en": "看医生描述病情",
+      "ai_role": "医生",
+      "learner_role": "病人",
+      "ai_role_en": "doctor",
+      "learner_role_en": "patient"
+    },
+    {
+      "slug": "scene_birthday",
+      "title": "生日派对",
+      "focus_en": "参加生日派对",
+      "ai_role": "寿星朋友",
+      "learner_role": "客人",
+      "ai_role_en": "birthday host",
+      "learner_role_en": "party guest"
+    },
+    {
+      "slug": "scene_school_register",
+      "title": "开学报到",
+      "focus_en": "开学第一天报到注册",
+      "ai_role": "报到处老师",
+      "learner_role": "新生",
+      "ai_role_en": "registration teacher",
+      "learner_role_en": "new student"
+    },
+    {
+      "slug": "scene_new_roommate",
+      "title": "新舍友",
+      "focus_en": "认识新舍友",
+      "ai_role": "新舍友",
+      "learner_role": "我",
+      "ai_role_en": "new roommate",
+      "learner_role_en": "yourself"
+    },
+    {
+      "slug": "scene_library",
+      "title": "图书馆借阅",
+      "focus_en": "在图书馆借书",
+      "ai_role": "图书管理员",
+      "learner_role": "借书学生",
+      "ai_role_en": "librarian",
+      "learner_role_en": "student borrower"
+    },
+    {
+      "slug": "scene_new_classmate",
+      "title": "认识新同学",
+      "focus_en": "认识新同学",
+      "ai_role": "新同学",
+      "learner_role": "我",
+      "ai_role_en": "new classmate",
+      "learner_role_en": "yourself"
+    },
+    {
+      "slug": "scene_speech",
+      "title": "课堂演讲",
+      "focus_en": "做简短的课堂演讲",
+      "ai_role": "听讲同学",
+      "learner_role": "演讲学生",
+      "ai_role_en": "classmate in the audience",
+      "learner_role_en": "student giving a speech"
+    },
+    {
+      "slug": "scene_taxi",
+      "title": "打车",
+      "focus_en": "打车出行",
+      "ai_role": "司机",
+      "learner_role": "乘客",
+      "ai_role_en": "taxi driver",
+      "learner_role_en": "passenger"
+    },
+    {
+      "slug": "scene_local_food",
+      "title": "当地美食",
+      "focus_en": "品尝并讨论当地美食",
+      "ai_role": "当地朋友",
+      "learner_role": "游客",
+      "ai_role_en": "local friend",
+      "learner_role_en": "visitor"
+    },
+    {
+      "slug": "scene_canteen",
+      "title": "食堂点餐",
+      "focus_en": "在学校食堂点餐",
+      "ai_role": "食堂阿姨",
+      "learner_role": "学生",
+      "ai_role_en": "canteen staff",
+      "learner_role_en": "student"
+    },
+    {
+      "slug": "scene_bank",
+      "title": "银行办事",
+      "focus_en": "在银行办理简单业务",
+      "ai_role": "银行柜员",
+      "learner_role": "客户",
+      "ai_role_en": "bank clerk",
+      "learner_role_en": "customer"
+    },
+    {
+      "slug": "scene_post_office",
+      "title": "邮局寄件",
+      "focus_en": "在邮局寄快递",
+      "ai_role": "邮局职员",
+      "learner_role": "寄件人",
+      "ai_role_en": "postal worker",
+      "learner_role_en": "sender"
+    },
+    {
+      "slug": "scene_airport",
+      "title": "机场问询",
+      "focus_en": "在机场求助问询",
+      "ai_role": "机场工作人员",
+      "learner_role": "旅客",
+      "ai_role_en": "airport staff",
+      "learner_role_en": "traveler"
+    },
+    {
+      "slug": "scene_lost",
+      "title": "丢失物品",
+      "focus_en": "报丢失物",
+      "ai_role": "失物招领员",
+      "learner_role": "失主",
+      "ai_role_en": "lost-and-found staff",
+      "learner_role_en": "person who lost something"
+    },
+    {
+      "slug": "scene_invite",
+      "title": "邀请同学",
+      "focus_en": "邀请同学参加活动",
+      "ai_role": "同学",
+      "learner_role": "邀请人",
+      "ai_role_en": "classmate",
+      "learner_role_en": "the one sending the invitation"
+    },
+    {
+      "slug": "scene_apology",
+      "title": "道歉说明",
+      "focus_en": "道歉并解释原因",
+      "ai_role": "同学",
+      "learner_role": "道歉的人",
+      "ai_role_en": "classmate",
+      "learner_role_en": "the person apologizing"
+    },
+    {
+      "slug": "scene_phone",
+      "title": "电话沟通",
+      "focus_en": "进行简短电话沟通",
+      "ai_role": "接听方",
+      "learner_role": "拨打方",
+      "ai_role_en": "the person answering the phone",
+      "learner_role_en": "the caller"
+    },
+    {
+      "slug": "scene_return",
+      "title": "退换商品",
+      "focus_en": "退换商品",
+      "ai_role": "店员",
+      "learner_role": "顾客",
+      "ai_role_en": "shop assistant",
+      "learner_role_en": "customer"
+    },
+    {
+      "slug": "scene_club",
+      "title": "社团招新",
+      "focus_en": "参加社团招新",
+      "ai_role": "社团学长",
+      "learner_role": "报名学生",
+      "ai_role_en": "club senior member",
+      "learner_role_en": "student joining the club"
+    }
+  ]
+}

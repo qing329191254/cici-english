@@ -1,0 +1,82 @@
+from typing import Annotated
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+
+    app_name: str = "Cici English API"
+    debug: bool = True
+    api_prefix: str = "/api/v1"
+    secret_key: str = "change-me-in-production"
+    access_token_expire_minutes: int = 60 * 24 * 7
+    database_url: str = "sqlite+aiosqlite:///./data/cici_english.db"
+    # NoDecode: 允许 .env / systemd 用逗号分隔，而不是 JSON 数组
+    cors_origins: Annotated[list[str], NoDecode] = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://120.27.15.145",
+        "http://120.27.15.145:5173",
+    ]
+    admin_username: str = "admin"
+    admin_password: str = "admin123"
+
+    # 阿里云 OSS（私有 Bucket；读写默认走同城内网，对外经 /api/v1/media 反代）
+    oss_endpoint: str = "https://oss-cn-qingdao.aliyuncs.com"
+    # 空则由 oss_endpoint 推导 *-internal.aliyuncs.com
+    oss_internal_endpoint: str = ""
+    # 生产 ECS 同城请保持 true；本机无内网时在 .env 设 OSS_USE_INTERNAL=false
+    oss_use_internal: bool = True
+    oss_bucket: str = "cici-english-media"
+    oss_access_key_id: str = ""
+    oss_access_key_secret: str = ""
+    oss_prefix: str = "cici/"
+    oss_region: str = "cn-qingdao"
+    # App/Admin 媒体绝对地址前缀（不含 /api/v1）
+    public_base_url: str = "http://120.27.15.145"
+
+    # 阿里云智能科教 / 先声口语评测（AppSecret 仅服务端）
+    aicontent_app_id: str = ""
+    aicontent_app_secret: str = ""
+    aicontent_auth_url: str = "https://api.cloud.ssapi.cn/auth/authorize"
+    aicontent_eval_base_url: str = "https://api.cloud.ssapi.cn"
+    aicontent_warrant_ttl_seconds: int = 7200
+
+    # 火山方舟 / 豆包语音（密钥仅服务端）
+    volc_ark_api_key: str = ""
+    volc_ark_base_url: str = "https://ark.cn-beijing.volces.com/api/v3"
+    # 模型 ID 或推理接入点 ID；默认 Seed-2.0-lite
+    volc_ark_model_id: str = "doubao-seed-2-0-lite-260428"
+    volc_speech_api_key: str = ""
+    volc_tts_resource_id: str = "seed-tts-3.0"  # 兼容旧字段；3.0 实际用 model_id
+    volc_tts_model_id: str = "doubao-seed-tts-3.0"
+    # 教学向：女/男 × 美/英/全球
+    volc_tts_voice_id: str = "multi_female_myra_v3_uranus_bigtts"  # Myra 美式女
+    volc_tts_voice_id_male: str = "multi_male_kevin_v3_uranus_bigtts"  # Kevin 美式男
+    volc_tts_voice_id_uk: str = "multi_female_stokie_v3_uranus_bigtts"  # Stokie 英式女
+    volc_tts_voice_id_male_uk: str = "multi_male_benukaudiobook_v3_uranus_bigtts"  # Tobias 英式男
+    volc_tts_voice_id_global: str = "multi_female_lisa_v3_uranus_bigtts"  # Lisa 全球女
+    volc_tts_voice_id_male_global: str = "multi_male_tim_v3_uranus_bigtts"  # Tim 全球男
+    volc_asr_resource_id: str = "volc.seedasr.sauc.duration"
+    volc_tts_base_url: str = "https://voice.cn-beijing.volces.com"
+
+    # 用户协议 / 隐私政策静态站目录（含 content/*.json 与 *.html）
+    # 生产：/opt/cici-english/website/legal ；本地默认相对 server 工作目录
+    legal_dir: str = "../website/legal"
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            raw = value.strip()
+            if not raw:
+                return []
+            if raw.startswith("["):
+                return value
+            return [item.strip() for item in raw.split(",") if item.strip()]
+        return value
+
+
+settings = Settings()

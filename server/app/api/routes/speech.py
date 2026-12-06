@@ -1,0 +1,203 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi.responses import Response
+
+from app.api.deps import get_current_user
+from app.db.models import User
+from app.schemas.speech import (
+    SpeechAsrOut,
+    SpeechEvalOut,
+    SpeechPhonemeOut,
+    SpeechStatusOut,
+    SpeechTtsRequest,
+    SpeechWarrantOut,
+)
+from app.services import oral_eval, volc_asr, volc_tts
+
+router = APIRouter(prefix="/speech", tags=["speech"])
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        first = forwarded.split(",")[0].strip()
+        if first:
+            return first
+    real_ip = request.headers.get("x-real-ip")
+    if real_ip and real_ip.strip():
+        return real_ip.strip()
+    if request.client and request.client.host:
+        return request.client.host
+    return "127.0.0.1"
+
+
+@router.get("/status", response_model=SpeechStatusOut)
+async def speech_status(_: User = Depends(get_current_user)):
+    oral = oral_eval.is_configured()
+    tts = volc_tts.is_configured()
+    asr = volc_asr.is_configured()
+    return SpeechStatusOut(
+        configured=oral,
+        oral_eval_configured=oral,
+        tts_configured=tts,
+        asr_configured=asr,
+    )
+
+
+@router.post("/tts")
+async def synthesize_tts(
+    body: SpeechTtsRequest,
+    _: User = Depends(get_current_user),
+):
+    if not volc_tts.is_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="TTS 未配置，请在服务端填写 VOLC_SPEECH_API_KEY",
+        )
+    try:
+        audio, content_type, cache_hit = await volc_tts.synthesize(
+            text=body.text,
+            accent=body.accent,
+            gender=body.gender,
+            language_code=body.language_code,
+            voice_id=body.voice_id,
+            speed=body.speed,
+        )
+    except volc_tts.VolcTtsNotConfiguredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except volc_tts.VolcTtsError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
+
+    return Response(
+        content=audio,
+        media_type=content_type,
+        headers={
+            "Cache-Control": "private, max-age=86400",
+            "X-TTS-Cache": "HIT" if cache_hit else "MISS",
+        },
+    )
+
+
+@router.post("/asr", response_model=SpeechAsrOut)
+async def recognize_speech(
+    language: str = Form("en-US"),
+    audio: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+):
+    if not volc_asr.is_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ASR 未配置，请在服务端填写 VOLC_SPEECH_API_KEY",
+        )
+    audio_bytes = await audio.read()
+    try:
+        text = await volc_asr.recognize_audio(
+            audio_bytes=audio_bytes,
+            language=language,
+            user_id=str(user.id),
+        )
+    except volc_asr.VolcAsrNotConfiguredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except volc_asr.VolcAsrError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
+
+    return SpeechAsrOut(text=text, language=language or "en-US")
+
+
+@router.post("/warrant", response_model=SpeechWarrantOut)
+async def create_warrant(request: Request, user: User = Depends(get_current_user)):
+    if not oral_eval.is_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="口语评测未配置，请在服务端填写 AICONTENT_APP_ID / AICONTENT_APP_SECRET",
+        )
+    try:
+        warrant_id, expire_at = await oral_eval.get_warrant(
+            user_id=str(user.id),
+            user_client_ip=_client_ip(request),
+        )
+    except oral_eval.OralEvalError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+    return SpeechWarrantOut(warrant_id=warrant_id, expire_at=expire_at)
+
+
+@router.post("/evaluate", response_model=SpeechEvalOut)
+async def evaluate(
+    request: Request,
+    ref_text: str = Form(...),
+    core_type: str | None = Form(None),
+    sample_rate: int = Form(16000),
+    audio: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+):
+    if not oral_eval.is_configured():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="口语评测未配置，请在服务端填写 AICONTENT_APP_ID / AICONTENT_APP_SECRET",
+        )
+
+    audio_bytes = await audio.read()
+    try:
+        result = await oral_eval.evaluate_audio(
+            user_id=str(user.id),
+            user_client_ip=_client_ip(request),
+            ref_text=ref_text,
+            audio_bytes=audio_bytes,
+            audio_filename=audio.filename or "audio.wav",
+            audio_content_type=audio.content_type or "audio/wav",
+            core_type=core_type,
+            sample_rate=sample_rate,
+        )
+    except oral_eval.OralEvalNotConfiguredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except oral_eval.OralEvalError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
+
+    details = None
+    if isinstance(result.raw, dict):
+        inner = result.raw.get("result")
+        if isinstance(inner, dict):
+            details = inner.get("details")
+
+    return SpeechEvalOut(
+        overall=result.overall,
+        rank=result.rank,
+        accuracy=result.accuracy,
+        fluency=result.fluency,
+        integrity=result.integrity,
+        pronunciation=result.pronunciation,
+        rhythm=result.rhythm,
+        core_type=result.core_type,
+        ref_text=result.ref_text,
+        warrant_id=result.warrant_id,
+        record_id=result.record_id,
+        details=details,
+        phonemes=[
+            SpeechPhonemeOut(
+                symbol=p.symbol,
+                ipa=p.ipa,
+                score=p.score,
+                error=p.error,
+            )
+            for p in result.phonemes
+        ],
+    )

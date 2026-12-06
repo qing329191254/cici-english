@@ -1,0 +1,194 @@
+import 'dart:math';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'demo_words.dart';
+import 'homework_modes.dart';
+
+enum WordSetSource { homework, textbook, mine, demo }
+
+class DemoWordSet {
+  const DemoWordSet({
+    required this.id,
+    required this.title,
+    required this.source,
+    required this.words,
+    this.subtitle,
+    this.bookId,
+    this.bookTitle,
+    this.unitTitle,
+    this.allowedModes,
+  });
+
+  final String id;
+  final String title;
+  final WordSetSource source;
+  final List<DemoWord> words;
+  final String? subtitle;
+
+  /// 教材单元所属书本（仅 WordSetSource.textbook）。
+  final int? bookId;
+  final String? bookTitle;
+  final String? unitTitle;
+
+  /// 仅作业：老师开放的练习模式；null = 全开放。
+  final Set<HomeworkMode>? allowedModes;
+
+  bool allowsMode(HomeworkMode mode) {
+    if (source != WordSetSource.homework) return true;
+    final allowed = allowedModes;
+    if (allowed == null || allowed.isEmpty) return true;
+    return allowed.contains(mode);
+  }
+
+  int get wordCount => words.length;
+
+  String get sourceLabel => switch (source) {
+        WordSetSource.homework => '作业',
+        WordSetSource.textbook => '课本',
+        WordSetSource.mine => '我的',
+        WordSetSource.demo => '练习',
+      };
+
+  /// 单元列表里用短标题；其它场景仍用完整 title。
+  String get shortTitle =>
+      (unitTitle != null && unitTitle!.trim().isNotEmpty) ? unitTitle! : title;
+}
+
+/// 教材书本（由单元词集按 bookId 聚合）。
+class TextbookBook {
+  const TextbookBook({
+    required this.bookId,
+    required this.title,
+    required this.units,
+  });
+
+  final int bookId;
+  final String title;
+  final List<DemoWordSet> units;
+
+  int get unitCount => units.length;
+  int get wordCount => units.fold<int>(0, (sum, u) => sum + u.wordCount);
+}
+
+/// 保持接口返回的书本顺序，按 bookId 聚合单元。
+List<TextbookBook> groupTextbookBooks(List<DemoWordSet> sets) {
+  final order = <int>[];
+  final buckets = <int, List<DemoWordSet>>{};
+  final titles = <int, String>{};
+  for (final set in sets) {
+    if (set.source != WordSetSource.textbook) continue;
+    final id = set.bookId;
+    if (id == null) continue;
+    if (!buckets.containsKey(id)) {
+      order.add(id);
+      buckets[id] = <DemoWordSet>[];
+      titles[id] = (set.bookTitle != null && set.bookTitle!.trim().isNotEmpty)
+          ? set.bookTitle!
+          : '教材';
+    }
+    buckets[id]!.add(set);
+  }
+  return [
+    for (final id in order)
+      TextbookBook(
+        bookId: id,
+        title: titles[id]!,
+        units: List<DemoWordSet>.unmodifiable(buckets[id]!),
+      ),
+  ];
+}
+
+/// 本地不再内置 mock 词集；学习/游戏一律走线上目录。
+final demoWordSets = <DemoWordSet>[];
+
+/// 本地记住上次选中的词集（兼作进程内缓存）
+String? lastPlayedWordSetId;
+
+/// 各玩法各自记住上次词集，避免对对碰 / 星词突击互相覆盖。
+final Map<String, String> lastPlayedWordSetIdByGame = {};
+
+const _prefsKeyLastWordSet = 'last_played_word_set_id';
+const _prefsKeyByGamePrefix = 'last_played_word_set_by_game_';
+
+var _wordSetMemoryHydrated = false;
+
+String? lastWordSetIdForGame(String gameKey) =>
+    lastPlayedWordSetIdByGame[gameKey];
+
+/// 从本地磁盘灌入上次选中的词集（可重复调用，只会真正读盘一次）。
+Future<void> ensureWordSetMemoryLoaded() async {
+  if (_wordSetMemoryHydrated) return;
+  _wordSetMemoryHydrated = true;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final global = prefs.getString(_prefsKeyLastWordSet);
+    if (global != null && global.isNotEmpty) {
+      lastPlayedWordSetId = global;
+    }
+    for (final key in prefs.getKeys()) {
+      if (!key.startsWith(_prefsKeyByGamePrefix)) continue;
+      final gameKey = key.substring(_prefsKeyByGamePrefix.length);
+      final id = prefs.getString(key);
+      if (gameKey.isEmpty || id == null || id.isEmpty) continue;
+      lastPlayedWordSetIdByGame[gameKey] = id;
+    }
+  } catch (_) {
+    // 读失败就用内存默认，不影响进房
+  }
+}
+
+Future<void> rememberWordSetForGame(String gameKey, String wordSetId) async {
+  lastPlayedWordSetIdByGame[gameKey] = wordSetId;
+  lastPlayedWordSetId = wordSetId;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('$_prefsKeyByGamePrefix$gameKey', wordSetId);
+    await prefs.setString(_prefsKeyLastWordSet, wordSetId);
+  } catch (_) {}
+}
+
+DemoWordSet? findDemoWordSet(String id) {
+  for (final s in demoWordSets) {
+    if (s.id == id) return s;
+  }
+  return null;
+}
+
+List<DemoWordSet> wordSetsBySource(WordSetSource source) =>
+    demoWordSets.where((s) => s.source == source).toList();
+
+/// 兼容旧调用：无本地 mock 时返回 null，由调用方改走线上目录。
+DemoWordSet? defaultWordSetOrNull() {
+  final last = lastPlayedWordSetId;
+  if (last != null) {
+    final found = findDemoWordSet(last);
+    if (found != null) return found;
+  }
+  if (demoWordSets.isEmpty) return null;
+  return demoWordSets.first;
+}
+
+@Deprecated('Use StudyCatalogService / defaultWordSetOrNull')
+DemoWordSet defaultWordSet() {
+  final found = defaultWordSetOrNull();
+  if (found != null) return found;
+  return const DemoWordSet(
+    id: 'empty',
+    title: '暂无词集',
+    source: WordSetSource.demo,
+    words: [],
+    subtitle: '请先从线上加载词库',
+  );
+}
+
+List<DemoWord> pickWords(
+  List<DemoWord> source, {
+  required int count,
+  Random? random,
+}) {
+  final rnd = random ?? Random();
+  final pool = List<DemoWord>.from(source)..shuffle(rnd);
+  if (pool.length <= count) return pool;
+  return pool.take(count).toList();
+}

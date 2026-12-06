@@ -1,0 +1,76 @@
+from sqlalchemy import select
+
+from app.core.config import settings
+from app.core.security import hash_password
+from app.db.models import AppReleaseConfig, User, UserRole
+from app.db.game_seed import ensure_game_catalog_seed
+from app.db.migrate import ensure_schema_patches
+from app.db.mine_seed import ensure_mine_seed
+from app.db.practice_seed import ensure_practice_seed
+from app.db.session import AsyncSessionLocal, Base, engine
+
+_DEMO_USERS = (
+    ("1001", UserRole.student, "测试学生"),
+    ("2001", UserRole.teacher, "测试老师"),
+)
+
+
+async def init_db() -> None:
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+        if settings.database_url.startswith("sqlite"):
+            await ensure_schema_patches(conn)
+
+    async with AsyncSessionLocal() as session:
+        result = await session.execute(
+            select(User).where(User.username == settings.admin_username)
+        )
+        admin = result.scalar_one_or_none()
+        if admin is None:
+            session.add(
+                User(
+                    username=settings.admin_username,
+                    password_hash=hash_password(settings.admin_password),
+                    role=UserRole.admin,
+                    nickname="运营管理员",
+                    points=0,
+                    is_active=True,
+                )
+            )
+
+        for username, role, nickname in _DEMO_USERS:
+            exists = await session.execute(select(User).where(User.username == username))
+            if exists.scalar_one_or_none() is None:
+                session.add(
+                    User(
+                        username=username,
+                        password_hash=hash_password("123456"),
+                        role=role,
+                        nickname=nickname,
+                        points=0,
+                        is_active=True,
+                    )
+                )
+
+        for platform in ("android", "ios"):
+            exists = await session.execute(
+                select(AppReleaseConfig).where(AppReleaseConfig.platform == platform)
+            )
+            if exists.scalar_one_or_none() is None:
+                marker = "1" if platform == "ios" else "1.0.0"
+                session.add(
+                    AppReleaseConfig(
+                        platform=platform,
+                        latest_version=marker,
+                        min_version=marker,
+                        download_url="",
+                        title="发现新版本",
+                        changelog="",
+                        enabled=False,
+                    )
+                )
+
+        await session.commit()
+        await ensure_practice_seed(session)
+        await ensure_game_catalog_seed(session)
+        await ensure_mine_seed(session)

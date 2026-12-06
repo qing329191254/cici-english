@@ -1,0 +1,27 @@
+﻿=== Matchy ===
+BGM: Lollipop Limerick
+Author: iamoneabe
+Source: https://opengameart.org/content/lollipop-limerick
+License: CC0 1.0 (public domain)
+File: bgm.mp3
+Notes: Sweet & dreamy longplay loopable — cute style for Matchy
+
+Match SFX (tap / match / win): project local short effects used by Matchy.
+
+=== Blast ===
+BGM: Banana Track
+Author: skrjablin
+Source: https://opengameart.org/content/banana-track
+License: CC0 1.0 (public domain) — attribution optional
+File: blast_bgm.ogg
+Notes: Funny upbeat loop — brighter kids arcade feel for 星词突击 (replaces darker SpacyLoop)
+
+SFX pack: 63 Digital sound effects (lasers, phasers, space etc.)
+Author: Kenney (www.kenney.nl)
+Source: https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc
+License: CC0 1.0 (public domain) — attribution optional
+Files:
+  blast_shoot.mp3  <- laser1.mp3
+  blast_hit.mp3    <- highUp.mp3
+  blast_miss.mp3   <- lowDown.mp3
+  blast_win.mp3    <- threeTone1.mp3
