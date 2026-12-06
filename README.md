@@ -60,7 +60,16 @@ App 默认 API：`http://120.27.15.145`（见 `app/lib/config/api_config.dart`�
 
 ## 生产部署（ECS，无 Docker）
 
-见 [`deploy/README.md`](./deploy/README.md)。打包上传：
+见 [`deploy/README.md`](./deploy/README.md)。
+
+**推荐：** push 到 `master` 且改动了 `server/` / `website/` / `admin/` / `deploy/` 时，GitHub Actions **Deploy ECS** 会自动：
+拉取对应提交 → 同步代码（保留 `.env` / `.venv` / `data`）→ 重启 `cici-api` → 构建并上传运营后台。
+
+需在仓库 Secrets 配置：`ECS_HOST`、`ECS_USER`、`ECS_SSH_PRIVATE_KEY`。也可在 Actions 里手动 Run workflow。
+
+只改 Flutter（`app/`）不会触发服务器部署。安卓 APK / iOS TestFlight 仍需单独发版。
+
+手动打包上传（备用）：
 
 ```powershell
 powershell -File deploy/pack.ps1
