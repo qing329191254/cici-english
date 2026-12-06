@@ -1,15 +1,11 @@
 # push 到 master（server/website/admin/deploy 变更）时自动部署到阿里云 ECS。
 #
-# 必填 Secrets（GitHub → Settings → Secrets and variables → Actions）：
+# 必填 Secrets：
 #   ECS_HOST              例如 120.27.15.145
 #   ECS_USER              例如 root
-#   ECS_SSH_PRIVATE_KEY   能登录该机的私钥全文（含 -----BEGIN … KEY-----）
+#   ECS_SSH_PRIVATE_KEY   能登录该机的私钥全文
 #
-# 说明：
-# - 会同步 server / website / deploy，并 restart cici-api
-# - 保留服务器上的 server/.env、.venv、data/
-# - admin 在 CI 里 npm build 后覆盖 /opt/cici-english/admin/
-# - 只改 app/（Flutter）不会触发本 workflow
+# 说明：由 GitHub Actions 打包后 SCP 上传（ECS 无需访问 GitHub，适合国内网络）。
 
 name: Deploy ECS
 
@@ -51,21 +47,37 @@ jobs:
           npm run build
           test -f dist/index.html
 
-      - name: Deploy server + website via SSH
+      - name: Pack server website deploy
+        run: |
+          set -euo pipefail
+          tar -czf /tmp/cici-release.tar.gz server website deploy
+          ls -lh /tmp/cici-release.tar.gz
+          cp /tmp/cici-release.tar.gz cici-release.tar.gz
+
+      - name: Upload release tarball
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.ECS_HOST }}
+          username: ${{ secrets.ECS_USER }}
+          key: ${{ secrets.ECS_SSH_PRIVATE_KEY }}
+          source: "cici-release.tar.gz"
+          target: "/tmp/"
+          overwrite: true
+
+      - name: Apply release on ECS
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.ECS_HOST }}
           username: ${{ secrets.ECS_USER }}
           key: ${{ secrets.ECS_SSH_PRIVATE_KEY }}
           script_stop: true
-          envs: COMMIT_SHA
+          command_timeout: 20m
           script: |
             set -euo pipefail
-            export COMMIT_SHA="${{ github.sha }}"
-            curl -fsSL "https://raw.githubusercontent.com/qing329191254/cici-english/${COMMIT_SHA}/deploy/git_pull_deploy.sh" \
-              -o /tmp/cici_git_pull_deploy.sh
-            chmod +x /tmp/cici_git_pull_deploy.sh
-            COMMIT_SHA="$COMMIT_SHA" bash /tmp/cici_git_pull_deploy.sh
+            rm -rf /tmp/cici-apply
+            mkdir -p /tmp/cici-apply
+            tar -xzf /tmp/cici-release.tar.gz -C /tmp/cici-apply
+            bash /tmp/cici-apply/deploy/apply_release_tarball.sh /tmp/cici-release.tar.gz
 
       - name: Upload admin dist
         uses: appleboy/scp-action@v0.1.7
@@ -92,4 +104,4 @@ jobs:
             curl -fsS http://127.0.0.1/api/v1/health
             echo
             test -f /opt/cici-english/admin/index.html
-            echo "admin ok"
+            echo "deploy ok"
