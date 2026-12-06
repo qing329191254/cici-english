@@ -47,6 +47,17 @@ flutter run
 
 App 默认 API：`http://120.27.15.145`（见 `app/lib/config/api_config.dart`）。
 
+### iOS TestFlight（GitHub Actions）
+
+公开仓库可用 Actions 在云端 Mac 打 IPA 并上传 TestFlight：
+
+1. 开通 Apple Developer，在 App Store Connect 创建 App（Bundle ID：`com.cici.english.ciciEnglishApp`）
+2. 准备发布证书 `.p12`、App Store 描述文件、ASC API Key（`.p8`）
+3. 在 GitHub → **Settings → Secrets and variables → Actions** 按 `.github/workflows/ios-testflight.yml` 顶部注释填 Secrets
+4. **Actions → iOS TestFlight → Run workflow**，填写版本号与构建号（构建号必须递增）
+
+未配置 Secrets 时 workflow 会失败，属正常；证书就绪后再跑。
+
 ## 生产部署（ECS，无 Docker）
 
 见 [`deploy/README.md`](./deploy/README.md)。打包上传：
