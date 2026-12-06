@@ -291,20 +291,6 @@
       <p id="status" class="status">正在加载…</p>
     </div>
 
-    <section class="card card-ios">
-      <div class="card-title">
-        <span class="platform-pill"><span class="platform-dot"></span>iPhone / iOS</span>
-        <span class="badge" id="ios-version">—</span>
-      </div>
-      <p class="meta">通过 TestFlight 安装公测版（未上架 App Store）</p>
-      <div class="qr-row">
-        <img id="ios-qr" class="qr" alt="iOS 下载二维码" hidden />
-        <div id="ios-qr-empty" class="qr placeholder">暂未开放 iOS 下载</div>
-      </div>
-      <a id="ios-btn" class="btn btn-ios is-disabled" href="#" target="_blank" rel="noopener">iPhone / iOS 下载</a>
-      <p class="tip">安装后请在 TestFlight 里打开「自动更新」，有新版本会自动安装。</p>
-    </section>
-
     <section class="card card-android">
       <div class="card-title">
         <span class="platform-pill"><span class="platform-dot"></span>Android</span>
@@ -322,7 +308,38 @@
       </div>
     </section>
 
+    <section class="card card-ios">
+      <div class="card-title">
+        <span class="platform-pill"><span class="platform-dot"></span>iPhone / iOS</span>
+        <span class="badge" id="ios-version">—</span>
+      </div>
+      <p class="meta">通过 TestFlight 安装公测版（未上架 App Store）</p>
+      <div class="qr-row">
+        <img id="ios-qr" class="qr" alt="iOS 下载二维码" hidden />
+        <div id="ios-qr-empty" class="qr placeholder">暂未开放 iOS 下载</div>
+      </div>
+      <a id="ios-btn" class="btn btn-ios is-disabled" href="#" target="_blank" rel="noopener">iPhone / iOS 下载</a>
+      <p class="tip">安装后请在 TestFlight 里打开「自动更新」，有新版本会自动安装。</p>
+    </section>
+
     <section class="guide">
+      <details>
+        <summary>Android 安装说明</summary>
+        <div class="guide-body">
+          <ol>
+            <li>点击「Android 下载」，或扫描上方二维码，下载 <strong>.apk</strong> 文件。</li>
+            <li>下载完成后打开文件，按提示安装。</li>
+            <li>若提示禁止安装：到系统设置里允许「安装未知应用 / 外部来源」权限。</li>
+            <li>部分手机（如小米、华为、OPPO、vivo）还需在安全中心确认「继续安装」。</li>
+            <li>安装完成后打开 <strong>Cici</strong>。以后更新也从本页或 App 内更新入口下载新包覆盖安装。</li>
+          </ol>
+          <p class="note">
+            因为未上架应用商店，浏览器或系统报「危险 / 未经验证」较常见。
+            请确认下载来源是本页后再安装。
+          </p>
+        </div>
+      </details>
+
       <details>
         <summary>iPhone / iOS 安装说明</summary>
         <div class="guide-body">
@@ -338,23 +355,6 @@
             </li>
           </ol>
           <p class="note">若打不开：确认 Apple ID 可用，并检查 TestFlight 里该构建是否仍在有效期内。</p>
-        </div>
-      </details>
-
-      <details>
-        <summary>Android 安装说明</summary>
-        <div class="guide-body">
-          <ol>
-            <li>点击「Android 下载」，或扫描上方二维码，下载 <strong>.apk</strong> 文件。</li>
-            <li>下载完成后打开文件，按提示安装。</li>
-            <li>若提示禁止安装：到系统设置里允许「安装未知应用 / 外部来源」权限。</li>
-            <li>部分手机（如小米、华为、OPPO、vivo）还需在安全中心确认「继续安装」。</li>
-            <li>安装完成后打开 <strong>Cici</strong>。以后更新也从本页或 App 内更新入口下载新包覆盖安装。</li>
-          </ol>
-          <p class="note">
-            因为未上架应用商店，浏览器或系统报「危险 / 未经验证」较常见。
-            请确认下载来源是本页后再安装。
-          </p>
         </div>
       </details>
     </section>
