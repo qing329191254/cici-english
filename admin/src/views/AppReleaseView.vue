@@ -40,7 +40,13 @@
         <el-form-item v-if="platform === 'android'" label="上传 APK 安装包">
           <div class="upload-row">
             <el-button :loading="uploading" @click="pickApk">选择并上传 APK</el-button>
-            <span v-if="uploading" class="hint inline">上传中，大文件可能需要一两分钟…</span>
+            <span class="hint inline">
+              {{
+                uploading
+                  ? '上传中，大文件可能需要一两分钟…'
+                  : '上传后会自动填好下方下载链接（走服务器稳定地址）。'
+              }}
+            </span>
           </div>
           <input
             ref="apkInput"
@@ -49,7 +55,6 @@
             class="hidden-input"
             @change="onApkPicked"
           />
-          <div class="hint">上传后会自动填好下方下载链接（走服务器稳定地址）。</div>
         </el-form-item>
 
         <el-form-item :label="platform === 'android' ? 'APK 下载链接' : 'TestFlight 公测链接'">
@@ -383,7 +388,10 @@ onMounted(() => {
 .upload-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 28px;
+}
+.upload-row .hint.inline {
+  line-height: 1.4;
 }
 .hidden-input {
   display: none;
