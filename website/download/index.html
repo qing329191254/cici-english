@@ -355,7 +355,7 @@
     </section>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+  <script src="./qrcode.min.js"></script>
   <script>
     const statusEl = document.getElementById('status')
 
@@ -363,6 +363,12 @@
       if (!url) {
         imgEl.hidden = true
         emptyEl.hidden = false
+        return
+      }
+      if (typeof QRCode === 'undefined' || typeof QRCode.toDataURL !== 'function') {
+        imgEl.hidden = true
+        emptyEl.hidden = false
+        emptyEl.textContent = '二维码组件加载失败'
         return
       }
       try {
