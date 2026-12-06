@@ -174,6 +174,11 @@
       background:
         linear-gradient(180deg, #f7faff 0%, #fff8f3 100%);
     }
+    /* .qr.placeholder 的 display:grid 会盖掉原生 [hidden] */
+    .qr[hidden],
+    .qr.placeholder[hidden] {
+      display: none !important;
+    }
     .btn {
       display: flex;
       align-items: center;
