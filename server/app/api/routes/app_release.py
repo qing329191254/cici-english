@@ -5,7 +5,7 @@ import uuid
 from pathlib import PurePosixPath
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
-from fastapi.responses import RedirectResponse
+from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -144,7 +144,11 @@ async def check_app_version(
 
 @router.get("/app/android-apk")
 async def download_android_apk(db: AsyncSession = Depends(get_db)):
-    """稳定下载入口：跳转到带签名的 OSS 临时链接。"""
+    """稳定下载入口：经 ECS 内网从 OSS 拉流转发。
+
+    阿里云禁止用默认 OSS 域名对外分发 APK（ApkDownloadForbidden），
+    不能 302 到 *.oss-*.aliyuncs.com，须走自有域名/IP 反代。
+    """
     row = await _get_or_create(db, "android")
     key = (row.apk_key or "").strip()
     if not key:
@@ -155,14 +159,32 @@ async def download_android_apk(db: AsyncSession = Depends(get_db)):
             detail="OSS 未配置，无法下载安装包",
         )
     try:
-        # 7 天签名，足够用户完成下载；每次点进本接口都会换新签名
-        url = oss.sign_url(key, expires=3600 * 24 * 7)
+        chunks, _content_type, content_length = oss.iter_object(key)
+    except oss.OssNotConfiguredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"生成下载链接失败：{exc}",
+            detail=f"读取安装包失败：{exc}",
         ) from exc
-    return RedirectResponse(url, status_code=302)
+
+    version = (row.latest_version or "latest").strip().replace("/", "-") or "latest"
+    filename = f"cici-{version}.apk"
+    headers: dict[str, str] = {
+        "Content-Disposition": f'attachment; filename="{filename}"',
+        "Cache-Control": "no-store",
+    }
+    if content_length is not None:
+        headers["Content-Length"] = str(content_length)
+
+    return StreamingResponse(
+        chunks,
+        media_type=_APK_CONTENT_TYPE,
+        headers=headers,
+    )
 
 
 @router.get("/app/download-links", response_model=AppDownloadLinksOut)
