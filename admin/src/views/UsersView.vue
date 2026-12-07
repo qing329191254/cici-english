@@ -40,9 +40,17 @@
       <el-table-column label="密码" width="100">
         <template #default>已设置</template>
       </el-table-column>
-      <el-table-column label="积分" width="90">
+      <el-table-column label="积分" width="100">
         <template #default="{ row }">
-          {{ row.role === 'student' ? (row.points ?? 0) : '—' }}
+          <el-button
+            v-if="row.role === 'student'"
+            link
+            type="primary"
+            @click="openLedger(row)"
+          >
+            {{ row.points ?? 0 }}
+          </el-button>
+          <span v-else>—</span>
         </template>
       </el-table-column>
       <el-table-column label="状态" width="90">
@@ -52,17 +60,13 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="360" fixed="right">
+      <el-table-column label="操作" width="420" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-          <el-button
-            v-if="row.role === 'student'"
-            link
-            type="primary"
-            @click="onAdjustPoints(row)"
-          >
-            调整积分
-          </el-button>
+          <template v-if="row.role === 'student'">
+            <el-button link type="primary" @click="openAdjust(row)">调整积分</el-button>
+            <el-button link type="primary" @click="openLedger(row)">积分明细</el-button>
+          </template>
           <el-button link type="primary" @click="onResetPwd(row)">重置密码</el-button>
           <el-button link type="warning" @click="onToggleStatus(row)">
             {{ row.status === 'active' ? '禁用' : '启用' }}
@@ -118,11 +122,102 @@
       <el-button type="primary" :loading="saving" @click="onSubmit">保存</el-button>
     </template>
   </el-dialog>
+
+  <el-dialog
+    v-model="adjustVisible"
+    title="调整积分"
+    width="440px"
+    destroy-on-close
+    @closed="resetAdjustForm"
+  >
+    <el-form :model="adjustForm" label-width="90px">
+      <el-form-item label="学生">
+        <span>{{ adjustTarget?.nickname || adjustTarget?.username }}</span>
+      </el-form-item>
+      <el-form-item label="当前积分">
+        <span>{{ adjustTarget?.points ?? 0 }}</span>
+      </el-form-item>
+      <el-form-item label="变动积分" required>
+        <el-input-number
+          v-model="adjustForm.delta"
+          :step="10"
+          controls-position="right"
+          style="width: 100%"
+        />
+        <div class="hint">正数增加，负数扣减；调整后约 {{ adjustPreview }}</div>
+      </el-form-item>
+      <el-form-item label="调整说明" required>
+        <el-input
+          v-model="adjustForm.title"
+          maxlength="128"
+          show-word-limit
+          placeholder="如：课堂奖励 / 补发 / 纠错扣减"
+        />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="adjustVisible = false">取消</el-button>
+      <el-button type="primary" :loading="adjustSaving" @click="submitAdjust">确认调整</el-button>
+    </template>
+  </el-dialog>
+
+  <el-drawer
+    v-model="ledgerVisible"
+    :title="ledgerTitle"
+    size="560px"
+    destroy-on-close
+    @closed="resetLedger"
+  >
+    <div class="ledger-toolbar">
+      <div class="ledger-points">
+        当前积分 <strong>{{ ledgerPoints }}</strong>
+      </div>
+      <el-input
+        v-model="ledgerKeyword"
+        clearable
+        placeholder="搜索说明"
+        style="width: 180px"
+        @clear="reloadLedger"
+        @keyup.enter="reloadLedger"
+      />
+      <el-button @click="reloadLedger">搜索</el-button>
+      <el-button type="primary" @click="openAdjustFromLedger">调整积分</el-button>
+    </div>
+
+    <el-table v-loading="ledgerLoading" :data="ledgerItems" stripe height="calc(100vh - 180px)">
+      <el-table-column label="时间" width="170">
+        <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
+      </el-table-column>
+      <el-table-column prop="title" label="说明" min-width="160" show-overflow-tooltip />
+      <el-table-column label="变动" width="90">
+        <template #default="{ row }">
+          <span :class="row.delta >= 0 ? 'delta-plus' : 'delta-minus'">
+            {{ row.delta > 0 ? `+${row.delta}` : row.delta }}
+          </span>
+        </template>
+      </el-table-column>
+      <el-table-column label="操作人" width="110" show-overflow-tooltip>
+        <template #default="{ row }">
+          {{ row.actor_nickname || row.actor_username || '系统' }}
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <div class="ledger-pager">
+      <el-button :disabled="ledgerOffset <= 0 || ledgerLoading" @click="prevLedgerPage">
+        上一页
+      </el-button>
+      <el-button :disabled="!ledgerHasMore || ledgerLoading" @click="nextLedgerPage">
+        下一页
+      </el-button>
+    </div>
+  </el-drawer>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import type { PointsLedgerItem } from '../api/points'
 import { useUsersStore } from '../stores/users'
 import type { AdminUser, UserRole, UserStatus } from '../types'
 
@@ -240,25 +335,145 @@ async function onToggleStatus(row: AdminUser) {
   }
 }
 
-async function onAdjustPoints(row: AdminUser) {
+const adjustVisible = ref(false)
+const adjustSaving = ref(false)
+const adjustTarget = ref<AdminUser | null>(null)
+const adjustForm = reactive({
+  delta: 10,
+  title: '',
+})
+
+const adjustPreview = computed(() => {
+  const current = adjustTarget.value?.points ?? 0
+  const delta = Number(adjustForm.delta) || 0
+  return current + delta
+})
+
+function resetAdjustForm() {
+  adjustTarget.value = null
+  adjustForm.delta = 10
+  adjustForm.title = ''
+}
+
+function openAdjust(row: AdminUser) {
+  adjustTarget.value = row
+  adjustForm.delta = 10
+  adjustForm.title = ''
+  adjustVisible.value = true
+}
+
+function openAdjustFromLedger() {
+  if (!ledgerUser.value) return
+  openAdjust(ledgerUser.value)
+}
+
+async function submitAdjust() {
+  const row = adjustTarget.value
+  if (!row) return
+  const delta = Number(adjustForm.delta)
+  if (!Number.isFinite(delta) || delta === 0) {
+    ElMessage.warning('请输入非零变动积分')
+    return
+  }
+  const title = adjustForm.title.trim()
+  if (!title) {
+    ElMessage.warning('请填写调整说明')
+    return
+  }
+  if (adjustPreview.value < 0) {
+    ElMessage.warning('调整后积分不能为负')
+    return
+  }
+  adjustSaving.value = true
   try {
-    const { value } = await ElMessageBox.prompt('变动积分（正数增加、负数扣减）', '调整积分', {
-      inputPlaceholder: '如 50 或 -20',
-      inputValue: '10',
-    })
-    const delta = Number(value)
-    if (!Number.isFinite(delta) || delta === 0) {
-      ElMessage.warning('请输入非零数字')
-      return
-    }
-    const title = `运营调整：${row.nickname || row.username}`
     const next = await store.adjustPoints(row.id, delta, title)
     ElMessage.success(`已调整，当前积分 ${next}`)
-  } catch (e) {
-    if (e !== 'cancel' && !(e instanceof Error && e.message === 'cancel')) {
-      ElMessage.error(e instanceof Error ? e.message : '调整失败')
+    adjustVisible.value = false
+    if (ledgerVisible.value && ledgerUser.value?.id === row.id) {
+      ledgerPoints.value = next
+      await reloadLedger()
     }
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : '调整失败')
+  } finally {
+    adjustSaving.value = false
   }
+}
+
+const ledgerVisible = ref(false)
+const ledgerLoading = ref(false)
+const ledgerUser = ref<AdminUser | null>(null)
+const ledgerItems = ref<PointsLedgerItem[]>([])
+const ledgerPoints = ref(0)
+const ledgerHasMore = ref(false)
+const ledgerOffset = ref(0)
+const ledgerLimit = 20
+const ledgerKeyword = ref('')
+
+const ledgerTitle = computed(() => {
+  const u = ledgerUser.value
+  if (!u) return '积分明细'
+  return `积分明细 · ${u.nickname || u.username}`
+})
+
+function resetLedger() {
+  ledgerUser.value = null
+  ledgerItems.value = []
+  ledgerPoints.value = 0
+  ledgerHasMore.value = false
+  ledgerOffset.value = 0
+  ledgerKeyword.value = ''
+}
+
+function formatTime(iso: string) {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+async function loadLedgerPage() {
+  const user = ledgerUser.value
+  if (!user) return
+  ledgerLoading.value = true
+  try {
+    const res = await store.loadLedger(user.id, {
+      limit: ledgerLimit,
+      offset: ledgerOffset.value,
+      q: ledgerKeyword.value,
+    })
+    ledgerItems.value = res.items
+    ledgerHasMore.value = res.hasMore
+    ledgerPoints.value = res.points
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : '加载积分明细失败')
+  } finally {
+    ledgerLoading.value = false
+  }
+}
+
+async function openLedger(row: AdminUser) {
+  ledgerUser.value = row
+  ledgerOffset.value = 0
+  ledgerKeyword.value = ''
+  ledgerVisible.value = true
+  await loadLedgerPage()
+}
+
+async function reloadLedger() {
+  ledgerOffset.value = 0
+  await loadLedgerPage()
+}
+
+async function prevLedgerPage() {
+  ledgerOffset.value = Math.max(0, ledgerOffset.value - ledgerLimit)
+  await loadLedgerPage()
+}
+
+async function nextLedgerPage() {
+  if (!ledgerHasMore.value) return
+  ledgerOffset.value += ledgerLimit
+  await loadLedgerPage()
 }
 
 async function onRemove(row: AdminUser) {
@@ -290,5 +505,41 @@ async function onRemove(row: AdminUser) {
   display: flex;
   justify-content: flex-end;
   margin-top: 16px;
+}
+.hint {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #909399;
+  line-height: 1.4;
+}
+.ledger-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.ledger-points {
+  margin-right: auto;
+  color: #606266;
+}
+.ledger-points strong {
+  color: #303133;
+  font-size: 18px;
+  margin-left: 6px;
+}
+.ledger-pager {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+.delta-plus {
+  color: #67c23a;
+  font-weight: 600;
+}
+.delta-minus {
+  color: #f56c6c;
+  font-weight: 600;
 }
 </style>

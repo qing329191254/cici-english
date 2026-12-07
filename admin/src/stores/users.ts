@@ -8,7 +8,11 @@ import {
   updateUser,
   type ApiUser,
 } from '../api/users'
-import { adjustPoints as adjustPointsApi } from '../api/points'
+import {
+  adjustPoints as adjustPointsApi,
+  fetchUserLedger,
+  type PointsLedgerItem,
+} from '../api/points'
 import { useAuthStore } from './auth'
 import type { AdminUser, UserRole, UserStatus } from '../types'
 
@@ -138,6 +142,21 @@ export const useUsersStore = defineStore('users', () => {
     return res.points
   }
 
+  async function loadLedger(
+    id: number,
+    opts?: { limit?: number; offset?: number; q?: string },
+  ): Promise<{ items: PointsLedgerItem[]; hasMore: boolean; points: number }> {
+    const res = await fetchUserLedger(token(), {
+      user_id: id,
+      limit: opts?.limit ?? 20,
+      offset: opts?.offset ?? 0,
+      q: opts?.q,
+    })
+    const idx = users.value.findIndex((u) => u.id === id)
+    if (idx >= 0) users.value[idx] = { ...users.value[idx], points: res.points }
+    return { items: res.items, hasMore: res.has_more, points: res.points }
+  }
+
   return {
     users,
     loading,
@@ -154,5 +173,6 @@ export const useUsersStore = defineStore('users', () => {
     setStatus,
     remove,
     adjustPoints,
+    loadLedger,
   }
 })

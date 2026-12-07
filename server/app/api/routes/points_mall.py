@@ -9,6 +9,7 @@ from pathlib import PurePosixPath
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 from sqlalchemy.sql import ColumnElement
 
 from app.api.deps import get_current_user, require_admin, require_teacher
@@ -25,6 +26,8 @@ from app.db.models import (
 )
 from app.db.session import get_db
 from app.schemas.mall import (
+    AdminPointsLedgerOut,
+    AdminPointsLedgerPageOut,
     MallGiftCreate,
     MallGiftOut,
     MallGiftUpdate,
@@ -109,6 +112,11 @@ async def _apply_points_adjust(
     title: str,
     actor: User,
 ) -> User:
+    if delta == 0:
+        raise HTTPException(status_code=400, detail="变动积分不能为 0")
+    reason = title.strip()
+    if not reason:
+        raise HTTPException(status_code=400, detail="请填写调整说明")
     next_points = student.points + delta
     if next_points < 0:
         raise HTTPException(status_code=400, detail="积分不足")
@@ -117,7 +125,7 @@ async def _apply_points_adjust(
         PointsLedger(
             user_id=student.id,
             delta=delta,
-            title=title.strip(),
+            title=reason,
             actor_user_id=actor.id,
         )
     )
@@ -417,6 +425,63 @@ async def admin_adjust_points(
     student = await _resolve_student(db, body)
     await _apply_points_adjust(db, student=student, delta=body.delta, title=body.title, actor=actor)
     return {"ok": True, "points": student.points}
+
+
+@admin_points_router.get("/ledger", response_model=AdminPointsLedgerPageOut)
+async def admin_user_ledger(
+    user_id: int = Query(..., ge=1),
+    _: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    q: str | None = Query(default=None, max_length=64),
+):
+    student = (
+        await db.execute(select(User).where(User.id == user_id))
+    ).scalar_one_or_none()
+    if student is None:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    if student.role != UserRole.student:
+        raise HTTPException(status_code=400, detail="仅支持查看学生积分明细")
+
+    actor = aliased(User)
+    stmt = (
+        select(PointsLedger, actor)
+        .outerjoin(actor, actor.id == PointsLedger.actor_user_id)
+        .where(PointsLedger.user_id == user_id)
+    )
+    keyword = (q or "").strip()
+    if keyword:
+        stmt = stmt.where(_ilike_contains(PointsLedger.title, keyword))
+    rows = list(
+        (
+            await db.execute(
+                stmt.order_by(PointsLedger.id.desc()).offset(offset).limit(limit + 1)
+            )
+        ).all()
+    )
+    has_more = len(rows) > limit
+    page_rows = rows[:limit]
+    items = [
+        AdminPointsLedgerOut(
+            id=ledger.id,
+            user_id=ledger.user_id,
+            delta=ledger.delta,
+            title=ledger.title,
+            created_at=ledger.created_at,
+            actor_user_id=ledger.actor_user_id,
+            actor_username=(actor_row.username if actor_row is not None else ""),
+            actor_nickname=(actor_row.nickname if actor_row is not None else ""),
+        )
+        for ledger, actor_row in page_rows
+    ]
+    return AdminPointsLedgerPageOut(
+        items=items,
+        has_more=has_more,
+        offset=offset,
+        limit=limit,
+        points=student.points,
+    )
 
 
 @admin_mall_router.get("/gifts", response_model=list[MallGiftOut])

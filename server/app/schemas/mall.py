@@ -22,10 +22,29 @@ class PointsLedgerPageOut(BaseModel):
     limit: int
 
 
+class AdminPointsLedgerOut(BaseModel):
+    id: int
+    user_id: int
+    delta: int
+    title: str
+    created_at: datetime
+    actor_user_id: int | None = None
+    actor_username: str = ""
+    actor_nickname: str = ""
+
+
+class AdminPointsLedgerPageOut(BaseModel):
+    items: list[AdminPointsLedgerOut]
+    has_more: bool
+    offset: int
+    limit: int
+    points: int = 0
+
+
 class PointsAdjustRequest(BaseModel):
     username: str | None = Field(default=None, max_length=64)
     user_id: int | None = None
-    delta: int
+    delta: int = Field(..., description="非零整数，正数加分、负数扣分")
     title: str = Field(min_length=1, max_length=128)
 
 
