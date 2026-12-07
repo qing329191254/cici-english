@@ -34,6 +34,10 @@ class HomeworkOut(BaseModel):
     recipients: list[HomeworkRecipientOut] = Field(default_factory=list)
     # 学生视角：本人被开放的模式；老师列表可能为空
     allowed_modes: list[str] = Field(default_factory=list)
+    # 本次交作业新发放的积分；其它接口保持 0
+    submit_points_delta: int = 0
+    # 交作业后学生当前积分（便于 App 同步余额）
+    points: int | None = None
 
     model_config = {"from_attributes": True}
 

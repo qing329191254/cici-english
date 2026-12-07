@@ -23,6 +23,18 @@ class StudentHomeworkItem {
   final DemoWordSet wordSet;
 }
 
+class HomeworkSubmitResult {
+  const HomeworkSubmitResult({
+    required this.done,
+    this.submitPointsDelta = 0,
+    this.points,
+  });
+
+  final bool done;
+  final int submitPointsDelta;
+  final int? points;
+}
+
 class HomeworkApiService {
   HomeworkApiService({AuthService? auth}) : _auth = auth ?? AuthService();
   final AuthService _auth;
@@ -193,7 +205,7 @@ class HomeworkApiService {
     }
   }
 
-  Future<void> complete(int homeworkId) async {
+  Future<HomeworkSubmitResult> complete(int homeworkId) async {
     final token = await _requireToken();
     final response = await apiPost(
       token,
@@ -202,6 +214,15 @@ class HomeworkApiService {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiHttpException(parseApiDetail(response));
     }
+    final raw = jsonDecode(response.body);
+    if (raw is! Map<String, dynamic>) {
+      return const HomeworkSubmitResult(done: true);
+    }
+    return HomeworkSubmitResult(
+      done: raw['done'] as bool? ?? true,
+      submitPointsDelta: (raw['submit_points_delta'] as num?)?.toInt() ?? 0,
+      points: (raw['points'] as num?)?.toInt(),
+    );
   }
 
   Future<void> uncomplete(int homeworkId) async {

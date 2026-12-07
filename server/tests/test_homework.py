@@ -54,3 +54,51 @@ async def test_homework_create_list_complete_flow(client: AsyncClient) -> None:
     done_row = next((x for x in summaries if x["id"] == hw_id), None)
     assert done_row is not None
     assert done_row["completed_count"] >= 1
+
+
+async def test_homework_not_assigned_cannot_complete(client: AsyncClient) -> None:
+    outsider = await login(client, "1001")
+    teacher = await login(client, "2001")
+    admin = await login(client, "admin", password="admin123")
+
+    created_user = await client.post(
+        f"{API}/admin/users",
+        headers=auth_headers(admin["access_token"]),
+        json={
+            "username": "19001110002",
+            "password": "123456",
+            "role": "student",
+            "nickname": "pytest-other-student",
+        },
+    )
+    assert created_user.status_code == 201, created_user.text
+    other_id = created_user.json()["id"]
+
+    create = await client.post(
+        f"{API}/teacher/homework",
+        headers=auth_headers(teacher["access_token"]),
+        json={
+            "title": "pytest-homework-not-for-1001",
+            "subtitle": "未布置权限",
+            "words": [{"en": "dog", "zh": "狗"}],
+            "recipients": [
+                {"student_id": other_id, "modes": ["cards"]},
+            ],
+        },
+    )
+    assert create.status_code == 201, create.text
+    hw_id = create.json()["id"]
+
+    outsider_list = await client.get(
+        f"{API}/homework",
+        headers=auth_headers(outsider["access_token"]),
+    )
+    assert outsider_list.status_code == 200, outsider_list.text
+    assert all(x["id"] != hw_id for x in outsider_list.json())
+
+    forbidden = await client.post(
+        f"{API}/homework/{hw_id}/complete",
+        headers=auth_headers(outsider["access_token"]),
+    )
+    assert forbidden.status_code == 403, forbidden.text
+    assert "未布置给你" in forbidden.json()["detail"]

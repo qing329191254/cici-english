@@ -44,6 +44,7 @@ student_router = APIRouter(prefix="/homework", tags=["homework"])
 teacher_reviews_router = APIRouter(prefix="/teacher/reviews", tags=["teacher-reviews"])
 
 _DONE_RECENT_DAYS = 30
+HOMEWORK_SUBMIT_POINTS = 5
 
 
 async def _recipients_for(
@@ -81,6 +82,8 @@ async def _homework_out(
     *,
     student_id: int | None = None,
     include_recipients: bool = True,
+    submit_points_delta: int = 0,
+    points: int | None = None,
 ) -> HomeworkOut:
     words = list(
         (
@@ -124,6 +127,8 @@ async def _homework_out(
         done=done,
         recipients=recipients,
         allowed_modes=allowed_modes,
+        submit_points_delta=int(submit_points_delta or 0),
+        points=points,
     )
 
 
@@ -526,9 +531,30 @@ async def complete_homework(
     now = datetime.now(timezone.utc)
     prog.done = True
     prog.completed_at = now
+
+    awarded = 0
+    if not bool(prog.submit_points_awarded):
+        awarded = HOMEWORK_SUBMIT_POINTS
+        user.points = int(user.points or 0) + awarded
+        prog.submit_points_awarded = True
+        db.add(
+            PointsLedger(
+                user_id=user.id,
+                delta=awarded,
+                title=f"交作业 · {row.title}",
+                actor_user_id=None,
+            )
+        )
+
     await db.commit()
+    await db.refresh(user)
     return await _homework_out(
-        db, row, student_id=user.id, include_recipients=False
+        db,
+        row,
+        student_id=user.id,
+        include_recipients=False,
+        submit_points_delta=awarded,
+        points=int(user.points or 0),
     )
 
 

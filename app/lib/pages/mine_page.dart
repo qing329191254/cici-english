@@ -2380,6 +2380,12 @@ class _HomeworkBodyState extends State<_HomeworkBody> {
     super.dispose();
   }
 
+  Future<void> _syncStudyCatalog() async {
+    try {
+      await StudyCatalogService.instance.ensureLoaded(force: true);
+    } catch (_) {}
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -2392,6 +2398,8 @@ class _HomeworkBodyState extends State<_HomeworkBody> {
         _items = items;
         _loading = false;
       });
+      // 与学习页「老师作业」共用目录缓存，这里拉完后一并失效。
+      unawaited(_syncStudyCatalog());
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -2412,7 +2420,7 @@ class _HomeworkBodyState extends State<_HomeworkBody> {
       final subtitle = (item.wordSet.subtitle ?? '').toLowerCase();
       return title.contains(q) || subtitle.contains(q);
     }).toList();
-    // 「全部」时未完成靠前，方便快速处理
+    // 「全部」时未交靠前，方便快速处理
     if (_filter == _HomeworkFilter.all) {
       filtered.sort((a, b) {
         if (a.done != b.done) return a.done ? 1 : -1;
@@ -2440,15 +2448,28 @@ class _HomeworkBodyState extends State<_HomeworkBody> {
 
   Future<void> _markComplete(StudentHomeworkItem item) async {
     final ok = await _confirmStatusChange(
-      title: '标记完成',
-      message: '确认把「${item.wordSet.title}」标记为已完成？',
-      confirmLabel: '确认完成',
+      title: '交作业',
+      message: '确认提交「${item.wordSet.title}」？交了仍可继续练习。',
+      confirmLabel: '确认交作业',
     );
     if (!ok || !mounted) return;
     try {
-      await _api.complete(item.homeworkId);
+      final result = await _api.complete(item.homeworkId);
       if (!mounted) return;
-      AppToast.show(context, '已标记完成');
+      final points = result.points;
+      if (points != null) {
+        PointsMallService.instance.syncBalanceFromServer(points);
+        final session = await AuthService().restoreSession();
+        if (session != null) {
+          await AuthService().saveSession(session.copyWith(points: points));
+        }
+      }
+      if (!mounted) return;
+      final delta = result.submitPointsDelta;
+      AppToast.show(
+        context,
+        delta > 0 ? '已交作业，+$delta 积分' : '已交作业',
+      );
       await _load();
     } catch (e) {
       if (mounted) AppToast.show(context, e.toString());
@@ -2457,15 +2478,15 @@ class _HomeworkBodyState extends State<_HomeworkBody> {
 
   Future<void> _markUncomplete(StudentHomeworkItem item) async {
     final ok = await _confirmStatusChange(
-      title: '撤回完成',
-      message: '确认撤回「${item.wordSet.title}」的完成状态？',
+      title: '撤回交作业',
+      message: '确认撤回「${item.wordSet.title}」的提交？老师端会回到未完成。',
       confirmLabel: '确认撤回',
     );
     if (!ok || !mounted) return;
     try {
       await _api.uncomplete(item.homeworkId);
       if (!mounted) return;
-      AppToast.show(context, '已撤回完成');
+      AppToast.show(context, '已撤回交作业');
       await _load();
     } catch (e) {
       if (mounted) AppToast.show(context, e.toString());
@@ -2517,12 +2538,12 @@ class _HomeworkBodyState extends State<_HomeworkBody> {
               onTap: () => setState(() => _filter = _HomeworkFilter.all),
             ),
             _HomeworkFilterChip(
-              label: '未完成 $pendingCount',
+              label: '未交 $pendingCount',
               selected: _filter == _HomeworkFilter.pending,
               onTap: () => setState(() => _filter = _HomeworkFilter.pending),
             ),
             _HomeworkFilterChip(
-              label: '已完成 $doneCount',
+              label: '已交 $doneCount',
               selected: _filter == _HomeworkFilter.done,
               onTap: () => setState(() => _filter = _HomeworkFilter.done),
             ),
@@ -2610,7 +2631,7 @@ class _HomeworkBodyState extends State<_HomeworkBody> {
               if (!item.done)
                 TextButton(
                   onPressed: () => _markComplete(item),
-                  child: const Text('完成'),
+                  child: const Text('交作业'),
                 )
               else
                 TextButton(
@@ -2623,7 +2644,7 @@ class _HomeworkBodyState extends State<_HomeworkBody> {
                     children: [
                       Icon(Icons.check_circle_rounded, size: 18),
                       SizedBox(width: 4),
-                      Text('撤回'),
+                      Text('撤回交作业'),
                     ],
                   ),
                 ),
@@ -4361,14 +4382,30 @@ class _AvatarPreviewPageState extends State<AvatarPreviewPage> {
     super.initState();
     final path = widget.session.avatarPath?.trim();
     final hasFile = path != null && path.isNotEmpty && File(path).existsSync();
+    final url = widget.session.avatarUrl?.trim();
+    final hasRemote = url != null && url.isNotEmpty;
     _draftPath = hasFile ? path : null;
-    _selectedKey = hasFile ? _thumbKey : (widget.session.avatarId ?? avatarPresets.first.id);
+    _selectedKey = (hasFile || hasRemote)
+        ? _thumbKey
+        : (widget.session.avatarId ?? avatarPresets.first.id);
   }
 
   bool get _hasDraftFile =>
       _draftPath != null && _draftPath!.isNotEmpty && File(_draftPath!).existsSync();
 
+  String? get _remoteUrl {
+    final url = widget.session.avatarUrl?.trim();
+    if (url == null || url.isEmpty) return null;
+    return url;
+  }
+
+  bool get _hasRemoteCustom => _remoteUrl != null;
+
+  bool get _hasCustomSource => _hasDraftFile || _hasRemoteCustom;
+
   bool get _selectingFile => _selectedKey == _thumbKey && _hasDraftFile;
+
+  bool get _selectingCustom => _selectedKey == _thumbKey && _hasCustomSource;
 
   AvatarPreset get _selectedPreset => avatarPresetById(
         _selectedKey == _thumbKey ? widget.session.avatarId : _selectedKey,
@@ -4382,6 +4419,11 @@ class _AvatarPreviewPageState extends State<AvatarPreviewPage> {
       final UserSession updated;
       if (_selectingFile) {
         updated = await auth.uploadAvatar(widget.session, _draftPath!);
+      } else if (_selectingCustom && _hasRemoteCustom) {
+        // 已是服务端自定义头像，未重新选图，直接保留。
+        if (!mounted) return;
+        Navigator.pop(context, widget.session);
+        return;
       } else {
         updated = await auth.updateProfile(
           widget.session,
@@ -4502,7 +4544,18 @@ class _AvatarPreviewPageState extends State<AvatarPreviewPage> {
   }) {
     final r = radius ?? BorderRadius.circular(8);
     final selectingFile = _selectingFile;
-    final preset = selectingFile ? avatarPresetById(widget.session.avatarId) : _selectedPreset;
+    final selectingRemote = _selectingCustom && !selectingFile;
+    final preset =
+        selectingFile || selectingRemote
+            ? avatarPresetById(widget.session.avatarId)
+            : _selectedPreset;
+
+    ImageProvider? image;
+    if (selectingFile) {
+      image = FileImage(File(_draftPath!));
+    } else if (selectingRemote) {
+      image = NetworkImage(_remoteUrl!);
+    }
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
@@ -4510,21 +4563,21 @@ class _AvatarPreviewPageState extends State<AvatarPreviewPage> {
       height: size,
       decoration: BoxDecoration(
         borderRadius: r,
-        gradient: selectingFile ? null : LinearGradient(colors: preset.colors),
+        gradient: image == null ? LinearGradient(colors: preset.colors) : null,
         border: Border.all(
           color: selected ? Colors.white : Colors.transparent,
           width: selected ? 2 : 0,
         ),
-        image: selectingFile
-            ? DecorationImage(
-                image: FileImage(File(_draftPath!)),
+        image: image == null
+            ? null
+            : DecorationImage(
+                image: image,
                 fit: BoxFit.cover,
-              )
-            : null,
+              ),
       ),
-      child: selectingFile
-          ? null
-          : Icon(preset.icon, color: Colors.white, size: size * 0.42),
+      child: image == null
+          ? Icon(preset.icon, color: Colors.white, size: size * 0.42)
+          : null,
     );
   }
 
@@ -4652,9 +4705,38 @@ class _AvatarPreviewPageState extends State<AvatarPreviewPage> {
                               width: 56,
                               height: 56,
                             ),
+                          )
+                        else if (_hasRemoteCustom)
+                          _buildThumb(
+                            id: _thumbKey,
+                            child: Image.network(
+                              _remoteUrl!,
+                              fit: BoxFit.cover,
+                              width: 56,
+                              height: 56,
+                              errorBuilder: (context, error, stackTrace) {
+                                final preset =
+                                    avatarPresetById(widget.session.avatarId);
+                                return DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: preset.colors,
+                                    ),
+                                  ),
+                                  child: Center(
+                                    child: Icon(
+                                      preset.icon,
+                                      color: Colors.white,
+                                      size: 26,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                           ),
                         for (var i = 0; i < avatarPresets.length; i++) ...[
-                          if (i > 0 || _hasDraftFile) const SizedBox(width: 10),
+                          if (i > 0 || _hasCustomSource)
+                            const SizedBox(width: 10),
                           _buildThumb(
                             id: avatarPresets[i].id,
                             child: DecoratedBox(

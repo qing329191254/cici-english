@@ -75,6 +75,12 @@ async def ensure_schema_patches(conn: AsyncConnection) -> None:
     )
     await _ensure_column(
         conn,
+        table="homework_progress",
+        column="submit_points_awarded",
+        ddl="ALTER TABLE homework_progress ADD COLUMN submit_points_awarded BOOLEAN DEFAULT 0",
+    )
+    await _ensure_column(
+        conn,
         table="app_release_configs",
         column="apk_key",
         ddl="ALTER TABLE app_release_configs ADD COLUMN apk_key VARCHAR(512)",

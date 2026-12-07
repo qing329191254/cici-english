@@ -383,6 +383,8 @@ class HomeworkProgress(Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # 该生开放的练习模式 key 列表；None/空 = 全开放（兼容旧作业）
     allowed_modes: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    # 交作业默认积分是否已发放（终身一次；撤回不重置）
+    submit_points_awarded: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class HomeworkSpeakReviewStatus(str, enum.Enum):

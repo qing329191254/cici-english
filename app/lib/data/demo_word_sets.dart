@@ -18,6 +18,7 @@ class DemoWordSet {
     this.bookTitle,
     this.unitTitle,
     this.allowedModes,
+    this.homeworkDone,
   });
 
   final String id;
@@ -33,6 +34,9 @@ class DemoWordSet {
 
   /// 仅作业：老师开放的练习模式；null = 全开放。
   final Set<HomeworkMode>? allowedModes;
+
+  /// 仅作业：是否已交作业（老师可见完成态）。
+  final bool? homeworkDone;
 
   bool allowsMode(HomeworkMode mode) {
     if (source != WordSetSource.homework) return true;
@@ -53,6 +57,32 @@ class DemoWordSet {
   /// 单元列表里用短标题；其它场景仍用完整 title。
   String get shortTitle =>
       (unitTitle != null && unitTitle!.trim().isNotEmpty) ? unitTitle! : title;
+
+  DemoWordSet copyWith({
+    String? id,
+    String? title,
+    WordSetSource? source,
+    List<DemoWord>? words,
+    String? subtitle,
+    int? bookId,
+    String? bookTitle,
+    String? unitTitle,
+    Set<HomeworkMode>? allowedModes,
+    bool? homeworkDone,
+  }) {
+    return DemoWordSet(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      source: source ?? this.source,
+      words: words ?? this.words,
+      subtitle: subtitle ?? this.subtitle,
+      bookId: bookId ?? this.bookId,
+      bookTitle: bookTitle ?? this.bookTitle,
+      unitTitle: unitTitle ?? this.unitTitle,
+      allowedModes: allowedModes ?? this.allowedModes,
+      homeworkDone: homeworkDone ?? this.homeworkDone,
+    );
+  }
 }
 
 /// 教材书本（由单元词集按 bookId 聚合）。

@@ -3,8 +3,13 @@ import 'package:flutter/material.dart';
 import '../../data/demo_word_sets.dart';
 import '../../data/demo_words.dart';
 import '../../data/homework_modes.dart';
+import '../../data/word_entry_adapter.dart';
+import '../../services/auth_service.dart';
+import '../../services/homework_api_service.dart';
+import '../../services/points_mall_service.dart';
 import '../../services/study_progress_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../../widgets/favorite_star_button.dart';
 import 'card_study_page.dart';
 import 'learn_flow_page.dart';
@@ -32,11 +37,185 @@ class _WordSetHubPageState extends State<WordSetHubPage> {
   static const int _previewLimit = 12;
 
   bool _showAllPreview = false;
+  late DemoWordSet _wordSet;
+  var _submittingHomework = false;
+  final _homeworkApi = HomeworkApiService();
+
+  @override
+  void initState() {
+    super.initState();
+    _wordSet = widget.wordSet;
+  }
+
+  @override
+  void didUpdateWidget(covariant WordSetHubPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.wordSet.id != widget.wordSet.id ||
+        oldWidget.wordSet.homeworkDone != widget.wordSet.homeworkDone) {
+      _wordSet = widget.wordSet;
+    }
+  }
+
+  bool get _isHomework => _wordSet.source == WordSetSource.homework;
+
+  int? get _homeworkId => parseHomeworkId(_wordSet.id);
+
+  bool get _homeworkDone => _wordSet.homeworkDone == true;
+
+  Future<bool> _confirmHomeworkAction({
+    required String title,
+    required String message,
+    required String confirmLabel,
+  }) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => _HomeworkSubmitConfirmDialog(
+        title: title,
+        message: message,
+        confirmLabel: confirmLabel,
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _submitHomework() async {
+    final hwId = _homeworkId;
+    if (hwId == null || _submittingHomework) return;
+    final ok = await _confirmHomeworkAction(
+      title: '交作业',
+      message: '确认提交「${_wordSet.title}」？交了仍可继续练习。',
+      confirmLabel: '确认交作业',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _submittingHomework = true);
+    try {
+      final result = await _homeworkApi.complete(hwId);
+      if (!mounted) return;
+      final points = result.points;
+      if (points != null) {
+        PointsMallService.instance.syncBalanceFromServer(points);
+        final session = await AuthService().restoreSession();
+        if (session != null) {
+          await AuthService().saveSession(session.copyWith(points: points));
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _wordSet = _wordSet.copyWith(homeworkDone: true);
+      });
+      final delta = result.submitPointsDelta;
+      AppToast.show(
+        context,
+        delta > 0 ? '已交作业，+$delta 积分' : '已交作业',
+      );
+    } catch (e) {
+      if (mounted) AppToast.show(context, e.toString());
+    } finally {
+      if (mounted) setState(() => _submittingHomework = false);
+    }
+  }
+
+  Future<void> _withdrawHomework() async {
+    final hwId = _homeworkId;
+    if (hwId == null || _submittingHomework) return;
+    final ok = await _confirmHomeworkAction(
+      title: '撤回交作业',
+      message: '确认撤回「${_wordSet.title}」的提交？老师端会回到未完成。',
+      confirmLabel: '确认撤回',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _submittingHomework = true);
+    try {
+      await _homeworkApi.uncomplete(hwId);
+      if (!mounted) return;
+      setState(() {
+        _wordSet = _wordSet.copyWith(homeworkDone: false);
+      });
+      AppToast.show(context, '已撤回交作业');
+    } catch (e) {
+      if (mounted) AppToast.show(context, e.toString());
+    } finally {
+      if (mounted) setState(() => _submittingHomework = false);
+    }
+  }
+
+  List<Widget> _buildHomeworkSubmitSection() {
+    if (!_isHomework || _homeworkId == null) return const [];
+    return [
+      const SizedBox(height: 16),
+      if (_homeworkDone) ...[
+        const Text(
+          '已交老师，仍可继续练习',
+          style: TextStyle(
+            color: AppTheme.muted,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          height: 46,
+          child: OutlinedButton(
+            onPressed: _submittingHomework ? null : _withdrawHomework,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppTheme.primary,
+              side: const BorderSide(color: Color(0xFFE6EAF5)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            child: _submittingHomework
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('撤回交作业'),
+          ),
+        ),
+      ] else
+        SizedBox(
+          width: double.infinity,
+          height: 46,
+          child: FilledButton(
+            onPressed: _submittingHomework ? null : _submitHomework,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.button,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(999),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            child: _submittingHomework
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Text('交作业'),
+          ),
+        ),
+      const SizedBox(height: 12),
+    ];
+  }
 
   Future<void> _openFlow() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => LearnFlowPage(wordSet: widget.wordSet),
+        builder: (_) => LearnFlowPage(wordSet: _wordSet),
       ),
     );
     if (mounted) setState(() {});
@@ -45,7 +224,7 @@ class _WordSetHubPageState extends State<WordSetHubPage> {
   Future<void> _openCards() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => CardStudyPage(wordSet: widget.wordSet),
+        builder: (_) => CardStudyPage(wordSet: _wordSet),
       ),
     );
     if (mounted) setState(() {});
@@ -54,8 +233,7 @@ class _WordSetHubPageState extends State<WordSetHubPage> {
   Future<void> _openReview(ReviewKind kind) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            ReviewSessionPage(wordSet: widget.wordSet, kind: kind),
+        builder: (_) => ReviewSessionPage(wordSet: _wordSet, kind: kind),
       ),
     );
     if (mounted) setState(() {});
@@ -64,7 +242,7 @@ class _WordSetHubPageState extends State<WordSetHubPage> {
   Future<void> _openSpeak() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => SpeakStudyPage(wordSet: widget.wordSet),
+        builder: (_) => SpeakStudyPage(wordSet: _wordSet),
       ),
     );
     if (mounted) setState(() {});
@@ -74,7 +252,7 @@ class _WordSetHubPageState extends State<WordSetHubPage> {
     if (widget.categoryTitle != null && widget.categoryTitle!.trim().isNotEmpty) {
       return widget.categoryTitle!;
     }
-    final set = widget.wordSet;
+    final set = _wordSet;
     return switch (set.source) {
       WordSetSource.homework => '老师作业',
       WordSetSource.textbook => '课本 / 词库',
@@ -197,7 +375,7 @@ class _WordSetHubPageState extends State<WordSetHubPage> {
 
   @override
   Widget build(BuildContext context) {
-    final wordSet = widget.wordSet;
+    final wordSet = _wordSet;
     final words = wordSet.words;
     final progress = StudyProgressService.instance;
     final known = progress.countOf(wordSet.id, CardFamiliarity.known) +
@@ -309,6 +487,7 @@ class _WordSetHubPageState extends State<WordSetHubPage> {
                     const SizedBox(height: 12),
                   ],
                   ..._buildModeSections(wordSet),
+                  ..._buildHomeworkSubmitSection(),
                   const SizedBox(height: 8),
                   const Text(
                     '内容预览',
@@ -555,6 +734,103 @@ class _ModeTile extends StatelessWidget {
           ),
           const Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
         ],
+      ),
+    );
+  }
+}
+
+class _HomeworkSubmitConfirmDialog extends StatelessWidget {
+  const _HomeworkSubmitConfirmDialog({
+    required this.title,
+    required this.message,
+    required this.confirmLabel,
+  });
+
+  final String title;
+  final String message;
+  final String confirmLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 36),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.ink,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.ink,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 46,
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.ink,
+                        side: const BorderSide(color: Color(0xFFE6EAF5)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      child: Text(confirmLabel),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: SizedBox(
+                    height: 46,
+                    child: FilledButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.button,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      child: const Text('再想想'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

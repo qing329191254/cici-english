@@ -42,10 +42,11 @@ DemoWordSet homeworkToWordSet(Map<String, dynamic> json) {
         : '作业',
     subtitle: subtitle.isNotEmpty
         ? subtitle
-        : (done ? '已完成' : '待完成'),
+        : (done ? '已交作业' : '未交作业'),
     source: WordSetSource.homework,
     words: demoWordsFromJsonList(json['words']),
     allowedModes: parseHomeworkModes(json['allowed_modes']),
+    homeworkDone: done,
   );
 }
 
