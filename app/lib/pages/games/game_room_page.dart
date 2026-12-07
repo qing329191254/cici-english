@@ -102,7 +102,11 @@ class _GameRoomPageState extends State<GameRoomPage> {
 
   List<RoomMember?> get _slots {
     final slots = List<RoomMember?>.filled(_maxPlayers, null);
-    for (final m in _session.members(maxPlayers: _maxPlayers)) {
+    for (final m in _session.members(
+      maxPlayers: _maxPlayers,
+      localAvatarUrl: widget.host.avatarUrl,
+      localAvatarPath: widget.host.avatarPath,
+    )) {
       if (m.seatIndex < 0 || m.seatIndex >= _maxPlayers) continue;
       slots[m.seatIndex] = m;
     }
@@ -435,12 +439,14 @@ class _MemberSlot extends StatelessWidget {
                                 skin: skin,
                                 avatarId: member.avatarId,
                                 avatarPath: member.avatarPath,
+                                avatarUrl: member.avatarUrl,
                                 size: shipSize,
                               )
                             else
                               ProfileAvatar(
                                 avatarId: member.avatarId,
                                 avatarPath: member.avatarPath,
+                                avatarUrl: member.avatarUrl,
                                 size: shipSize,
                               ),
                             if (member.isHost)
@@ -697,6 +703,7 @@ class _InviteSheetState extends State<_InviteSheet> {
                                 opacity: canInvite ? 1 : 0.45,
                                 child: ProfileAvatar(
                                   avatarId: user.avatarId,
+                                  avatarUrl: user.avatarUrl,
                                   size: 44,
                                 ),
                               ),

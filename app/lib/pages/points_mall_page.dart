@@ -58,6 +58,7 @@ class _PointsMallPageState extends State<PointsMallPage> {
           cost: g.cost,
           description: g.description,
           slug: g.slug,
+          iconUrl: g.iconUrl,
         ),
     ].where((e) => e.id > 0).toList();
   }
@@ -111,6 +112,7 @@ class _PointsMallPageState extends State<PointsMallPage> {
           final m = Map<String, dynamic>.from(item);
           final id = (m['id'] as num?)?.toInt();
           if (id == null) continue;
+          final iconUrl = '${m['icon_url'] ?? ''}'.trim();
           parsed.add(
             _GiftItem(
               id: id,
@@ -118,6 +120,7 @@ class _PointsMallPageState extends State<PointsMallPage> {
               cost: (m['cost'] as num?)?.toInt() ?? 0,
               description: '${m['description'] ?? ''}'.trim(),
               slug: '${m['slug'] ?? ''}'.trim(),
+              iconUrl: iconUrl.isNotEmpty ? iconUrl : null,
             ),
           );
         }
@@ -178,7 +181,9 @@ class _PointsMallPageState extends State<PointsMallPage> {
           icon: _iconForSlug(gift.slug),
           kind: MallGiftKind.offline,
           description: gift.description,
+          iconUrl: gift.iconUrl,
         );
+    final iconUrl = (mallGift.iconUrl ?? gift.iconUrl)?.trim();
 
     await showModalBottomSheet<void>(
       context: context,
@@ -201,15 +206,13 @@ class _PointsMallPageState extends State<PointsMallPage> {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 56,
-                      height: 56,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        color: colors.last,
-                      ),
-                      child: Icon(mallGift.icon, color: Colors.white, size: 28),
+                    _GiftIconThumb(
+                      iconUrl: iconUrl,
+                      slug: gift.slug,
+                      colors: colors,
+                      size: 56,
+                      iconSize: 28,
+                      borderRadius: 16,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -518,6 +521,7 @@ class _GiftItem {
     required this.cost,
     required this.description,
     required this.slug,
+    this.iconUrl,
   });
 
   final int id;
@@ -525,6 +529,7 @@ class _GiftItem {
   final int cost;
   final String description;
   final String slug;
+  final String? iconUrl;
 }
 
 IconData _iconForSlug(String slug) {
@@ -537,6 +542,62 @@ IconData _iconForSlug(String slug) {
     'stationery' => Icons.edit_rounded,
     _ => Icons.card_giftcard_rounded,
   };
+}
+
+/// 优先展示后台 OSS 图标；无图或加载失败时回退到本地 Material Icon。
+class _GiftIconThumb extends StatelessWidget {
+  const _GiftIconThumb({
+    required this.iconUrl,
+    required this.slug,
+    required this.colors,
+    required this.size,
+    required this.iconSize,
+    required this.borderRadius,
+    this.expandWidth = false,
+  });
+
+  final String? iconUrl;
+  final String slug;
+  final List<Color> colors;
+  final double size;
+  final double iconSize;
+  final double borderRadius;
+  final bool expandWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = iconUrl?.trim() ?? '';
+    final radius = BorderRadius.circular(borderRadius);
+    return ClipRRect(
+      borderRadius: radius,
+      child: Container(
+        height: size,
+        width: expandWidth ? double.infinity : size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          gradient: LinearGradient(colors: colors),
+        ),
+        child: url.isEmpty
+            ? _fallbackIcon()
+            : Image.network(
+                url,
+                fit: BoxFit.cover,
+                width: expandWidth ? double.infinity : size,
+                height: size,
+                errorBuilder: (context, error, stackTrace) => _fallbackIcon(),
+              ),
+      ),
+    );
+  }
+
+  Widget _fallbackIcon() {
+    return Icon(
+      _iconForSlug(slug),
+      color: Colors.white,
+      size: iconSize,
+    );
+  }
 }
 
 class _HeaderCard extends StatelessWidget {
@@ -698,19 +759,14 @@ class _GiftCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            height: 96,
-            width: double.infinity,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              gradient: LinearGradient(colors: colors),
-            ),
-            child: Icon(
-              _iconForSlug(gift.slug),
-              color: Colors.white,
-              size: 42,
-            ),
+          _GiftIconThumb(
+            iconUrl: gift.iconUrl,
+            slug: gift.slug,
+            colors: colors,
+            size: 96,
+            iconSize: 42,
+            borderRadius: 16,
+            expandWidth: true,
           ),
           const SizedBox(height: 10),
           Text(

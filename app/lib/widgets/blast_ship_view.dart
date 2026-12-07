@@ -139,6 +139,7 @@ class BlastShipView extends StatelessWidget {
     required this.skin,
     this.avatarId,
     this.avatarPath,
+    this.avatarUrl,
     this.barrelAngle = 0,
     this.size = 100,
   });
@@ -146,6 +147,7 @@ class BlastShipView extends StatelessWidget {
   final BlastShipSkin skin;
   final String? avatarId;
   final String? avatarPath;
+  final String? avatarUrl;
   final double barrelAngle;
   final double size;
 
@@ -172,6 +174,7 @@ class BlastShipView extends StatelessWidget {
             child: ProfileAvatar(
               avatarId: avatarId,
               avatarPath: avatarPath,
+              avatarUrl: avatarUrl,
               size: avatarSize,
             ),
           ),

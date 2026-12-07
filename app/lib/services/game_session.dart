@@ -36,11 +36,19 @@ class GameSession extends ChangeNotifier {
   bool get isBlast => gameKey == 'blast';
   bool get isMatch => gameKey == 'match';
 
-  List<RoomMember> members({int maxPlayers = 4}) {
+  List<RoomMember> members({
+    int maxPlayers = 4,
+    String? localAvatarUrl,
+    String? localAvatarPath,
+  }) {
     final slots = List<RoomMember?>.filled(maxPlayers, null);
     for (final m in room.members) {
       if (m.seatIndex < 0 || m.seatIndex >= maxPlayers) continue;
-      slots[m.seatIndex] = m.toRoomMember(localUserId: localUserId);
+      slots[m.seatIndex] = m.toRoomMember(
+        localUserId: localUserId,
+        localAvatarUrl: localAvatarUrl,
+        localAvatarPath: localAvatarPath,
+      );
     }
     return slots.whereType<RoomMember>().toList(growable: false);
   }

@@ -10,9 +10,12 @@ import 'pages/login_page.dart';
 import 'services/app_update_service.dart';
 import 'services/auth_service.dart';
 import 'services/favorite_words_service.dart';
+import 'services/game_socket_service.dart';
 import 'services/game_sound_settings.dart';
 import 'services/points_mall_service.dart';
+import 'services/presence_service.dart';
 import 'services/session_guard.dart';
+import 'services/study_catalog_service.dart';
 import 'services/study_progress_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_toast.dart';
@@ -86,13 +89,25 @@ class _AuthGateState extends State<AuthGate> {
     super.dispose();
   }
 
+  void _resetAccountScopedCaches() {
+    PointsMallService.instance.resetLocalState();
+    FavoriteWordsService.instance.resetLocalState();
+    StudyCatalogService.instance.resetLocalState();
+  }
+
+  Future<void> _disconnectGameSocket() async {
+    try {
+      await GameSocketService.instance.disconnect();
+    } catch (_) {}
+  }
+
   void _onSessionKicked() {
     final message = SessionGuard.kickMessage.value;
     if (message == null || message.isEmpty) return;
     if (!mounted) return;
-    PointsMallService.instance.resetLocalState();
-    FavoriteWordsService.instance.resetLocalState();
+    _resetAccountScopedCaches();
     Navigator.of(context).popUntil((route) => route.isFirst);
+    unawaited(_disconnectGameSocket());
     setState(() => _session = null);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final ctx = appNavigatorKey.currentContext ?? context;
@@ -138,8 +153,8 @@ class _AuthGateState extends State<AuthGate> {
     if (!mounted) return;
     if (refreshed == null) {
       // 401：SessionGuard 会踢回登录；这里兜底清 UI。
-      PointsMallService.instance.resetLocalState();
-      FavoriteWordsService.instance.resetLocalState();
+      _resetAccountScopedCaches();
+      unawaited(_disconnectGameSocket());
       setState(() => _session = null);
       return;
     }
@@ -162,12 +177,15 @@ class _AuthGateState extends State<AuthGate> {
   }
 
   Future<void> _onLogout() async {
-    await _auth.logout();
-    PointsMallService.instance.resetLocalState();
-    FavoriteWordsService.instance.resetLocalState();
     if (!mounted) return;
-    // 设置等子页是 push 上来的，不清栈的话登录页会被盖住
+    // 先退栈让房间页 dispose 发 room.leave，再断 WS，避免旧连接挂在服务器上
     Navigator.of(context).popUntil((route) => route.isFirst);
+    // 清 token 前主动报离线，否则同机切号会短暂显示旧号仍在线
+    await PresenceService.instance.markOfflineAndStop();
+    await _disconnectGameSocket();
+    await _auth.logout();
+    _resetAccountScopedCaches();
+    if (!mounted) return;
     setState(() => _session = null);
   }
 

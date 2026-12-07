@@ -20,6 +20,8 @@ class GameSocketService extends ChangeNotifier {
   final _handlers = <GameSocketHandler>[];
   var _connecting = false;
   var connected = false;
+  /// 当前连接所用 token；切账号后必须与会话不一致时强制重连
+  String? _authToken;
 
   void addHandler(GameSocketHandler handler) => _handlers.add(handler);
 
@@ -31,13 +33,20 @@ class GameSocketService extends ChangeNotifier {
     return httpUri.replace(scheme: scheme, queryParameters: {'token': token});
   }
 
-  Future<void> ensureConnected() async {
-    if (connected || _connecting) return;
+  /// 保证以「当前登录账号」连着游戏 WS。
+  /// 同机切号时旧连接不会自动失效，必须对比 token，否则会以旧用户身份建房。
+  Future<void> ensureConnected({bool force = false}) async {
+    if (_connecting) return;
+    final session = await _auth.restoreSession();
+    final token = session?.token;
+    if (token == null || token.isEmpty) {
+      await disconnect();
+      return;
+    }
+    if (!force && connected && _authToken == token) return;
+
     _connecting = true;
     try {
-      final session = await _auth.restoreSession();
-      final token = session?.token;
-      if (token == null || token.isEmpty) return;
       await _open(token);
     } finally {
       _connecting = false;
@@ -48,6 +57,7 @@ class GameSocketService extends ChangeNotifier {
     await disconnect();
     final channel = WebSocketChannel.connect(_wsUri(token));
     _channel = channel;
+    _authToken = token;
     connected = true;
     notifyListeners();
     _sub = channel.stream.listen(
@@ -63,10 +73,12 @@ class GameSocketService extends ChangeNotifier {
       },
       onDone: () {
         connected = false;
+        _authToken = null;
         notifyListeners();
       },
       onError: (_) {
         connected = false;
+        _authToken = null;
         notifyListeners();
       },
     );
@@ -85,6 +97,7 @@ class GameSocketService extends ChangeNotifier {
       await _channel?.sink.close();
     } catch (_) {}
     _channel = null;
+    _authToken = null;
     connected = false;
   }
 

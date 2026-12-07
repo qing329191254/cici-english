@@ -49,9 +49,8 @@ async def heartbeat(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    # 允许客户端主动报 offline（登出）；强杀 App 仍靠 TTL 判定
     status = body.status
-    if status == PresenceStatus.offline:
-        status = PresenceStatus.idle
     user.presence_status = status.value
     user.last_seen_at = datetime.now(timezone.utc)
     await db.commit()

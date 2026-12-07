@@ -477,6 +477,7 @@ class _MatchGamePageState extends State<MatchGamePage> with WidgetsBindingObserv
               id: uid,
               displayName: (row['nickname'] as String?) ?? uid,
               avatarId: (row['avatar_id'] as String?) ?? 'face_blue',
+              avatarUrl: (row['avatar_url'] as String?)?.trim(),
               isHost: false,
               isLocal: false,
             );

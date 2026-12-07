@@ -1764,6 +1764,7 @@ class _BlastGamePageState extends State<BlastGamePage> {
                     skin: BlastShipSkinX.forSeat(m.seatIndex),
                     avatarId: m.avatarId,
                     avatarPath: m.avatarPath,
+                    avatarUrl: m.avatarUrl,
                     barrelAngle: _barrelAngles[m.id] ?? 0,
                     size: _shipSizeForCount(),
                   ),

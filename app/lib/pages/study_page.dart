@@ -31,13 +31,13 @@ class _StudyPageState extends State<StudyPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _refreshCatalog());
   }
 
-  Future<void> _refreshCatalog() async {
+  Future<void> _refreshCatalog({bool force = false}) async {
     final needWait = !_catalog.isLoaded || !_progress.isReady;
     if (needWait && mounted) setState(() => _booting = true);
     try {
       await Future.wait([
         _progress.ensureReady(),
-        _catalog.ensureLoaded(),
+        _catalog.ensureLoaded(force: force),
         FavoriteWordsService.instance.ensureLoaded(),
       ]);
     } catch (_) {
@@ -74,12 +74,20 @@ class _StudyPageState extends State<StudyPage> {
   }
 
   Future<void> _openSetList(String title, List<DemoWordSet> sets) async {
+    final isHomework = title == '老师作业';
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => WordSetListPage(
           title: title,
           sets: sets,
           onOpen: (set) => _openSet(set, categoryTitle: title),
+          // 先进页再静默刷新，避免点「更多」在首页卡住等网络。
+          loadLatest: isHomework
+              ? () async {
+                  await _catalog.ensureLoaded(force: true);
+                  return _catalog.homeworkSets;
+                }
+              : null,
         ),
       ),
     );
@@ -183,7 +191,10 @@ class _StudyPageState extends State<StudyPage> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: FavoriteWordsService.instance,
+      listenable: Listenable.merge([
+        FavoriteWordsService.instance,
+        _catalog,
+      ]),
       builder: (context, _) => _buildBody(),
     );
   }
@@ -214,10 +225,13 @@ class _StudyPageState extends State<StudyPage> {
           children: [
             const PageLogoHeader('Study'),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                children: [
-                  if (showSkeleton) ...[
+              child: RefreshIndicator(
+                onRefresh: () => _refreshCatalog(force: true),
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  children: [
+                    if (showSkeleton) ...[
                     if (recentSkeletonCount > 0) ...[
                       _SectionTitle(
                         title: '最近学习',
@@ -322,6 +336,7 @@ class _StudyPageState extends State<StudyPage> {
                     ],
                   ],
                 ],
+                ),
               ),
             ),
           ],

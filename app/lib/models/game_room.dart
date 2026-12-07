@@ -41,11 +41,13 @@ class GameRoomMember {
     required this.avatarId,
     required this.isHost,
     required this.seatIndex,
+    this.avatarUrl,
   });
 
   final int userId;
   final String nickname;
   final String avatarId;
+  final String? avatarUrl;
   final bool isHost;
   final int seatIndex;
 
@@ -54,18 +56,30 @@ class GameRoomMember {
       userId: json['user_id'] as int,
       nickname: (json['nickname'] as String?)?.trim() ?? '',
       avatarId: (json['avatar_id'] as String?)?.trim() ?? 'face_blue',
+      avatarUrl: (json['avatar_url'] as String?)?.trim(),
       isHost: json['is_host'] as bool? ?? false,
       seatIndex: json['seat_index'] as int? ?? 0,
     );
   }
 
-  RoomMember toRoomMember({required int localUserId}) {
+  RoomMember toRoomMember({
+    required int localUserId,
+    String? localAvatarUrl,
+    String? localAvatarPath,
+  }) {
+    final local = userId == localUserId;
     return RoomMember(
       id: userId.toString(),
       displayName: nickname,
       avatarId: avatarId,
+      avatarUrl: local
+          ? (localAvatarUrl?.trim().isNotEmpty == true
+              ? localAvatarUrl
+              : avatarUrl)
+          : avatarUrl,
+      avatarPath: local ? localAvatarPath : null,
       isHost: isHost,
-      isLocal: userId == localUserId,
+      isLocal: local,
       seatIndex: seatIndex,
     );
   }

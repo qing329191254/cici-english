@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../models/game_room.dart';
@@ -71,11 +73,22 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       case AppLifecycleState.resumed:
         PresenceService.instance.heartbeat(PresenceService.instance.status);
         _socket.ensureConnected();
+        // 回前台同步老师作业等学习目录，避免会话内一直吃旧缓存。
+        _refreshStudentCatalog();
       case AppLifecycleState.inactive:
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
       case AppLifecycleState.detached:
         break;
+    }
+  }
+
+  Future<void> _refreshStudentCatalog() async {
+    if (widget.session.role != UserRole.student) return;
+    try {
+      await StudyCatalogService.instance.ensureLoaded(force: true);
+    } catch (_) {
+      // 学习页 ListenableBuilder 会读 loadError；此处静默即可
     }
   }
 
@@ -334,10 +347,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         tabs: tabs,
         currentIndex: safeIndex,
         onTap: (i) {
+          final previous = safeIndex;
           setState(() {
             _builtTabs.add(i);
             _index = i;
           });
+          // 从其它 Tab 切回学习时强制刷新，新作业不用杀进程。
+          if (widget.session.role == UserRole.student &&
+              i == 0 &&
+              previous != 0) {
+            unawaited(_refreshStudentCatalog());
+          }
         },
       ),
     );

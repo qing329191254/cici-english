@@ -32,12 +32,20 @@ class PresenceService {
   }
 
   Future<void> setStatus(OnlineUserStatus status) async {
+    // 业务态不用 offline；离线走 markOfflineAndStop（登出）
     if (status == OnlineUserStatus.offline) {
       _status = OnlineUserStatus.idle;
     } else {
       _status = status;
     }
     await heartbeat(_status);
+  }
+
+  /// 登出前调用：停心跳并主动报离线（需仍持有有效 token）。
+  Future<void> markOfflineAndStop() async {
+    stop();
+    _status = OnlineUserStatus.offline;
+    await heartbeat(OnlineUserStatus.offline);
   }
 
   Future<void> heartbeat(OnlineUserStatus status) async {

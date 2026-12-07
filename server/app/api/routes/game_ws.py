@@ -5,6 +5,7 @@ import json
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from sqlalchemy import select
 
+from app.api.avatar_util import resolve_avatar_preset, signed_avatar_url
 from app.core.security import decode_access_token
 from app.db.models import User
 from app.db.session import AsyncSessionLocal
@@ -41,6 +42,8 @@ async def games_ws(websocket: WebSocket) -> None:
             username=user.username,
             nickname=(user.nickname or user.username).strip() or user.username,
             role=user.role.value,
+            avatar_id=resolve_avatar_preset(user),
+            avatar_url=signed_avatar_url(user.avatar_key),
             ws=websocket,
         )
 

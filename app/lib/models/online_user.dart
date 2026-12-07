@@ -97,6 +97,7 @@ class RoomMember {
     required this.isHost,
     this.isLocal = false,
     this.avatarPath,
+    this.avatarUrl,
     this.seatIndex = 0,
   });
 
@@ -106,6 +107,7 @@ class RoomMember {
   final bool isHost;
   final bool isLocal;
   final String? avatarPath;
+  final String? avatarUrl;
   /// 房间席位 0-3，对应四色飞船
   final int seatIndex;
 }

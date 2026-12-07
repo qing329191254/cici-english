@@ -11,8 +11,6 @@ from typing import Any
 
 from fastapi import WebSocket
 
-from app.api.routes.presence import avatar_id_for_user
-
 MAX_MEMBERS = 4
 BLAST_FIELD_SIZE = 4
 BLAST_HIT = 5
@@ -27,7 +25,9 @@ class WsClient:
     username: str
     nickname: str
     role: str
+    avatar_id: str
     ws: WebSocket
+    avatar_url: str | None = None
     room_id: str | None = None
 
 
@@ -38,6 +38,7 @@ class RoomMember:
     avatar_id: str
     is_host: bool
     seat_index: int
+    avatar_url: str | None = None
 
 
 @dataclass
@@ -157,6 +158,7 @@ class GameHub:
                     "user_id": m.user_id,
                     "nickname": m.nickname,
                     "avatar_id": m.avatar_id,
+                    "avatar_url": m.avatar_url,
                     "is_host": m.is_host,
                     "seat_index": m.seat_index,
                 }
@@ -273,7 +275,8 @@ class GameHub:
         member = RoomMember(
             user_id=user_id,
             nickname=client.nickname,
-            avatar_id=avatar_id_for_user(user_id),
+            avatar_id=client.avatar_id or "face_blue",
+            avatar_url=client.avatar_url,
             is_host=True,
             seat_index=0,
         )
@@ -362,7 +365,8 @@ class GameHub:
         member = RoomMember(
             user_id=user_id,
             nickname=client.nickname,
-            avatar_id=avatar_id_for_user(user_id),
+            avatar_id=client.avatar_id or "face_blue",
+            avatar_url=client.avatar_url,
             is_host=False,
             seat_index=seat,
         )
@@ -565,6 +569,7 @@ class GameHub:
                     "rank": i + 1,
                     "nickname": member[1].nickname if member else str(row["user_id"]),
                     "avatar_id": member[1].avatar_id if member else "face_blue",
+                    "avatar_url": member[1].avatar_url if member else None,
                 }
             )
         await self.broadcast_room(
@@ -737,6 +742,7 @@ class GameHub:
                     "rank": i + 1,
                     "nickname": member[1].nickname if member else str(row["user_id"]),
                     "avatar_id": member[1].avatar_id if member else "face_blue",
+                    "avatar_url": member[1].avatar_url if member else None,
                 }
             )
         await self.broadcast_room(

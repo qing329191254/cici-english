@@ -59,10 +59,14 @@ class _WordSetPickerSheetState extends State<WordSetPickerSheet> {
       if (set.id != selectedId) continue;
       if (set.source == WordSetSource.textbook) {
         _expandedKeys.add(_bookKey(set.bookId, set.bookTitle));
+      } else if (set.source == WordSetSource.homework) {
+        _expandedKeys.add(_homeworkKey);
       }
       break;
     }
   }
+
+  static const _homeworkKey = 'homework';
 
   String _bookKey(int? bookId, String? bookTitle) {
     if (bookId != null) return 'book:$bookId';
@@ -72,11 +76,26 @@ class _WordSetPickerSheetState extends State<WordSetPickerSheet> {
   }
 
   String _sectionKey(_PickerSection section) {
+    if (section.sectionKey != null) return section.sectionKey!;
     if (section.isBook) {
       final first = section.sets.isEmpty ? null : section.sets.first;
       return _bookKey(first?.bookId, section.title);
     }
     return 'flat:${section.title}';
+  }
+
+  List<_PickerSection> _homeworkSection(List<DemoWordSet> homework) {
+    if (homework.isEmpty) return const [];
+    return [
+      _PickerSection(
+        title: '老师作业',
+        caption: '${homework.length} 个',
+        sets: homework,
+        useShortTitle: false,
+        isBook: true,
+        sectionKey: _homeworkKey,
+      ),
+    ];
   }
 
   bool _matches(DemoWordSet set, String q) {
@@ -281,7 +300,14 @@ class _WordSetPickerSheetState extends State<WordSetPickerSheet> {
       final list = bySource[src];
       if (list == null || list.isEmpty) continue;
 
-      if (src == WordSetSource.textbook) {
+      if (src == WordSetSource.homework) {
+        children.addAll(
+          _buildSections(
+            _homeworkSection(list),
+            searching: searching,
+          ),
+        );
+      } else if (src == WordSetSource.textbook) {
         children.add(
           Padding(
             padding: EdgeInsets.only(top: children.isEmpty ? 4 : 12, bottom: 2),
@@ -397,6 +423,7 @@ class _PickerSection {
     required this.sets,
     required this.useShortTitle,
     required this.isBook,
+    this.sectionKey,
   });
 
   final String title;
@@ -404,4 +431,5 @@ class _PickerSection {
   final List<DemoWordSet> sets;
   final bool useShortTitle;
   final bool isBook;
+  final String? sectionKey;
 }

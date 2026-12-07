@@ -14,6 +14,7 @@ class WordSetListPage extends StatefulWidget {
     required this.onOpen,
     this.groupSets = true,
     this.useShortTitle = false,
+    this.loadLatest,
   });
 
   final String title;
@@ -26,6 +27,9 @@ class WordSetListPage extends StatefulWidget {
   /// 教材单元页只显示 Unit 名，不带书名。
   final bool useShortTitle;
 
+  /// 进页后静默拉取最新列表（先推页再拉，避免点「更多」卡顿）。
+  final Future<List<DemoWordSet>> Function()? loadLatest;
+
   @override
   State<WordSetListPage> createState() => _WordSetListPageState();
 }
@@ -34,11 +38,39 @@ class _WordSetListPageState extends State<WordSetListPage> {
   final _searchController = TextEditingController();
   String _keyword = '';
   _SetFilter _filter = _SetFilter.all;
+  late List<DemoWordSet> _sets;
+  var _refreshing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sets = List<DemoWordSet>.from(widget.sets);
+    if (widget.loadLatest != null) {
+      _refreshing = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _refreshLatest());
+    }
+  }
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _refreshLatest() async {
+    final loadLatest = widget.loadLatest;
+    if (loadLatest == null) return;
+    try {
+      final latest = await loadLatest();
+      if (!mounted) return;
+      setState(() {
+        _sets = List<DemoWordSet>.from(latest);
+        _refreshing = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _refreshing = false);
+    }
   }
 
   String _setTitle(DemoWordSet set) =>
@@ -47,7 +79,7 @@ class _WordSetListPageState extends State<WordSetListPage> {
   List<DemoWordSet> get _visibleSets {
     final progress = StudyProgressService.instance;
     final keyword = _keyword.trim().toLowerCase();
-    final filtered = widget.sets.where((set) {
+    final filtered = _sets.where((set) {
       final title = _setTitle(set).toLowerCase();
       final matchesKeyword = keyword.isEmpty ||
           title.contains(keyword) ||
@@ -97,102 +129,128 @@ class _WordSetListPageState extends State<WordSetListPage> {
   Widget build(BuildContext context) {
     final visible = _visibleSets;
     final groupedSets = widget.groupSets ? _groupedSets : null;
+    final showEmptyLoading = _refreshing && _sets.isEmpty;
     return CartoonBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(title: Text(widget.title)),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          children: [
-            TextField(
-              controller: _searchController,
-              onChanged: (value) => setState(() => _keyword = value),
-              decoration: InputDecoration(
-                hintText: widget.useShortTitle ? '搜索单元名称' : '搜索词集名称',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: _keyword.isEmpty
-                    ? null
-                    : IconButton(
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _keyword = '');
-                        },
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _FilterChip(
-                  label: '全部',
-                  selected: _filter == _SetFilter.all,
-                  onTap: () => setState(() => _filter = _SetFilter.all),
-                ),
-                _FilterChip(
-                  label: '学习中',
-                  selected: _filter == _SetFilter.inProgress,
-                  onTap: () => setState(() => _filter = _SetFilter.inProgress),
-                ),
-                _FilterChip(
-                  label: '已完成',
-                  selected: _filter == _SetFilter.completed,
-                  onTap: () => setState(() => _filter = _SetFilter.completed),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            if (visible.isEmpty)
-              const CartoonCard(
-                child: Text(
-                  '没有符合条件的词集',
-                  style: TextStyle(
-                    color: AppTheme.muted,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+        body: showEmptyLoading
+            ? const Center(
+                child: CircularProgressIndicator(color: AppTheme.primary),
               )
-            else if (groupedSets != null)
-              for (final entry in groupedSets.entries) ...[
-                Padding(
-                  padding: const EdgeInsets.only(top: 4, bottom: 8),
-                  child: Text(
-                    entry.key,
-                    style: const TextStyle(
-                      color: AppTheme.muted,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
+            : Stack(
+                children: [
+                  ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    children: [
+                      TextField(
+                        controller: _searchController,
+                        onChanged: (value) => setState(() => _keyword = value),
+                        decoration: InputDecoration(
+                          hintText:
+                              widget.useShortTitle ? '搜索单元名称' : '搜索词集名称',
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          suffixIcon: _keyword.isEmpty
+                              ? null
+                              : IconButton(
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() => _keyword = '');
+                                  },
+                                  icon: const Icon(Icons.close_rounded),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _FilterChip(
+                            label: '全部',
+                            selected: _filter == _SetFilter.all,
+                            onTap: () =>
+                                setState(() => _filter = _SetFilter.all),
+                          ),
+                          _FilterChip(
+                            label: '学习中',
+                            selected: _filter == _SetFilter.inProgress,
+                            onTap: () => setState(
+                              () => _filter = _SetFilter.inProgress,
+                            ),
+                          ),
+                          _FilterChip(
+                            label: '已完成',
+                            selected: _filter == _SetFilter.completed,
+                            onTap: () => setState(
+                              () => _filter = _SetFilter.completed,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      if (visible.isEmpty)
+                        const CartoonCard(
+                          child: Text(
+                            '没有符合条件的词集',
+                            style: TextStyle(
+                              color: AppTheme.muted,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        )
+                      else if (groupedSets != null)
+                        for (final entry in groupedSets.entries) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4, bottom: 8),
+                            child: Text(
+                              entry.key,
+                              style: const TextStyle(
+                                color: AppTheme.muted,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          for (final set in entry.value) ...[
+                            _WordSetTile(
+                              set: set,
+                              title: _setTitle(set),
+                              onTap: () async {
+                                await widget.onOpen(set);
+                                if (mounted) setState(() {});
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                        ]
+                      else
+                        for (final set in visible) ...[
+                          _WordSetTile(
+                            set: set,
+                            title: _setTitle(set),
+                            onTap: () async {
+                              await widget.onOpen(set);
+                              if (mounted) setState(() {});
+                            },
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                    ],
+                  ),
+                  if (_refreshing && _sets.isNotEmpty)
+                    const Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: LinearProgressIndicator(
+                        minHeight: 2,
+                        backgroundColor: Colors.transparent,
+                        color: AppTheme.primary,
+                      ),
                     ),
-                  ),
-                ),
-                for (final set in entry.value) ...[
-                  _WordSetTile(
-                    set: set,
-                    title: _setTitle(set),
-                    onTap: () async {
-                      await widget.onOpen(set);
-                      if (mounted) setState(() {});
-                    },
-                  ),
-                  const SizedBox(height: 10),
                 ],
-              ]
-            else
-              for (final set in visible) ...[
-                _WordSetTile(
-                  set: set,
-                  title: _setTitle(set),
-                  onTap: () async {
-                    await widget.onOpen(set);
-                    if (mounted) setState(() {});
-                  },
-                ),
-                const SizedBox(height: 10),
-              ],
-          ],
-        ),
+              ),
       ),
     );
   }
