@@ -23,104 +23,24 @@ class TeacherHomeworkPage extends StatefulWidget {
 }
 
 class _TeacherHomeworkPageState extends State<TeacherHomeworkPage> {
-  final _searchCtrl = TextEditingController();
-  Timer? _searchDebounce;
-  List<OnlineUser> _students = const [];
-  OnlineUser? _selectedStudent;
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final err = await TeacherHomeworkService.instance.loadFromApi();
+      // 首页始终看未筛选总览。
+      final err = await TeacherHomeworkService.instance.clearFilters();
       if (err != null && mounted) {
         AppToast.show(context, err);
       }
-      await _loadStudents();
     });
   }
 
-  @override
-  void dispose() {
-    _searchDebounce?.cancel();
-    _searchCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadStudents() async {
-    try {
-      final list = await UserDirectoryService.instance.fetchDirectory();
-      final students = list.where((u) => u.isStudent).toList()
-        ..sort((a, b) => a.displayName.compareTo(b.displayName));
-      if (!mounted) return;
-      setState(() => _students = students);
-    } catch (_) {
-      // 筛选下拉失败时仍可搜索标题
-    }
-  }
-
-  void _onSearchChanged(String value) {
-    setState(() {});
-    _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 350), () async {
-      final err = await TeacherHomeworkService.instance.applyFilters(
-        query: value,
-      );
-      if (err != null && mounted) AppToast.show(context, err);
-    });
-  }
-
-  Future<void> _setStudentFilter(OnlineUser? student) async {
-    setState(() => _selectedStudent = student);
-    final String? err;
-    if (student == null) {
-      err = await TeacherHomeworkService.instance.applyFilters(
-        clearStudent: true,
-      );
-    } else {
-      final sid = int.tryParse(student.id);
-      if (sid == null) {
-        if (mounted) AppToast.show(context, '无效的学生');
-        return;
-      }
-      err = await TeacherHomeworkService.instance.applyFilters(studentId: sid);
-    }
-    if (err != null && mounted) AppToast.show(context, err);
-  }
-
-  Future<void> _clearFilters() async {
-    _searchCtrl.clear();
-    setState(() => _selectedStudent = null);
-    final err = await TeacherHomeworkService.instance.clearFilters();
-    if (err != null && mounted) AppToast.show(context, err);
-  }
-
-  Future<void> _openStudentFilter() async {
-    if (_students.isEmpty) {
-      await _loadStudents();
-      if (!mounted) return;
-    }
-    final result = await showModalBottomSheet<_StudentFilterResult>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => _StudentFilterSheet(
-        students: _students,
-        selectedId: _selectedStudent?.id,
-      ),
-    );
-    if (!mounted || result == null) return;
-    await _setStudentFilter(result.student);
-  }
-
-  Future<void> _loadMoreActive() async {
-    final err = await TeacherHomeworkService.instance.loadMoreActive();
-    if (err != null && mounted) AppToast.show(context, err);
-  }
-
-  Future<void> _loadMoreDone() async {
-    final err = await TeacherHomeworkService.instance.loadMoreDone();
-    if (err != null && mounted) AppToast.show(context, err);
+  Future<void> _refresh({bool showError = true}) async {
+    final service = TeacherHomeworkService.instance;
+    final err = service.hasFilters
+        ? await service.clearFilters()
+        : await service.loadFromApi();
+    if (err != null && showError && mounted) AppToast.show(context, err);
   }
 
   Future<void> _openAssign() async {
@@ -129,6 +49,8 @@ class _TeacherHomeworkPageState extends State<TeacherHomeworkPage> {
         builder: (_) => const AssignHomeworkPage(),
       ),
     );
+    if (!mounted) return;
+    await _refresh(showError: false);
   }
 
   Future<void> _openDetail(String batchId) async {
@@ -137,6 +59,19 @@ class _TeacherHomeworkPageState extends State<TeacherHomeworkPage> {
         builder: (_) => HomeworkDetailPage(batchId: batchId),
       ),
     );
+    if (!mounted) return;
+    await _refresh(showError: false);
+  }
+
+  Future<void> _openList(TeacherHomeworkListKind kind) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TeacherHomeworkListPage(kind: kind),
+      ),
+    );
+    if (!mounted) return;
+    // 子页筛选不带回首页。
+    await _refresh(showError: false);
   }
 
   @override
@@ -148,8 +83,7 @@ class _TeacherHomeworkPageState extends State<TeacherHomeworkPage> {
         final counts = service.counts;
         if (service.isLoading &&
             service.activeBatches.isEmpty &&
-            service.donePage.items.isEmpty &&
-            !service.hasFilters) {
+            service.donePage.items.isEmpty) {
           return const CartoonBackground(
             child: SafeArea(
               child: Center(child: CircularProgressIndicator()),
@@ -158,8 +92,8 @@ class _TeacherHomeworkPageState extends State<TeacherHomeworkPage> {
         }
         final active = service.activeBatches;
         final donePage = service.donePage;
-        final done = donePage.items;
-        final filtering = service.hasFilters;
+        const preview = TeacherHomeworkService.homePreviewCount;
+        final activePreview = active.take(preview).toList();
 
         return CartoonBackground(
           child: SafeArea(
@@ -195,211 +129,73 @@ class _TeacherHomeworkPageState extends State<TeacherHomeworkPage> {
                   ),
                 ),
                 Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                    children: [
-                      _SummaryRow(
-                        activeCount: counts.active,
-                        recentDone: counts.doneRecent,
-                        olderDone: counts.doneOlder,
-                        pendingReview: counts.pendingReview,
-                      ),
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: _searchCtrl,
-                        onChanged: _onSearchChanged,
-                        textInputAction: TextInputAction.search,
-                        decoration: InputDecoration(
-                          hintText: '搜索作业标题',
-                          prefixIcon: const Icon(Icons.search_rounded),
-                          suffixIcon: _searchCtrl.text.isEmpty
-                              ? null
-                              : IconButton(
-                                  tooltip: '清除',
-                                  onPressed: () {
-                                    _searchCtrl.clear();
-                                    _onSearchChanged('');
-                                    setState(() {});
-                                  },
-                                  icon: const Icon(Icons.close_rounded),
-                                ),
+                  child: RefreshIndicator(
+                    onRefresh: () => _refresh(),
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                      children: [
+                        _SummaryRow(
+                          activeCount: counts.active,
+                          recentDone: counts.doneRecent,
+                          olderDone: counts.doneOlder,
+                          pendingReview: counts.pendingReview,
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: _openStudentFilter,
-                              icon: const Icon(Icons.person_search_rounded, size: 18),
-                              label: Text(
-                                _selectedStudent == null
-                                    ? '按学生筛选'
-                                    : '学生：${_selectedStudent!.displayName}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: AppTheme.primary,
-                                side: const BorderSide(color: Color(0xFFD9D4CE)),
-                                minimumSize: const Size.fromHeight(44),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                              ),
-                            ),
-                          ),
-                          if (filtering) ...[
-                            const SizedBox(width: 8),
-                            TextButton(
-                              onPressed: _clearFilters,
-                              child: const Text('清除筛选'),
-                            ),
-                          ],
-                        ],
-                      ),
-                      if (filtering) ...[
+                        const SizedBox(height: 18),
+                        _SectionLabel(
+                          title: '进行中',
+                          hint: '未全部完成 · ${formatCount(counts.active)}',
+                          // 始终可进子页（搜索 / 分组筛选）。
+                          onMore: () =>
+                              _openList(TeacherHomeworkListKind.active),
+                        ),
                         const SizedBox(height: 8),
-                        Text(
-                          service.isLoading
-                              ? '筛选中…'
-                              : '已筛选 · 进行中 ${active.length}'
-                                  '${service.activeHasMore ? '+' : ''}'
-                                  ' · 已完成 ${done.length}'
-                                  '${donePage.hasMore ? '+' : ''}',
-                          style: const TextStyle(
-                            color: AppTheme.muted,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                        if (active.isEmpty)
+                          const _EmptyHint('暂无进行中的作业，点右上角布置一份吧')
+                        else
+                          for (final batch in activePreview) ...[
+                            _HomeworkBatchCard(
+                              batch: batch,
+                              onTap: () => _openDetail(batch.id),
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                        const SizedBox(height: 12),
+                        _SectionLabel(
+                          title: '已完成',
+                          hint: donePage.olderTotal == 0
+                              ? '近30天 ${formatCount(donePage.recentTotal)}'
+                              : '近30天 ${formatCount(donePage.recentTotal)} · 更早 ${formatCount(donePage.olderTotal)}',
+                          onMore: () =>
+                              _openList(TeacherHomeworkListKind.done),
+                        ),
+                        const SizedBox(height: 8),
+                        CartoonCard(
+                          onTap: () =>
+                              _openList(TeacherHomeworkListKind.done),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  donePage.total == 0 && !donePage.hasMore
+                                      ? '近 30 天还没有全部交齐的批次'
+                                      : '查看全部已完成作业',
+                                  style: const TextStyle(
+                                    color: AppTheme.muted,
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ),
+                              const Icon(
+                                Icons.chevron_right_rounded,
+                                color: AppTheme.muted,
+                              ),
+                            ],
                           ),
                         ),
                       ],
-                      const SizedBox(height: 18),
-                      _SectionLabel(
-                        title: '进行中',
-                        hint: filtering
-                            ? '筛选结果'
-                            : '未全部完成 · ${formatCount(counts.active)}',
-                      ),
-                      const SizedBox(height: 8),
-                      if (active.isEmpty)
-                        _EmptyHint(
-                          filtering
-                              ? '没有符合筛选条件的进行中作业'
-                              : '暂无进行中的作业，点右上角布置一份吧',
-                        )
-                      else ...[
-                        for (final batch in active) ...[
-                          _HomeworkBatchCard(
-                            batch: batch,
-                            onTap: () => _openDetail(batch.id),
-                          ),
-                          const SizedBox(height: 10),
-                        ],
-                        if (service.activeHasMore) ...[
-                          OutlinedButton(
-                            onPressed: service.isLoadingMoreActive
-                                ? null
-                                : _loadMoreActive,
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(46),
-                              foregroundColor: AppTheme.primary,
-                              side: const BorderSide(color: Color(0xFFE6EAF5)),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            child: Text(
-                              service.isLoadingMoreActive ? '加载中…' : '加载更多进行中',
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                        ],
-                      ],
-                      const SizedBox(height: 12),
-                      _SectionLabel(
-                        title: '已完成',
-                        hint: donePage.olderTotal == 0
-                            ? '近30天 ${formatCount(donePage.recentTotal)}'
-                            : '近30天 ${formatCount(donePage.recentTotal)} · 更早 ${formatCount(donePage.olderTotal)}',
-                      ),
-                      const SizedBox(height: 8),
-                      if (done.isEmpty && !donePage.hasMore)
-                        _EmptyHint(
-                          filtering
-                              ? '没有符合筛选条件的已完成作业'
-                              : '近 30 天还没有全部交齐的批次',
-                        )
-                      else ...[
-                        if (done.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.only(bottom: 12),
-                            child: Text(
-                              '近 30 天暂无已完成批次，可加载更早记录',
-                              style: TextStyle(
-                                color: AppTheme.muted,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                        for (var i = 0; i < done.length; i++) ...[
-                          if (donePage.olderShown > 0 &&
-                              i == donePage.recentShown) ...[
-                            const Padding(
-                              padding: EdgeInsets.fromLTRB(2, 6, 2, 12),
-                              child: Text(
-                                '更早记录',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13,
-                                  color: AppTheme.muted,
-                                ),
-                              ),
-                            ),
-                          ],
-                          _HomeworkBatchCard(
-                            batch: done[i],
-                            onTap: () => _openDetail(done[i].id),
-                          ),
-                          const SizedBox(height: 10),
-                        ],
-                        if (donePage.hasMore) ...[
-                          const SizedBox(height: 4),
-                          OutlinedButton(
-                            onPressed:
-                                service.isLoadingMoreDone ? null : _loadMoreDone,
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(46),
-                              foregroundColor: AppTheme.primary,
-                              side: const BorderSide(color: Color(0xFFE6EAF5)),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                            ),
-                            child: Text(
-                              service.isLoadingMoreDone
-                                  ? '加载中…'
-                                  : donePage.hasMoreRecent
-                                      ? '加载更多'
-                                      : '加载更早 · 剩余 ${formatCount(donePage.remainingOlder)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ] else if (donePage.total > 0) ...[
-                          const SizedBox(height: 8),
-                          const Center(
-                            child: Text(
-                              '已显示全部已完成批次',
-                              style: TextStyle(
-                                color: AppTheme.muted,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ],
+                    ),
                   ),
                 ),
               ],
@@ -507,11 +303,18 @@ class _StatChip extends StatelessWidget {
   }
 }
 
+enum TeacherHomeworkListKind { active, done }
+
 class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.title, required this.hint});
+  const _SectionLabel({
+    required this.title,
+    required this.hint,
+    this.onMore,
+  });
 
   final String title;
   final String hint;
+  final VoidCallback? onMore;
 
   @override
   Widget build(BuildContext context) {
@@ -521,8 +324,8 @@ class _SectionLabel extends StatelessWidget {
           title,
           style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
         ),
-        const SizedBox(width: 12),
-        Expanded(
+        const Spacer(),
+        Flexible(
           child: Text(
             hint,
             textAlign: TextAlign.right,
@@ -535,6 +338,24 @@ class _SectionLabel extends StatelessWidget {
             ),
           ),
         ),
+        if (onMore != null) ...[
+          const SizedBox(width: 10),
+          InkWell(
+            onTap: onMore,
+            borderRadius: BorderRadius.circular(999),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: Text(
+                '更多',
+                style: TextStyle(
+                  color: AppTheme.primary,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -553,6 +374,402 @@ class _EmptyHint extends StatelessWidget {
         text,
         style: const TextStyle(color: AppTheme.muted, height: 1.4),
       ),
+    );
+  }
+}
+
+/// 进行中 / 已完成作业完整列表（含搜索与分组/学生筛选）。
+class TeacherHomeworkListPage extends StatefulWidget {
+  const TeacherHomeworkListPage({super.key, required this.kind});
+
+  final TeacherHomeworkListKind kind;
+
+  @override
+  State<TeacherHomeworkListPage> createState() =>
+      _TeacherHomeworkListPageState();
+}
+
+class _TeacherHomeworkListPageState extends State<TeacherHomeworkListPage> {
+  final _searchCtrl = TextEditingController();
+  Timer? _searchDebounce;
+  var _refreshing = false;
+  List<OnlineUser> _students = const [];
+  List<TeacherGroup> _groups = const [];
+  OnlineUser? _selectedStudent;
+  TeacherGroup? _selectedGroup;
+
+  @override
+  void initState() {
+    super.initState();
+    final service = TeacherHomeworkService.instance;
+    _searchCtrl.text = service.query;
+    _refreshing = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _loadFilterOptions();
+      await _refreshLatest();
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadFilterOptions() async {
+    try {
+      final results = await Future.wait([
+        UserDirectoryService.instance.fetchDirectory(),
+        TeacherGroupsApiService.instance.listGroups(),
+      ]);
+      final directory = results[0] as List<OnlineUser>;
+      final groups = results[1] as List<TeacherGroup>;
+      final students = directory.where((u) => u.isStudent).toList()
+        ..sort((a, b) => a.displayName.compareTo(b.displayName));
+      if (!mounted) return;
+      final service = TeacherHomeworkService.instance;
+      OnlineUser? selectedStudent;
+      TeacherGroup? selectedGroup;
+      final sid = service.studentIdFilter;
+      if (sid != null) {
+        for (final s in students) {
+          if (s.id == '$sid') {
+            selectedStudent = s;
+            break;
+          }
+        }
+      }
+      final gid = service.groupIdFilter;
+      if (gid != null) {
+        for (final g in groups) {
+          if (g.id == '$gid') {
+            selectedGroup = g;
+            break;
+          }
+        }
+      }
+      setState(() {
+        _students = students;
+        _groups = groups;
+        _selectedStudent = selectedStudent;
+        _selectedGroup = selectedGroup;
+      });
+    } catch (_) {
+      // 筛选选项失败时仍可搜索标题
+    }
+  }
+
+  Future<void> _refreshLatest() async {
+    final err = await TeacherHomeworkService.instance.loadFromApi();
+    if (!mounted) return;
+    setState(() => _refreshing = false);
+    if (err != null) AppToast.show(context, err);
+  }
+
+  Future<void> _pullRefresh() async {
+    final err = await TeacherHomeworkService.instance.loadFromApi();
+    if (err != null && mounted) AppToast.show(context, err);
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() {});
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () async {
+      final err = await TeacherHomeworkService.instance.applyFilters(
+        query: value,
+      );
+      if (err != null && mounted) AppToast.show(context, err);
+    });
+  }
+
+  Future<void> _applyScopeFilter(_HomeworkScopeFilterResult result) async {
+    setState(() {
+      _selectedStudent = result.student;
+      _selectedGroup = result.group;
+    });
+    final String? err;
+    if (result.group != null) {
+      final gid = int.tryParse(result.group!.id);
+      if (gid == null) {
+        if (mounted) AppToast.show(context, '无效的分组');
+        return;
+      }
+      err = await TeacherHomeworkService.instance.applyFilters(
+        groupId: gid,
+        clearStudent: true,
+      );
+    } else if (result.student != null) {
+      final sid = int.tryParse(result.student!.id);
+      if (sid == null) {
+        if (mounted) AppToast.show(context, '无效的学生');
+        return;
+      }
+      err = await TeacherHomeworkService.instance.applyFilters(
+        studentId: sid,
+        clearGroup: true,
+      );
+    } else {
+      err = await TeacherHomeworkService.instance.applyFilters(
+        clearStudent: true,
+        clearGroup: true,
+      );
+    }
+    if (err != null && mounted) AppToast.show(context, err);
+  }
+
+  Future<void> _clearAllFilters() async {
+    _searchCtrl.clear();
+    setState(() {
+      _selectedStudent = null;
+      _selectedGroup = null;
+    });
+    final err = await TeacherHomeworkService.instance.clearFilters();
+    if (err != null && mounted) AppToast.show(context, err);
+  }
+
+  Future<void> _openScopeFilter() async {
+    if (_students.isEmpty && _groups.isEmpty) {
+      await _loadFilterOptions();
+      if (!mounted) return;
+    }
+    final result = await showModalBottomSheet<_HomeworkScopeFilterResult>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _HomeworkScopeFilterSheet(
+        groups: _groups,
+        students: _students,
+        selectedGroupId: _selectedGroup?.id,
+        selectedStudentId: _selectedStudent?.id,
+      ),
+    );
+    if (!mounted || result == null) return;
+    await _applyScopeFilter(result);
+  }
+
+  Future<void> _openDetail(String batchId) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => HomeworkDetailPage(batchId: batchId),
+      ),
+    );
+    if (!mounted) return;
+    await TeacherHomeworkService.instance.loadFromApi();
+  }
+
+  Future<void> _loadMore() async {
+    final service = TeacherHomeworkService.instance;
+    final err = widget.kind == TeacherHomeworkListKind.active
+        ? await service.loadMoreActive()
+        : await service.loadMoreDone();
+    if (err != null && mounted) AppToast.show(context, err);
+  }
+
+  String get _title =>
+      widget.kind == TeacherHomeworkListKind.active ? '进行中' : '已完成';
+
+  String get _scopeLabel {
+    if (_selectedGroup != null) return '分组：${_selectedGroup!.name}';
+    if (_selectedStudent != null) {
+      return '学生：${_selectedStudent!.displayName}';
+    }
+    return '按分组 / 学生';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: TeacherHomeworkService.instance,
+      builder: (context, _) {
+        final service = TeacherHomeworkService.instance;
+        final filtering = service.hasFilters;
+        final isActive = widget.kind == TeacherHomeworkListKind.active;
+        final items =
+            isActive ? service.activeBatches : service.donePage.items;
+        final donePage = service.donePage;
+        final hasMore = isActive ? service.activeHasMore : donePage.hasMore;
+        final loadingMore = isActive
+            ? service.isLoadingMoreActive
+            : service.isLoadingMoreDone;
+        final scopeActive =
+            _selectedGroup != null || _selectedStudent != null;
+
+        return CartoonBackground(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            appBar: AppBar(
+              title: Text(_title),
+              actions: [
+                if (_refreshing)
+                  const Padding(
+                    padding: EdgeInsets.only(right: 16),
+                    child: Center(
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            body: RefreshIndicator(
+              onRefresh: _pullRefresh,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                children: [
+                  TextField(
+                    controller: _searchCtrl,
+                    onChanged: _onSearchChanged,
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: '搜索作业标题',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      suffixIcon: _searchCtrl.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: '清除',
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                _onSearchChanged('');
+                              },
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _openScopeFilter,
+                          icon: Icon(
+                            scopeActive
+                                ? Icons.filter_alt_rounded
+                                : Icons.groups_rounded,
+                            size: 18,
+                          ),
+                          label: Text(
+                            _scopeLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppTheme.primary,
+                            side: const BorderSide(color: Color(0xFFD9D4CE)),
+                            minimumSize: const Size.fromHeight(44),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (filtering) ...[
+                        const SizedBox(width: 8),
+                        TextButton(
+                          onPressed: _clearAllFilters,
+                          child: const Text('清除'),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    filtering
+                        ? (service.isLoading
+                            ? '筛选中…'
+                            : '筛选结果 · 已加载 ${formatCount(items.length)}'
+                                '${hasMore ? '+' : ''}')
+                        : isActive
+                            ? '未全部完成 · ${formatCount(service.counts.active)}'
+                            : (donePage.olderTotal == 0
+                                ? '近30天 ${formatCount(donePage.recentTotal)}'
+                                : '近30天 ${formatCount(donePage.recentTotal)} · 更早 ${formatCount(donePage.olderTotal)}'),
+                    style: const TextStyle(
+                      color: AppTheme.muted,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (items.isEmpty && !hasMore)
+                    _EmptyHint(
+                      filtering
+                          ? '没有符合筛选条件的作业'
+                          : (isActive
+                              ? '暂无进行中的作业'
+                              : '近 30 天还没有全部交齐的批次'),
+                    )
+                  else if (items.isEmpty)
+                    const _EmptyHint('近 30 天暂无已完成批次，可加载更早记录')
+                  else ...[
+                    for (var i = 0; i < items.length; i++) ...[
+                      if (!isActive &&
+                          donePage.olderShown > 0 &&
+                          i == donePage.recentShown) ...[
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(2, 6, 2, 12),
+                          child: Text(
+                            '更早记录',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                              color: AppTheme.muted,
+                            ),
+                          ),
+                        ),
+                      ],
+                      _HomeworkBatchCard(
+                        batch: items[i],
+                        onTap: () => _openDetail(items[i].id),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                  ],
+                  if (hasMore) ...[
+                    const SizedBox(height: 4),
+                    OutlinedButton(
+                      onPressed: loadingMore ? null : _loadMore,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(46),
+                        foregroundColor: AppTheme.primary,
+                        side: const BorderSide(color: Color(0xFFE6EAF5)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: Text(
+                        loadingMore
+                            ? '加载中…'
+                            : isActive
+                                ? '加载更多'
+                                : donePage.hasMoreRecent
+                                    ? '加载更多'
+                                    : '加载更早 · 剩余 ${formatCount(donePage.remainingOlder)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ] else if (items.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    const Center(
+                      child: Text(
+                        '已显示全部',
+                        style: TextStyle(
+                          color: AppTheme.muted,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -2040,25 +2257,32 @@ class _StudentProgressCard extends StatelessWidget {
   }
 }
 
-class _StudentFilterResult {
-  const _StudentFilterResult(this.student);
+class _HomeworkScopeFilterResult {
+  const _HomeworkScopeFilterResult({this.group, this.student});
+
+  final TeacherGroup? group;
   final OnlineUser? student;
 }
 
-class _StudentFilterSheet extends StatefulWidget {
-  const _StudentFilterSheet({
+class _HomeworkScopeFilterSheet extends StatefulWidget {
+  const _HomeworkScopeFilterSheet({
+    required this.groups,
     required this.students,
-    this.selectedId,
+    this.selectedGroupId,
+    this.selectedStudentId,
   });
 
+  final List<TeacherGroup> groups;
   final List<OnlineUser> students;
-  final String? selectedId;
+  final String? selectedGroupId;
+  final String? selectedStudentId;
 
   @override
-  State<_StudentFilterSheet> createState() => _StudentFilterSheetState();
+  State<_HomeworkScopeFilterSheet> createState() =>
+      _HomeworkScopeFilterSheetState();
 }
 
-class _StudentFilterSheetState extends State<_StudentFilterSheet> {
+class _HomeworkScopeFilterSheetState extends State<_HomeworkScopeFilterSheet> {
   final _queryCtrl = TextEditingController();
 
   @override
@@ -2067,7 +2291,16 @@ class _StudentFilterSheetState extends State<_StudentFilterSheet> {
     super.dispose();
   }
 
-  List<OnlineUser> get _filtered {
+  List<TeacherGroup> get _filteredGroups {
+    final q = _queryCtrl.text.trim().toLowerCase();
+    if (q.isEmpty) return widget.groups;
+    return [
+      for (final g in widget.groups)
+        if (g.name.toLowerCase().contains(q)) g,
+    ];
+  }
+
+  List<OnlineUser> get _filteredStudents {
     final q = _queryCtrl.text.trim().toLowerCase();
     if (q.isEmpty) return widget.students;
     return [
@@ -2079,9 +2312,10 @@ class _StudentFilterSheetState extends State<_StudentFilterSheet> {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    final filtered = _filtered;
+    final groups = _filteredGroups;
+    final students = _filteredStudents;
     return Container(
-      height: media.size.height * 0.68,
+      height: media.size.height * 0.72,
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -2107,7 +2341,7 @@ class _StudentFilterSheetState extends State<_StudentFilterSheet> {
                 children: [
                   const Expanded(
                     child: Text(
-                      '按学生筛选',
+                      '按分组 / 学生',
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 18,
@@ -2117,15 +2351,15 @@ class _StudentFilterSheetState extends State<_StudentFilterSheet> {
                   TextButton(
                     onPressed: () => Navigator.pop(
                       context,
-                      const _StudentFilterResult(null),
+                      const _HomeworkScopeFilterResult(),
                     ),
-                    child: const Text('不限学生'),
+                    child: const Text('不限'),
                   ),
                 ],
               ),
               const SizedBox(height: 4),
               const Text(
-                '只看布置给该学生的作业',
+                '分组优先：只看布置给该组成员的作业；也可选单个学生',
                 style: TextStyle(color: AppTheme.muted, fontSize: 13),
               ),
               const SizedBox(height: 12),
@@ -2134,7 +2368,7 @@ class _StudentFilterSheetState extends State<_StudentFilterSheet> {
                 onChanged: (_) => setState(() {}),
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: '搜索学生姓名',
+                  hintText: '搜索分组或学生',
                   prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: _queryCtrl.text.isEmpty
                       ? null
@@ -2150,70 +2384,156 @@ class _StudentFilterSheetState extends State<_StudentFilterSheet> {
               ),
               const SizedBox(height: 10),
               Expanded(
-                child: widget.students.isEmpty
+                child: widget.groups.isEmpty && widget.students.isEmpty
                     ? const Center(
                         child: Text(
-                          '暂无学生',
+                          '暂无分组或学生',
                           style: TextStyle(color: AppTheme.muted),
                         ),
                       )
-                    : filtered.isEmpty
+                    : groups.isEmpty && students.isEmpty
                         ? const Center(
                             child: Text(
-                              '没有匹配的学生',
+                              '没有匹配结果',
                               style: TextStyle(color: AppTheme.muted),
                             ),
                           )
-                        : ListView.separated(
-                            itemCount: filtered.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: 8),
-                            itemBuilder: (context, index) {
-                              final student = filtered[index];
-                              final selected =
-                                  student.id == widget.selectedId;
-                              return Material(
-                                color: selected
-                                    ? const Color(0xFFEDE4DA)
-                                    : const Color(0xFFEEEBE6),
-                                borderRadius: BorderRadius.circular(16),
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(16),
-                                  onTap: () => Navigator.pop(
-                                    context,
-                                    _StudentFilterResult(student),
-                                  ),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(12),
-                                    child: Row(
-                                      children: [
-                                        ProfileAvatar(
-                                          avatarId: student.avatarId,
-                                          avatarUrl: student.avatarUrl,
-                                          size: 40,
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Text(
-                                            student.displayName,
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                        ),
-                                        if (selected)
-                                          const Icon(
-                                            Icons.check_rounded,
-                                            color: AppTheme.primary,
-                                          ),
-                                      ],
+                        : ListView(
+                            children: [
+                              if (groups.isNotEmpty) ...[
+                                const Padding(
+                                  padding: EdgeInsets.fromLTRB(2, 4, 2, 8),
+                                  child: Text(
+                                    '分组',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13,
+                                      color: AppTheme.muted,
                                     ),
                                   ),
                                 ),
-                              );
-                            },
+                                for (final group in groups) ...[
+                                  _ScopeFilterTile(
+                                    title: group.name,
+                                    subtitle: '${group.memberIds.length} 人',
+                                    selected: group.id == widget.selectedGroupId,
+                                    leading: const SizedBox(
+                                      width: 40,
+                                      height: 40,
+                                      child: Icon(
+                                        Icons.groups_rounded,
+                                        color: AppTheme.primary,
+                                      ),
+                                    ),
+                                    onTap: () => Navigator.pop(
+                                      context,
+                                      _HomeworkScopeFilterResult(group: group),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                ],
+                              ],
+                              if (students.isNotEmpty) ...[
+                                Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    2,
+                                    groups.isEmpty ? 4 : 10,
+                                    2,
+                                    8,
+                                  ),
+                                  child: const Text(
+                                    '学生',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13,
+                                      color: AppTheme.muted,
+                                    ),
+                                  ),
+                                ),
+                                for (final student in students) ...[
+                                  _ScopeFilterTile(
+                                    title: student.displayName,
+                                    selected:
+                                        student.id == widget.selectedStudentId,
+                                    leading: ProfileAvatar(
+                                      avatarId: student.avatarId,
+                                      avatarUrl: student.avatarUrl,
+                                      size: 40,
+                                    ),
+                                    onTap: () => Navigator.pop(
+                                      context,
+                                      _HomeworkScopeFilterResult(
+                                        student: student,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                ],
+                              ],
+                            ],
                           ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ScopeFilterTile extends StatelessWidget {
+  const _ScopeFilterTile({
+    required this.title,
+    required this.selected,
+    required this.leading,
+    required this.onTap,
+    this.subtitle,
+  });
+
+  final String title;
+  final String? subtitle;
+  final bool selected;
+  final Widget leading;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? const Color(0xFFEDE4DA) : const Color(0xFFEEEBE6),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              leading,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        style: const TextStyle(
+                          color: AppTheme.muted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (selected)
+                const Icon(Icons.check_rounded, color: AppTheme.primary),
             ],
           ),
         ),

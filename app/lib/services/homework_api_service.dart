@@ -70,6 +70,7 @@ class HomeworkApiService {
     int offset = 0,
     String? query,
     int? studentId,
+    int? groupId,
   }) async {
     final token = await _requireToken();
     final params = <String, String>{
@@ -84,6 +85,9 @@ class HomeworkApiService {
     }
     if (studentId != null) {
       params['student_id'] = '$studentId';
+    }
+    if (groupId != null) {
+      params['group_id'] = '$groupId';
     }
     final uri = ApiConfig.uri('/teacher/homework').replace(
       queryParameters: params,
@@ -330,6 +334,8 @@ TeacherHomeworkBatch teacherHomeworkBatchFromJson(Map<String, dynamic> json) {
           ? (raw['avatar_id'] as String).trim()
           : 'face_blue';
       final avatarUrl = (raw['avatar_url'] as String?)?.trim();
+      final speakRaw = raw['speak_score'];
+      final speakScore = speakRaw is num ? speakRaw.toDouble() : null;
       students.add(
         HomeworkStudentProgress(
           userId: sid.toString(),
@@ -338,6 +344,10 @@ TeacherHomeworkBatch teacherHomeworkBatchFromJson(Map<String, dynamic> json) {
           avatarUrl:
               avatarUrl != null && avatarUrl.isNotEmpty ? avatarUrl : null,
           completed: raw['done'] as bool? ?? false,
+          speakScore: speakScore,
+          recordingCount: (raw['recording_count'] as num?)?.toInt() ?? 0,
+          pendingReviewCount:
+              (raw['pending_review_count'] as num?)?.toInt() ?? 0,
           allowedModes: parseHomeworkModes(raw['allowed_modes']),
         ),
       );
@@ -346,6 +356,9 @@ TeacherHomeworkBatch teacherHomeworkBatchFromJson(Map<String, dynamic> json) {
   final recipientCount = (json['recipient_count'] as num?)?.toInt();
   final completedCount = (json['completed_count'] as num?)?.toInt();
   final pendingReviewCount = (json['pending_review_count'] as num?)?.toInt();
+  final avgSpeakRaw = json['avg_speak_score'];
+  final avgSpeakScoreOverride =
+      avgSpeakRaw is num ? avgSpeakRaw.toDouble() : null;
   final modesSummary = json.containsKey('modes_summary')
       ? parseHomeworkModes(json['modes_summary'])
       : (students.isNotEmpty
@@ -370,6 +383,7 @@ TeacherHomeworkBatch teacherHomeworkBatchFromJson(Map<String, dynamic> json) {
             ? null
             : students.where((s) => s.completed).length),
     pendingReviewCountOverride: pendingReviewCount,
+    avgSpeakScoreOverride: avgSpeakScoreOverride,
     modesSummary: modesSummary,
   );
 }

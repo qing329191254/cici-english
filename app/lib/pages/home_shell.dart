@@ -9,6 +9,7 @@ import '../services/game_socket_service.dart';
 import '../services/presence_service.dart';
 import '../services/study_catalog_service.dart';
 import '../services/study_progress_service.dart';
+import '../services/teacher_homework_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import 'games/game_lobby_page.dart';
@@ -75,6 +76,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         _socket.ensureConnected();
         // 回前台同步老师作业等学习目录，避免会话内一直吃旧缓存。
         _refreshStudentCatalog();
+        _refreshTeacherHomework();
       case AppLifecycleState.inactive:
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
@@ -89,6 +91,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       await StudyCatalogService.instance.ensureLoaded(force: true);
     } catch (_) {
       // 学习页 ListenableBuilder 会读 loadError；此处静默即可
+    }
+  }
+
+  Future<void> _refreshTeacherHomework() async {
+    if (widget.session.role != UserRole.teacher) return;
+    try {
+      await TeacherHomeworkService.instance.loadFromApi();
+    } catch (_) {
+      // 作业页 ListenableBuilder 会读 loadError；此处静默即可
     }
   }
 
@@ -352,11 +363,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             _builtTabs.add(i);
             _index = i;
           });
-          // 从其它 Tab 切回学习时强制刷新，新作业不用杀进程。
-          if (widget.session.role == UserRole.student &&
-              i == 0 &&
-              previous != 0) {
-            unawaited(_refreshStudentCatalog());
+          // 从其它 Tab 切回学习/作业时强制刷新，新数据不用杀进程。
+          if (i == 0 && previous != 0) {
+            if (widget.session.role == UserRole.student) {
+              unawaited(_refreshStudentCatalog());
+            } else if (widget.session.role == UserRole.teacher) {
+              unawaited(_refreshTeacherHomework());
+            }
           }
         },
       ),

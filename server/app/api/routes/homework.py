@@ -19,6 +19,8 @@ from app.db.models import (
     HomeworkSpeakSubmission,
     HomeworkWord,
     PointsLedger,
+    TeacherGroup,
+    TeacherGroupMember,
     User,
     UserRole,
 )
@@ -47,6 +49,64 @@ _DONE_RECENT_DAYS = 30
 HOMEWORK_SUBMIT_POINTS = 5
 
 
+async def _speak_stats_by_homework(
+    db: AsyncSession, homework_ids: list[int]
+) -> dict[int, dict[int, tuple[float, int, int]]]:
+    """homework_id -> student_id -> (avg_score, recording_count, pending_count)."""
+    if not homework_ids:
+        return {}
+    rows = list(
+        (
+            await db.execute(
+                select(
+                    HomeworkSpeakSubmission.homework_id,
+                    HomeworkSpeakSubmission.student_id,
+                    func.avg(HomeworkSpeakSubmission.ai_score),
+                    func.count(),
+                    func.coalesce(
+                        func.sum(
+                            case(
+                                (
+                                    HomeworkSpeakSubmission.status
+                                    == HomeworkSpeakReviewStatus.pending,
+                                    1,
+                                ),
+                                else_=0,
+                            )
+                        ),
+                        0,
+                    ),
+                )
+                .where(HomeworkSpeakSubmission.homework_id.in_(homework_ids))
+                .group_by(
+                    HomeworkSpeakSubmission.homework_id,
+                    HomeworkSpeakSubmission.student_id,
+                )
+            )
+        ).all()
+    )
+    out: dict[int, dict[int, tuple[float, int, int]]] = {}
+    for hw_id, student_id, avg_score, rec_count, pending_count in rows:
+        bucket = out.setdefault(int(hw_id), {})
+        bucket[int(student_id)] = (
+            float(avg_score or 0.0),
+            int(rec_count or 0),
+            int(pending_count or 0),
+        )
+    return out
+
+
+def _avg_speak_from_stats(
+    per_student: dict[int, tuple[float, int, int]] | None,
+) -> float | None:
+    if not per_student:
+        return None
+    scores = [avg for avg, count, _ in per_student.values() if count > 0]
+    if not scores:
+        return None
+    return sum(scores) / len(scores)
+
+
 async def _recipients_for(
     db: AsyncSession, homework_id: int
 ) -> list[HomeworkRecipientOut]:
@@ -60,8 +120,13 @@ async def _recipients_for(
             )
         ).all()
     )
+    speak_map = (
+        await _speak_stats_by_homework(db, [homework_id])
+    ).get(int(homework_id), {})
     out: list[HomeworkRecipientOut] = []
     for prog, student in rows:
+        speak = speak_map.get(int(student.id))
+        avg_score, rec_count, pending_count = speak or (None, 0, 0)
         out.append(
             HomeworkRecipientOut(
                 student_id=student.id,
@@ -71,6 +136,9 @@ async def _recipients_for(
                 avatar_id=resolve_avatar_preset(student),
                 avatar_url=signed_avatar_url(student.avatar_key),
                 allowed_modes=modes_or_all(prog.allowed_modes),
+                speak_score=avg_score,
+                recording_count=int(rec_count or 0),
+                pending_review_count=int(pending_count or 0),
             )
         )
     return out
@@ -359,9 +427,16 @@ async def list_teacher_homework(
     offset: int = Query(0, ge=0),
     q: str | None = Query(None, max_length=64, description="按标题/副标题搜索"),
     student_id: int | None = Query(None, description="只看布置给该学生的作业"),
+    group_id: int | None = Query(None, description="只看布置给该分组成员的作业"),
     teacher: User = Depends(require_teacher),
     db: AsyncSession = Depends(get_db),
 ):
+    if student_id is not None and group_id is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="student_id 与 group_id 不能同时使用",
+        )
+
     cutoff = datetime.now(timezone.utc) - timedelta(days=_DONE_RECENT_DAYS)
     counts = await _teacher_homework_counts(db, teacher, cutoff=cutoff)
 
@@ -411,6 +486,29 @@ async def list_teacher_homework(
             )
         )
 
+    if group_id is not None:
+        owned = await db.scalar(
+            select(TeacherGroup.id).where(
+                TeacherGroup.id == int(group_id),
+                TeacherGroup.teacher_id == teacher.id,
+            )
+        )
+        if owned is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="分组不存在",
+            )
+        base = base.where(
+            Homework.id.in_(
+                select(HomeworkProgress.homework_id)
+                .join(
+                    TeacherGroupMember,
+                    TeacherGroupMember.student_id == HomeworkProgress.student_id,
+                )
+                .where(TeacherGroupMember.group_id == int(group_id))
+            )
+        )
+
     if status_filter == "active":
         base = base.where(_is_active_expr(recipient_count, completed_count))
     else:
@@ -425,9 +523,9 @@ async def list_teacher_homework(
 
     page_stmt = base.order_by(Homework.id.desc()).offset(offset).limit(limit)
     rows = list((await db.execute(page_stmt)).all())
-    modes_map = await _modes_summary_by_homework(
-        db, [int(r.id) for r in rows]
-    )
+    hw_ids = [int(r.id) for r in rows]
+    modes_map = await _modes_summary_by_homework(db, hw_ids)
+    speak_stats = await _speak_stats_by_homework(db, hw_ids)
     items = [
         TeacherHomeworkSummaryOut(
             id=int(r.id),
@@ -440,6 +538,7 @@ async def list_teacher_homework(
             recipient_count=int(r.recipient_count or 0),
             completed_count=int(r.completed_count or 0),
             pending_review_count=int(r.pending_review_count or 0),
+            avg_speak_score=_avg_speak_from_stats(speak_stats.get(int(r.id))),
             modes_summary=modes_map.get(int(r.id), list(ALL_HOMEWORK_MODES)),
         )
         for r in rows

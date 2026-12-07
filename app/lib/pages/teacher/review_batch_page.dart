@@ -308,6 +308,7 @@ class _StudentReviewsPage extends StatelessWidget {
                     children: [
                       ProfileAvatar(
                         avatarId: latest.studentAvatarId,
+                        avatarUrl: latest.studentAvatarUrl,
                         size: 52,
                       ),
                       const SizedBox(width: 12),
@@ -370,7 +371,11 @@ class _StudentGroupTile extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          ProfileAvatar(avatarId: group.studentAvatarId, size: 48),
+          ProfileAvatar(
+            avatarId: group.studentAvatarId,
+            avatarUrl: group.studentAvatarUrl,
+            size: 48,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -524,7 +529,11 @@ class _ReviewTile extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          ProfileAvatar(avatarId: item.studentAvatarId, size: 48),
+          ProfileAvatar(
+            avatarId: item.studentAvatarId,
+            avatarUrl: item.studentAvatarUrl,
+            size: 48,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

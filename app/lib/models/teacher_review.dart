@@ -18,7 +18,7 @@ class TeacherReviewBatch {
   final int pendingCount;
   final int doneCount;
   final DateTime latestSubmittedAt;
-  final List<({String name, String avatarId})> studentPreview;
+  final List<({String name, String avatarId, String? avatarUrl})> studentPreview;
   /// 作业已完成学生的待评条数
   final int pendingFromCompleted;
   /// 作业未完成学生的零散待评条数
@@ -67,6 +67,7 @@ class TeacherReviewStudentGroup {
     required this.spokenCount,
     required this.homeworkWordCount,
     required this.items,
+    this.studentAvatarUrl,
   });
 
   final String batchId;
@@ -74,6 +75,7 @@ class TeacherReviewStudentGroup {
   final String studentId;
   final String studentName;
   final String studentAvatarId;
+  final String? studentAvatarUrl;
   final bool homeworkCompleted;
   final int spokenCount;
   final int homeworkWordCount;

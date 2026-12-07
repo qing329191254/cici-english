@@ -122,6 +122,7 @@ class TeacherReviewService extends ChangeNotifier {
           studentId: first.studentId,
           studentName: first.studentName,
           studentAvatarId: first.studentAvatarId,
+          studentAvatarUrl: first.studentAvatarUrl,
           homeworkCompleted: first.homeworkCompleted,
           spokenCount: first.spokenCount,
           homeworkWordCount: first.homeworkWordCount,
@@ -264,11 +265,16 @@ class TeacherReviewService extends ChangeNotifier {
     for (final item in items) {
       if (item.submittedAt.isAfter(latest)) latest = item.submittedAt;
     }
-    final previewMap = <String, ({String name, String avatarId})>{};
+    final previewMap =
+        <String, ({String name, String avatarId, String? avatarUrl})>{};
     for (final item in items) {
       previewMap.putIfAbsent(
         item.studentId,
-        () => (name: item.studentName, avatarId: item.studentAvatarId),
+        () => (
+          name: item.studentName,
+          avatarId: item.studentAvatarId,
+          avatarUrl: item.studentAvatarUrl,
+        ),
       );
     }
     final pendingFromCompleted = items

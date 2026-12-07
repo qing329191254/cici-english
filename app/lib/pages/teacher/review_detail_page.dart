@@ -144,6 +144,7 @@ class _TeacherReviewDetailPageState extends State<TeacherReviewDetailPage> {
                       children: [
                         ProfileAvatar(
                           avatarId: item.studentAvatarId,
+                          avatarUrl: item.studentAvatarUrl,
                           size: 56,
                         ),
                         const SizedBox(width: 14),

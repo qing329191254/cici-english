@@ -17,6 +17,7 @@ import 'services/presence_service.dart';
 import 'services/session_guard.dart';
 import 'services/study_catalog_service.dart';
 import 'services/study_progress_service.dart';
+import 'services/teacher_homework_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_toast.dart';
 import 'widgets/app_update_dialog.dart';
@@ -93,6 +94,7 @@ class _AuthGateState extends State<AuthGate> {
     PointsMallService.instance.resetLocalState();
     FavoriteWordsService.instance.resetLocalState();
     StudyCatalogService.instance.resetLocalState();
+    TeacherHomeworkService.instance.resetLocalState();
   }
 
   Future<void> _disconnectGameSocket() async {

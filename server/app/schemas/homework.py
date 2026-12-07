@@ -20,6 +20,10 @@ class HomeworkRecipientOut(BaseModel):
     avatar_id: str = "face_blue"
     avatar_url: str | None = None
     allowed_modes: list[str] = Field(default_factory=list)
+    # 该生本作业跟读均分（0–100）；无录音则为 null
+    speak_score: float | None = None
+    recording_count: int = 0
+    pending_review_count: int = 0
 
 
 class HomeworkOut(BaseModel):
@@ -87,6 +91,8 @@ class TeacherHomeworkSummaryOut(BaseModel):
     recipient_count: int = 0
     completed_count: int = 0
     pending_review_count: int = 0
+    # 有跟读录音的学生的均分再平均（0–100）；无人跟读则为 null
+    avg_speak_score: float | None = None
     # 收件人开放模式的并集（列表卡片摘要）
     modes_summary: list[str] = Field(default_factory=list)
 

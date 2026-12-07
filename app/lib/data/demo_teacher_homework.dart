@@ -66,6 +66,7 @@ class TeacherHomeworkBatch {
     this.recipientCountOverride,
     this.completedCountOverride,
     this.pendingReviewCountOverride,
+    this.avgSpeakScoreOverride,
     this.modesSummary = const {},
   });
 
@@ -82,6 +83,8 @@ class TeacherHomeworkBatch {
   final int? recipientCountOverride;
   final int? completedCountOverride;
   final int? pendingReviewCountOverride;
+  /// 列表摘要接口直接给出的跟读均分（0–100）
+  final double? avgSpeakScoreOverride;
   /// 列表摘要：收件人开放模式的并集
   final Set<HomeworkMode> modesSummary;
 
@@ -116,6 +119,7 @@ class TeacherHomeworkBatch {
   }
 
   double? get avgSpeakScore {
+    if (avgSpeakScoreOverride != null) return avgSpeakScoreOverride;
     final values = students
         .map((s) => s.speakScore)
         .whereType<double>()

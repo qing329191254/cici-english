@@ -29,11 +29,13 @@ class TeacherHomeworkService extends ChangeNotifier {
   String? _loadError;
   String _query = '';
   int? _studentId;
+  int? _groupId;
 
   List<DemoWordSet> _assignableSets = const [];
 
   static const doneDefaultDays = 30;
   static const donePageSize = 20;
+  static const homePreviewCount = 2;
 
   bool get isLoading => _loading;
   bool get isLoadingMoreActive => _loadingMoreActive;
@@ -42,8 +44,9 @@ class TeacherHomeworkService extends ChangeNotifier {
   TeacherHomeworkCounts get counts => _counts;
   String get query => _query;
   int? get studentIdFilter => _studentId;
+  int? get groupIdFilter => _groupId;
   bool get hasFilters =>
-      _query.trim().isNotEmpty || _studentId != null;
+      _query.trim().isNotEmpty || _studentId != null || _groupId != null;
 
   List<TeacherHomeworkBatch> get activeBatches => List.unmodifiable(_active);
 
@@ -93,6 +96,25 @@ class TeacherHomeworkService extends ChangeNotifier {
   /// 我的词集 + 教材单元（服务端）
   List<DemoWordSet> assignableWordSets() => _assignableSets;
 
+  void resetLocalState() {
+    _active = const [];
+    _doneRecent = const [];
+    _doneOlder = const [];
+    _counts = const TeacherHomeworkCounts();
+    _activeHasMore = false;
+    _doneRecentHasMore = false;
+    _doneOlderHasMore = false;
+    _loading = false;
+    _loadingMoreActive = false;
+    _loadingMoreDone = false;
+    _loadError = null;
+    _query = '';
+    _studentId = null;
+    _groupId = null;
+    _assignableSets = const [];
+    notifyListeners();
+  }
+
   Future<void> loadAssignableWordSets() async {
     try {
       final mine = await _wordSets.listMine();
@@ -117,20 +139,31 @@ class TeacherHomeworkService extends ChangeNotifier {
       offset: offset,
       query: _query,
       studentId: _studentId,
+      groupId: _groupId,
     );
   }
 
-  /// 更新搜索/学生筛选并重新拉取列表。
+  /// 更新搜索 / 分组 / 学生筛选并重新拉取列表。
+  /// 分组与学生互斥：设学生会清分组，设分组会清学生。
   Future<String?> applyFilters({
     String? query,
     int? studentId,
     bool clearStudent = false,
+    int? groupId,
+    bool clearGroup = false,
   }) {
     if (query != null) _query = query.trim();
     if (clearStudent) {
       _studentId = null;
     } else if (studentId != null) {
       _studentId = studentId;
+      _groupId = null;
+    }
+    if (clearGroup) {
+      _groupId = null;
+    } else if (groupId != null) {
+      _groupId = groupId;
+      _studentId = null;
     }
     return loadFromApi();
   }
@@ -138,6 +171,7 @@ class TeacherHomeworkService extends ChangeNotifier {
   Future<String?> clearFilters() {
     _query = '';
     _studentId = null;
+    _groupId = null;
     return loadFromApi();
   }
 

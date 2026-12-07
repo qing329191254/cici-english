@@ -3815,6 +3815,33 @@ class _PickWordsSheet extends StatefulWidget {
 class _PickWordsSheetState extends State<_PickWordsSheet> {
   final _selected = <String>{};
   String _keyword = '';
+  var _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCatalog();
+  }
+
+  Future<void> _loadCatalog() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      // 教师端没有「学习」Tab，目录不会预加载；选词前必须主动拉取教材/我的词集。
+      await StudyCatalogService.instance.ensureLoaded();
+      if (!mounted) return;
+      setState(() => _loading = false);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e.toString();
+      });
+    }
+  }
 
   List<DemoWord> get _pool {
     final catalog = StudyCatalogService.instance;
@@ -3841,9 +3868,75 @@ class _PickWordsSheetState extends State<_PickWordsSheet> {
     }).toList();
   }
 
+  Widget _buildBody() {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppTheme.muted),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: _loadCatalog,
+                child: const Text('重试'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    final candidates = _candidates;
+    if (candidates.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 24),
+          child: Text(
+            '暂无教材或词集单词可添加\n请先在运营后台导入教材词库',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppTheme.muted, height: 1.4),
+          ),
+        ),
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      itemCount: candidates.length,
+      itemBuilder: (context, i) {
+        final word = candidates[i];
+        final checked = _selected.contains(word.en);
+        return CheckboxListTile(
+          value: checked,
+          onChanged: (v) {
+            setState(() {
+              if (v == true) {
+                _selected.add(word.en);
+              } else {
+                _selected.remove(word.en);
+              }
+            });
+          },
+          title: Text(
+            word.en,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          subtitle: Text(word.zh),
+          controlAffinity: ListTileControlAffinity.trailing,
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final candidates = _candidates;
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     return Padding(
       padding: EdgeInsets.only(bottom: bottom),
@@ -3887,6 +3980,7 @@ class _PickWordsSheetState extends State<_PickWordsSheet> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: TextField(
+                enabled: !_loading && _error == null,
                 onChanged: (v) => setState(() => _keyword = v),
                 decoration: InputDecoration(
                   hintText: '搜索英文或中文',
@@ -3901,41 +3995,7 @@ class _PickWordsSheetState extends State<_PickWordsSheet> {
               ),
             ),
             const SizedBox(height: 8),
-            Expanded(
-              child: candidates.isEmpty
-                  ? const Center(
-                      child: Text(
-                        '没有可添加的词',
-                        style: TextStyle(color: AppTheme.muted),
-                      ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                      itemCount: candidates.length,
-                      itemBuilder: (context, i) {
-                        final word = candidates[i];
-                        final checked = _selected.contains(word.en);
-                        return CheckboxListTile(
-                          value: checked,
-                          onChanged: (v) {
-                            setState(() {
-                              if (v == true) {
-                                _selected.add(word.en);
-                              } else {
-                                _selected.remove(word.en);
-                              }
-                            });
-                          },
-                          title: Text(
-                            word.en,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          subtitle: Text(word.zh),
-                          controlAffinity: ListTileControlAffinity.trailing,
-                        );
-                      },
-                    ),
-            ),
+            Expanded(child: _buildBody()),
             SafeArea(
               top: false,
               child: Padding(
@@ -3944,7 +4004,7 @@ class _PickWordsSheetState extends State<_PickWordsSheet> {
                   width: double.infinity,
                   height: 48,
                   child: FilledButton(
-                    onPressed: _selected.isEmpty
+                    onPressed: _loading || _selected.isEmpty
                         ? null
                         : () {
                             final words = _pool

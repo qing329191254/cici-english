@@ -575,6 +575,7 @@ class _BatchCard extends StatelessWidget {
                           ),
                           child: ProfileAvatar(
                             avatarId: batch.studentPreview[i].avatarId,
+                            avatarUrl: batch.studentPreview[i].avatarUrl,
                             size: 26,
                           ),
                         ),
