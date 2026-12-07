@@ -62,15 +62,17 @@ async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="账号已禁用")
 
-    # 单设备登录：递增版本，旧设备 JWT 立即失效
-    user.token_version = int(user.token_version or 0) + 1
-    await db.commit()
-    await db.refresh(user)
+    # App（学生/老师）单设备登录：递增版本，旧设备 JWT 立即失效。
+    # 运营后台管理员允许多端同时在线，登录不 bump。
+    if user.role != UserRole.admin:
+        user.token_version = int(user.token_version or 0) + 1
+        await db.commit()
+        await db.refresh(user)
 
     token = create_access_token(
         subject=user.username,
         role=user.role.value,
-        token_version=user.token_version,
+        token_version=int(user.token_version or 0),
     )
     return _token_response(user, token)
 
