@@ -463,7 +463,7 @@ class MallGift(Base):
     cost: Mapped[int] = mapped_column(Integer)
     kind: Mapped[MallGiftKind] = mapped_column(
         Enum(MallGiftKind, name="mall_gift_kind"),
-        default=MallGiftKind.virtual,
+        default=MallGiftKind.offline,
     )
     description: Mapped[str] = mapped_column(Text, default="")
     stock: Mapped[int] = mapped_column(Integer, default=99)

@@ -442,7 +442,7 @@ class PointsMallService extends ChangeNotifier {
   MallGift _giftFromJson(Map<String, dynamic> json) {
     final id = (json['id'] as num?)?.toInt() ?? 0;
     final slug = (json['slug'] as String?)?.trim() ?? '';
-    final kindRaw = (json['kind'] as String?)?.toLowerCase() ?? 'virtual';
+    final kindRaw = (json['kind'] as String?)?.toLowerCase() ?? 'offline';
     final iconUrl = (json['icon_url'] as String?)?.trim();
     return MallGift(
       id: '$id',
@@ -450,7 +450,7 @@ class PointsMallService extends ChangeNotifier {
       title: (json['title'] as String?)?.trim() ?? '',
       cost: (json['cost'] as num?)?.toInt() ?? 0,
       icon: _iconForSlug(slug),
-      kind: kindRaw == 'offline' ? MallGiftKind.offline : MallGiftKind.virtual,
+      kind: kindRaw == 'virtual' ? MallGiftKind.virtual : MallGiftKind.offline,
       description: (json['description'] as String?)?.trim() ?? '',
       stock: (json['stock'] as num?)?.toInt() ?? 0,
       iconUrl: (iconUrl != null && iconUrl.isNotEmpty) ? iconUrl : null,
@@ -461,7 +461,7 @@ class PointsMallService extends ChangeNotifier {
     final id = json['id'] as num?;
     if (id == null) return null;
     final giftId = (json['gift_id'] as num?)?.toInt() ?? 0;
-    final kindRaw = (json['kind'] as String?)?.toLowerCase() ?? 'virtual';
+    final kindRaw = (json['kind'] as String?)?.toLowerCase() ?? 'offline';
     final statusRaw = (json['status'] as String?)?.toLowerCase() ?? 'pending';
     final createdRaw = json['created_at'] as String?;
     return MallOrder(
@@ -469,7 +469,7 @@ class PointsMallService extends ChangeNotifier {
       giftId: '$giftId',
       giftTitle: (json['gift_title'] as String?)?.trim() ?? '',
       cost: (json['cost'] as num?)?.toInt() ?? 0,
-      kind: kindRaw == 'offline' ? MallGiftKind.offline : MallGiftKind.virtual,
+      kind: kindRaw == 'virtual' ? MallGiftKind.virtual : MallGiftKind.offline,
       status: statusRaw == 'verified'
           ? MallOrderStatus.verified
           : MallOrderStatus.pending,

@@ -1,8 +1,7 @@
 import 'dart:convert';
 
-import 'package:http/http.dart' as http;
-
 import '../config/api_config.dart';
+import 'api_http.dart';
 import 'auth_service.dart';
 
 class TeacherGroup {
@@ -42,21 +41,19 @@ class TeacherGroupsApiService {
     final session = await _auth.restoreSession();
     final token = session?.token;
     if (token == null || token.isEmpty) {
-      throw Exception('请先登录');
+      throw ApiHttpException('请先登录');
     }
     return token;
   }
 
   Future<List<TeacherGroup>> listGroups() async {
     final token = await _token();
-    final response = await http
-        .get(
-          ApiConfig.uri('/teacher/groups'),
-          headers: {'Authorization': 'Bearer $token'},
-        )
-        .timeout(const Duration(seconds: 20));
+    final response = await apiGet(token, ApiConfig.uri('/teacher/groups'));
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('分组列表加载失败');
+      throw ApiHttpException(
+        parseApiDetail(response),
+        statusCode: response.statusCode,
+      );
     }
     final decoded = jsonDecode(response.body);
     if (decoded is! List) return const [];
@@ -74,30 +71,28 @@ class TeacherGroupsApiService {
     List<String> memberIds = const [],
   }) async {
     final token = await _token();
-    final response = await http
-        .post(
-          ApiConfig.uri('/teacher/groups'),
-          headers: {
-            'Authorization': 'Bearer $token',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode({
-            'name': name.trim(),
-            'member_ids': [
-              for (final id in memberIds) int.tryParse(id),
-            ].whereType<int>().toList(),
-          }),
-        )
-        .timeout(const Duration(seconds: 20));
+    final response = await apiPost(
+      token,
+      ApiConfig.uri('/teacher/groups'),
+      body: {
+        'name': name.trim(),
+        'member_ids': [
+          for (final id in memberIds) int.tryParse(id),
+        ].whereType<int>().toList(),
+      },
+    );
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(_errorMessage(response, '创建分组失败'));
+      throw ApiHttpException(
+        parseApiDetail(response),
+        statusCode: response.statusCode,
+      );
     }
     final decoded = jsonDecode(response.body);
     if (decoded is! Map<String, dynamic>) {
-      throw Exception('创建分组失败');
+      throw ApiHttpException('创建分组失败');
     }
     final group = _parseGroup(decoded);
-    if (group == null) throw Exception('创建分组失败');
+    if (group == null) throw ApiHttpException('创建分组失败');
     return group;
   }
 
@@ -106,38 +101,37 @@ class TeacherGroupsApiService {
     required String name,
   }) async {
     final token = await _token();
-    final response = await http
-        .patch(
-          ApiConfig.uri('/teacher/groups/$groupId'),
-          headers: {
-            'Authorization': 'Bearer $token',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode({'name': name.trim()}),
-        )
-        .timeout(const Duration(seconds: 20));
+    final response = await apiPatch(
+      token,
+      ApiConfig.uri('/teacher/groups/$groupId'),
+      body: {'name': name.trim()},
+    );
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(_errorMessage(response, '重命名失败'));
+      throw ApiHttpException(
+        parseApiDetail(response),
+        statusCode: response.statusCode,
+      );
     }
     final decoded = jsonDecode(response.body);
     if (decoded is! Map<String, dynamic>) {
-      throw Exception('重命名失败');
+      throw ApiHttpException('重命名失败');
     }
     final group = _parseGroup(decoded);
-    if (group == null) throw Exception('重命名失败');
+    if (group == null) throw ApiHttpException('重命名失败');
     return group;
   }
 
   Future<void> deleteGroup(String groupId) async {
     final token = await _token();
-    final response = await http
-        .delete(
-          ApiConfig.uri('/teacher/groups/$groupId'),
-          headers: {'Authorization': 'Bearer $token'},
-        )
-        .timeout(const Duration(seconds: 20));
+    final response = await apiDelete(
+      token,
+      ApiConfig.uri('/teacher/groups/$groupId'),
+    );
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(_errorMessage(response, '删除分组失败'));
+      throw ApiHttpException(
+        parseApiDetail(response),
+        statusCode: response.statusCode,
+      );
     }
   }
 
@@ -146,29 +140,27 @@ class TeacherGroupsApiService {
     required List<String> memberIds,
   }) async {
     final token = await _token();
-    final response = await http
-        .put(
-          ApiConfig.uri('/teacher/groups/$groupId/members'),
-          headers: {
-            'Authorization': 'Bearer $token',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode({
-            'member_ids': [
-              for (final id in memberIds) int.tryParse(id),
-            ].whereType<int>().toList(),
-          }),
-        )
-        .timeout(const Duration(seconds: 20));
+    final response = await apiPut(
+      token,
+      ApiConfig.uri('/teacher/groups/$groupId/members'),
+      body: {
+        'member_ids': [
+          for (final id in memberIds) int.tryParse(id),
+        ].whereType<int>().toList(),
+      },
+    );
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(_errorMessage(response, '更新组员失败'));
+      throw ApiHttpException(
+        parseApiDetail(response),
+        statusCode: response.statusCode,
+      );
     }
     final decoded = jsonDecode(response.body);
     if (decoded is! Map<String, dynamic>) {
-      throw Exception('更新组员失败');
+      throw ApiHttpException('更新组员失败');
     }
     final group = _parseGroup(decoded);
-    if (group == null) throw Exception('更新组员失败');
+    if (group == null) throw ApiHttpException('更新组员失败');
     return group;
   }
 
@@ -190,15 +182,5 @@ class TeacherGroupsApiService {
       memberIds: memberIds,
       sortOrder: (item['sort_order'] as num?)?.toInt() ?? 0,
     );
-  }
-
-  String _errorMessage(http.Response response, String fallback) {
-    try {
-      final decoded = jsonDecode(response.body);
-      if (decoded is Map && decoded['detail'] is String) {
-        return decoded['detail'] as String;
-      }
-    } catch (_) {}
-    return fallback;
   }
 }

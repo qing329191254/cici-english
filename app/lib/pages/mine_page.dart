@@ -1291,7 +1291,7 @@ class _MallBodyState extends State<_MallBody> {
                           ),
                           const SizedBox(height: 4),
                           const Text(
-                            '虚拟奖品即时到账 · 实物找老师领取',
+                            '兑换后待发放，发放完成后可在「我的兑换」查看',
                             style: TextStyle(
                               color: AppTheme.muted,
                               fontSize: 12,
@@ -1384,9 +1384,9 @@ class _MallBodyState extends State<_MallBody> {
                                     ),
                                   ),
                                   const SizedBox(height: 4),
-                                  Text(
-                                    gift.isVirtual ? '虚拟礼品' : '线下礼品',
-                                    style: const TextStyle(
+                                  const Text(
+                                    '兑换后待发放',
+                                    style: TextStyle(
                                       color: AppTheme.muted,
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
@@ -1563,9 +1563,9 @@ class _MallGiftSheet extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        gift.isVirtual ? '虚拟礼品 · 兑换后待发放' : '线下礼品 · 兑换后待发放',
-                        style: const TextStyle(
+                      const Text(
+                        '兑换后待发放，由老师/运营发放',
+                        style: TextStyle(
                           color: AppTheme.muted,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,

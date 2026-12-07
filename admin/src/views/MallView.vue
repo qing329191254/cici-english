@@ -9,10 +9,6 @@
             placeholder="搜索礼品"
             style="width: 200px"
           />
-          <el-select v-model="giftKind" clearable placeholder="类型" style="width: 120px">
-            <el-option label="虚拟" value="virtual" />
-            <el-option label="线下" value="offline" />
-          </el-select>
           <el-button type="primary" style="margin-left: auto" @click="openGiftDialog()">
             上架礼品
           </el-button>
@@ -34,13 +30,6 @@
           </el-table-column>
           <el-table-column prop="title" label="名称" min-width="160" />
           <el-table-column prop="cost" label="积分" width="90" />
-          <el-table-column label="类型" width="90">
-            <template #default="{ row }">
-              <el-tag :type="row.kind === 'virtual' ? 'success' : 'warning'" size="small">
-                {{ row.kind === 'virtual' ? '虚拟' : '线下' }}
-              </el-tag>
-            </template>
-          </el-table-column>
           <el-table-column prop="stock" label="库存" width="80" />
           <el-table-column label="状态" width="90">
             <template #default="{ row }">
@@ -96,11 +85,6 @@
             </template>
           </el-table-column>
           <el-table-column prop="giftTitle" label="礼品" min-width="140" />
-          <el-table-column label="类型" width="90">
-            <template #default="{ row }">
-              {{ row.kind === 'virtual' ? '虚拟' : '线下' }}
-            </template>
-          </el-table-column>
           <el-table-column prop="cost" label="积分" width="80" />
           <el-table-column label="状态" width="100">
             <template #default="{ row }">
@@ -162,12 +146,6 @@
       <el-form-item label="积分" required>
         <el-input-number v-model="giftForm.cost" :min="1" :step="10" />
       </el-form-item>
-      <el-form-item label="类型" required>
-        <el-radio-group v-model="giftForm.kind">
-          <el-radio value="virtual">虚拟</el-radio>
-          <el-radio value="offline">线下实物</el-radio>
-        </el-radio-group>
-      </el-form-item>
       <el-form-item label="库存">
         <el-input-number v-model="giftForm.stock" :min="0" />
       </el-form-item>
@@ -215,7 +193,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useMallStore } from '../stores/mall'
-import type { GiftKind, MallGift, MallOrder, OrderStatus } from '../types'
+import type { MallGift, MallOrder, OrderStatus } from '../types'
 
 const mall = useMallStore()
 
@@ -229,7 +207,6 @@ onMounted(async () => {
 
 const tab = ref('gifts')
 const giftKeyword = ref('')
-const giftKind = ref<GiftKind | ''>('')
 const orderKeyword = ref('')
 const orderStatus = ref<OrderStatus | ''>('')
 const giftSaving = ref(false)
@@ -240,7 +217,7 @@ const fileInput = ref<HTMLInputElement | null>(null)
 const uploadTarget = ref<MallGift | null>(null)
 
 const giftRows = computed(() =>
-  mall.listGifts({ kind: giftKind.value, keyword: giftKeyword.value }),
+  mall.listGifts({ keyword: giftKeyword.value }),
 )
 const orderRows = computed(() =>
   mall.listOrders({ status: orderStatus.value, keyword: orderKeyword.value }),
@@ -255,7 +232,7 @@ const pagedOrderRows = computed(() => {
   return orderRows.value.slice(start, start + pageSize.value)
 })
 
-watch([giftKeyword, giftKind, pageSize], () => {
+watch([giftKeyword, pageSize], () => {
   giftPage.value = 1
 })
 watch([orderKeyword, orderStatus, pageSize], () => {
@@ -267,7 +244,6 @@ const editingGift = ref<MallGift | null>(null)
 const giftForm = reactive({
   title: '',
   cost: 100,
-  kind: 'offline' as GiftKind,
   stock: 50,
   description: '',
 })
@@ -276,7 +252,6 @@ function openGiftDialog(gift?: MallGift) {
   editingGift.value = gift || null
   giftForm.title = gift?.title || ''
   giftForm.cost = gift?.cost ?? 100
-  giftForm.kind = gift?.kind || 'offline'
   giftForm.stock = gift?.stock ?? 50
   giftForm.description = gift?.description || ''
   giftDialogVisible.value = true
@@ -289,7 +264,7 @@ async function saveGift() {
       const updated = await mall.updateGift(editingGift.value.id, {
         title: giftForm.title,
         cost: giftForm.cost,
-        kind: giftForm.kind,
+        kind: 'offline',
         stock: giftForm.stock,
         description: giftForm.description,
       })
@@ -299,7 +274,7 @@ async function saveGift() {
       await mall.addGift({
         title: giftForm.title,
         cost: giftForm.cost,
-        kind: giftForm.kind,
+        kind: 'offline',
         stock: giftForm.stock,
         description: giftForm.description,
       })

@@ -449,7 +449,8 @@ async def admin_create_gift(
         slug=slug,
         title=body.title.strip(),
         cost=body.cost,
-        kind=body.kind,
+        # 商城仅支持实物礼品；兼容旧字段但统一落 offline
+        kind=MallGiftKind.offline,
         description=body.description or "",
         stock=body.stock,
         enabled=body.enabled,
@@ -484,8 +485,8 @@ async def admin_update_gift(
         row.title = body.title.strip()
     if body.cost is not None:
         row.cost = body.cost
-    if body.kind is not None:
-        row.kind = body.kind
+    # 商城仅实物礼品；编辑时一并纠正历史 virtual
+    row.kind = MallGiftKind.offline
     if body.description is not None:
         row.description = body.description
     if body.stock is not None:

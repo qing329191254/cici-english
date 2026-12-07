@@ -67,7 +67,7 @@ class MallGiftCreate(BaseModel):
     slug: str | None = Field(default=None, max_length=64)
     title: str = Field(min_length=1, max_length=128)
     cost: int = Field(ge=0)
-    kind: MallGiftKind = MallGiftKind.virtual
+    kind: MallGiftKind = MallGiftKind.offline
     description: str = ""
     stock: int = Field(default=99, ge=0)
     enabled: bool = True
