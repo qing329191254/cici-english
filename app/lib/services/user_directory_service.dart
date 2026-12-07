@@ -39,6 +39,8 @@ class UserDirectoryService {
       final roleRaw = (item['role'] as String?)?.trim() ?? 'student';
       final statusRaw = (item['status'] as String?)?.trim() ?? 'offline';
       final avatarUrl = (item['avatar_url'] as String?)?.trim();
+      final username = (item['username'] as String?)?.trim() ?? '';
+      final className = (item['class_name'] as String?)?.trim();
       out.add(
         OnlineUser(
           id: id.toString(),
@@ -50,6 +52,9 @@ class UserDirectoryService {
               avatarUrl != null && avatarUrl.isNotEmpty ? avatarUrl : null,
           status: _parseStatus(statusRaw),
           role: roleRaw == 'teacher' ? UserRole.teacher : UserRole.student,
+          username: username,
+          points: (item['points'] as num?)?.toInt() ?? 0,
+          className: className != null && className.isNotEmpty ? className : null,
         ),
       );
     }

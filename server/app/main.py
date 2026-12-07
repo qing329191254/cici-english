@@ -21,6 +21,7 @@ from app.api.routes import (
     presence,
     speech,
     study,
+    teacher_groups,
     textbooks,
     word_sets,
 )
@@ -80,6 +81,7 @@ app.include_router(homework.teacher_reviews_router, prefix=settings.api_prefix)
 app.include_router(points_mall.points_router, prefix=settings.api_prefix)
 app.include_router(points_mall.mall_router, prefix=settings.api_prefix)
 app.include_router(points_mall.teacher_router, prefix=settings.api_prefix)
+app.include_router(teacher_groups.router, prefix=settings.api_prefix)
 app.include_router(points_mall.admin_mall_router, prefix=settings.api_prefix)
 app.include_router(points_mall.admin_points_router, prefix=settings.api_prefix)
 app.include_router(feedback.router, prefix=settings.api_prefix)

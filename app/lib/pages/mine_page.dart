@@ -1019,7 +1019,7 @@ class _TeacherPointsAdjustBodyState extends State<_TeacherPointsAdjustBody> {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  '调整记录会同步到服务端，可随时查阅',
+                  '也可在「用户」页点学生旁星星发放；此处可按手机号补发',
                   style: TextStyle(color: AppTheme.muted, fontSize: 12),
                 ),
                 const SizedBox(height: 12),
@@ -1385,7 +1385,7 @@ class _MallBodyState extends State<_MallBody> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    gift.isVirtual ? '虚拟到账' : '线下核销',
+                                    gift.isVirtual ? '虚拟礼品' : '线下礼品',
                                     style: const TextStyle(
                                       color: AppTheme.muted,
                                       fontSize: 11,
@@ -1490,7 +1490,7 @@ class _MallGiftSheet extends StatelessWidget {
         title: '确认兑换',
         message:
             '将花费 ${gift.cost} 积分兑换「${gift.title}」。\n'
-            '${gift.isVirtual ? '确认后虚拟奖励立即到账。' : '确认后生成核销码，找老师领取。'}\n'
+            '兑换后进入「待发放」，由老师/运营发放后状态会更新。\n'
             '兑换后不可撤销。',
         actionLabel: '确认兑换',
         onAction: () => Navigator.pop(ctx, true),
@@ -1504,20 +1504,12 @@ class _MallGiftSheet extends StatelessWidget {
       return;
     }
 
-    final order = service.lastRedeemedOrder;
-    if (order == null) {
-      if (context.mounted) AppToast.show(context, '兑换成功');
-      onRedeemed();
-      return;
-    }
     if (!context.mounted) return;
     await showDialog<void>(
       context: context,
       builder: (ctx) => _MallActionDialog(
-        title: gift.isVirtual ? '兑换成功' : '已生成核销码',
-        message: gift.isVirtual
-            ? '「${gift.title}」已到账。\n兑换码：${order.code}'
-            : '请向老师出示核销码领取：\n${order.code}\n\n状态：待核销',
+        title: '兑换成功',
+        message: '「${gift.title}」已提交，当前状态：待发放。\n发放完成后可在「我的兑换」查看。',
         actionLabel: '好的',
         onAction: () => Navigator.pop(ctx),
       ),
@@ -1572,7 +1564,7 @@ class _MallGiftSheet extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        gift.isVirtual ? '虚拟奖励 · 即时到账' : '线下礼品 · 老师核销',
+                        gift.isVirtual ? '虚拟礼品 · 兑换后待发放' : '线下礼品 · 兑换后待发放',
                         style: const TextStyle(
                           color: AppTheme.muted,
                           fontSize: 12,
@@ -2396,22 +2388,6 @@ class _MallOrdersBodyState extends State<_MallOrdersBody> {
     }
   }
 
-  Future<void> _markVerified(MallOrder order) async {
-    final err = await PointsMallService.instance.markVerified(order.id);
-    if (!mounted) return;
-    if (err != null) {
-      AppToast.show(context, err);
-      return;
-    }
-    setState(() {
-      final i = _orders.indexWhere((o) => o.id == order.id);
-      if (i >= 0) {
-        _orders[i] = order.copyWith(status: MallOrderStatus.verified);
-      }
-    });
-    AppToast.show(context, '已标记为领取完成');
-  }
-
   @override
   Widget build(BuildContext context) {
     final searching = _query.isNotEmpty;
@@ -2422,7 +2398,7 @@ class _MallOrdersBodyState extends State<_MallOrdersBody> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: _RecordSearchField(
             controller: _searchCtrl,
-            hintText: '搜索礼品或核销码',
+            hintText: '搜索礼品名称',
             onChanged: _onQueryChanged,
             onClear: () {
               _debounce?.cancel();
@@ -2464,9 +2440,7 @@ class _MallOrdersBodyState extends State<_MallOrdersBody> {
       emptyLabel: searching ? '没有匹配的兑换记录' : '暂无兑换记录',
       itemBuilder: (context, order, _) {
         final pending = order.status == MallOrderStatus.pending;
-        final statusText = pending
-            ? '待核销'
-            : (order.kind == MallGiftKind.virtual ? '已到账' : '已领取');
+        final statusText = pending ? '待发放' : '已发放';
         final statusColor =
             pending ? const Color(0xFFF0A85C) : const Color(0xFF4EBEB2);
 
@@ -2504,22 +2478,12 @@ class _MallOrdersBodyState extends State<_MallOrdersBody> {
               ),
               const SizedBox(height: 8),
               Text(
-                '核销码 ${order.code} · 花费 ${order.cost} 积分',
+                '花费 ${order.cost} 积分',
                 style: const TextStyle(
                   color: AppTheme.muted,
                   fontSize: 12,
                 ),
               ),
-              if (pending) ...[
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: OutlinedButton(
-                    onPressed: () => _markVerified(order),
-                    child: const Text('标记已领取'),
-                  ),
-                ),
-              ],
             ],
           ),
         );

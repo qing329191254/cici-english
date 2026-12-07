@@ -34,7 +34,8 @@ class _TeacherReviewDetailPageState extends State<TeacherReviewDetailPage> {
     final item = _item;
     if (item != null) {
       _commentController.text = item.comment ?? '';
-      _pointsDelta = item.pointsDelta ?? _suggestPoints(item.aiScore);
+      // 待点评默认 +5，已点评回看用当时发放值
+      _pointsDelta = item.pointsDelta ?? 5;
     }
   }
 
@@ -43,14 +44,6 @@ class _TeacherReviewDetailPageState extends State<TeacherReviewDetailPage> {
     _player.dispose();
     _commentController.dispose();
     super.dispose();
-  }
-
-  int _suggestPoints(int score) {
-    if (score >= 90) return 8;
-    if (score >= 85) return 5;
-    if (score >= 75) return 3;
-    if (score >= 60) return 1;
-    return 0;
   }
 
   Color _scoreColor(int score) {
@@ -416,7 +409,7 @@ class _TeacherReviewDetailPageState extends State<TeacherReviewDetailPage> {
                         ),
                         const SizedBox(height: 4),
                         const Text(
-                          '点评时可顺手发放或扣减积分',
+                          '发回点评时入账，默认 +5，可自行调整',
                           style: TextStyle(
                             color: AppTheme.muted,
                             fontSize: 12,

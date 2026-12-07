@@ -294,6 +294,7 @@ async def redeem_gift(
 
     user.points -= gift.cost
     gift.stock -= 1
+    # 兼容旧字段；发放由运营后台决定，不再走核销码
     code = f"CICI-{secrets.token_hex(3).upper()}"
     order = MallOrder(
         user_id=user.id,
@@ -301,9 +302,9 @@ async def redeem_gift(
         gift_title=gift.title,
         cost=gift.cost,
         kind=gift.kind,
-        status=MallOrderStatus.verified if gift.kind == MallGiftKind.virtual else MallOrderStatus.pending,
+        status=MallOrderStatus.pending,
         verify_code=code,
-        verified_at=datetime.now(timezone.utc) if gift.kind == MallGiftKind.virtual else None,
+        verified_at=None,
     )
     db.add(
         PointsLedger(
@@ -324,14 +325,12 @@ async def redeem_gift(
     )
 
 
-async def _verify_order(db: AsyncSession, order_id: int, actor: User) -> MallOrderOut:
+async def _fulfill_order(db: AsyncSession, order_id: int, actor: User) -> MallOrderOut:
     order = (await db.execute(select(MallOrder).where(MallOrder.id == order_id))).scalar_one_or_none()
     if order is None:
         raise HTTPException(status_code=404, detail="订单不存在")
     if order.status == MallOrderStatus.verified:
-        raise HTTPException(status_code=400, detail="订单已核销")
-    if actor.role == UserRole.student and order.user_id != actor.id:
-        raise HTTPException(status_code=403, detail="无权核销此订单")
+        raise HTTPException(status_code=400, detail="订单已发放")
     order.status = MallOrderStatus.verified
     order.verified_at = datetime.now(timezone.utc)
     order.verified_by_user_id = actor.id
@@ -345,19 +344,6 @@ async def _verify_order(db: AsyncSession, order_id: int, actor: User) -> MallOrd
         username=username,
         nickname=nickname,
     )
-
-
-@mall_router.post("/orders/{order_id}/verify", response_model=MallOrderOut)
-async def verify_my_order(
-    order_id: int,
-    user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    if user.role in (UserRole.teacher, UserRole.admin):
-        return await _verify_order(db, order_id, user)
-    if user.role != UserRole.student:
-        raise HTTPException(status_code=403, detail="无权核销")
-    return await _verify_order(db, order_id, user)
 
 
 @teacher_router.post("/adjust")
@@ -616,9 +602,10 @@ async def admin_list_orders(
 
 
 @admin_mall_router.post("/orders/{order_id}/verify", response_model=MallOrderOut)
-async def admin_verify_order(
+async def admin_fulfill_order(
     order_id: int,
     actor: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    return await _verify_order(db, order_id, actor)
+    """标记礼品已发放（路径保留 /verify 兼容旧客户端）。"""
+    return await _fulfill_order(db, order_id, actor)

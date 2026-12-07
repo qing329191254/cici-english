@@ -73,26 +73,26 @@
         </div>
       </el-tab-pane>
 
-      <el-tab-pane :label="`兑换核销 (${mall.pendingCount} 待核销)`" name="orders">
+      <el-tab-pane :label="`兑换发放 (${mall.pendingCount} 待发放)`" name="orders">
         <div class="toolbar">
           <el-input
             v-model="orderKeyword"
             clearable
-            placeholder="核销码 / 礼品 / 账号"
+            placeholder="礼品 / 账号 / 昵称"
             style="width: 220px"
           />
           <el-select v-model="orderStatus" clearable placeholder="状态" style="width: 120px">
-            <el-option label="待核销" value="pending" />
-            <el-option label="已核销" value="verified" />
+            <el-option label="待发放" value="pending" />
+            <el-option label="已发放" value="verified" />
           </el-select>
           <el-button style="margin-left: auto" @click="refreshOrders">刷新订单</el-button>
         </div>
 
         <el-table :data="pagedOrderRows" stripe>
-          <el-table-column prop="code" label="核销码" width="130" />
-          <el-table-column label="学生" min-width="120">
+          <el-table-column label="学生" min-width="140">
             <template #default="{ row }">
               {{ row.nickname || row.username || '—' }}
+              <span v-if="row.username" class="muted"> · {{ row.username }}</span>
             </template>
           </el-table-column>
           <el-table-column prop="giftTitle" label="礼品" min-width="140" />
@@ -105,7 +105,7 @@
           <el-table-column label="状态" width="100">
             <template #default="{ row }">
               <el-tag :type="row.status === 'pending' ? 'warning' : 'success'" size="small">
-                {{ row.status === 'pending' ? '待核销' : '已核销' }}
+                {{ row.status === 'pending' ? '待发放' : '已发放' }}
               </el-tag>
             </template>
           </el-table-column>
@@ -120,7 +120,7 @@
                 type="primary"
                 @click="onVerify(row)"
               >
-                核销
+                标记已发放
               </el-button>
               <span v-else class="muted">—</span>
             </template>
@@ -136,7 +136,7 @@
             background
           />
         </div>
-        <p class="muted-note">订单由学生在 App 兑换产生；接口不返回兑换人信息，请凭核销码核对。</p>
+        <p class="muted-note">学生兑换后为「待发放」；后台标记发放后，学生 App 会同步为「已发放」。</p>
       </el-tab-pane>
     </el-tabs>
   </el-card>
@@ -164,8 +164,8 @@
       </el-form-item>
       <el-form-item label="类型" required>
         <el-radio-group v-model="giftForm.kind">
-          <el-radio value="virtual">虚拟（即时到账）</el-radio>
-          <el-radio value="offline">线下（需核销）</el-radio>
+          <el-radio value="virtual">虚拟</el-radio>
+          <el-radio value="offline">线下实物</el-radio>
         </el-radio-group>
       </el-form-item>
       <el-form-item label="库存">
@@ -380,15 +380,16 @@ async function onRemoveGift(row: MallGift) {
 }
 
 async function onVerify(row: MallOrder) {
+  const who = row.nickname || row.username || '该学生'
   await ElMessageBox.confirm(
-    `确认核销「${row.giftTitle}」？核销码 ${row.code}`,
-    '兑换核销',
+    `确认已向 ${who} 发放「${row.giftTitle}」？`,
+    '标记已发放',
   )
   try {
     await mall.verifyOrder(row.id)
-    ElMessage.success('已核销')
+    ElMessage.success('已标记发放')
   } catch (e) {
-    ElMessage.error(e instanceof Error ? e.message : '核销失败')
+    ElMessage.error(e instanceof Error ? e.message : '操作失败')
   }
 }
 

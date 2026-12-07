@@ -6,12 +6,14 @@ import '../../data/demo_teacher_homework.dart';
 import '../../data/demo_word_sets.dart';
 import '../../data/homework_modes.dart';
 import '../../models/online_user.dart';
+import '../../services/teacher_groups_api_service.dart';
 import '../../services/teacher_homework_service.dart';
 import '../../services/user_directory_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/count_format.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/profile_avatar.dart';
+import '../../widgets/word_set_picker_sheet.dart';
 
 class TeacherHomeworkPage extends StatefulWidget {
   const TeacherHomeworkPage({super.key});
@@ -751,6 +753,7 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
   final _titleCtrl = TextEditingController();
   late Set<String> _selectedStudentIds;
   List<OnlineUser> _students = const [];
+  List<TeacherGroup> _groups = const [];
   var _loadingStudents = true;
   String? _studentLoadError;
 
@@ -788,9 +791,14 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
       final list = await UserDirectoryService.instance.fetchDirectory();
       final students = list.where((u) => u.isStudent).toList();
       students.sort((a, b) => a.displayName.compareTo(b.displayName));
+      List<TeacherGroup> groups = const [];
+      try {
+        groups = await TeacherGroupsApiService.instance.listGroups();
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _students = students;
+        _groups = groups;
         _loadingStudents = false;
         _selectedStudentIds.removeWhere(
           (id) => !students.any((s) => s.id == id),
@@ -809,6 +817,7 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
       if (!mounted) return;
       setState(() {
         _students = const [];
+        _groups = const [];
         _loadingStudents = false;
         _studentLoadError = e.toString();
       });
@@ -825,6 +834,46 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
         _modesByStudentId[id] = Set<HomeworkMode>.from(_defaultModes);
       }
     });
+  }
+
+  void _selectGroupMembers(Iterable<String> ids) {
+    final valid = {
+      for (final id in ids)
+        if (_students.any((s) => s.id == id)) id,
+    };
+    if (valid.isEmpty) return;
+    setState(() {
+      for (final id in valid) {
+        if (_selectedStudentIds.add(id)) {
+          _modesByStudentId[id] = Set<HomeworkMode>.from(_defaultModes);
+        }
+      }
+    });
+  }
+
+  List<(String, List<OnlineUser>)> get _studentSections {
+    final byId = {for (final s in _students) s.id: s};
+    final grouped = <String>{};
+    final sections = <(String, List<OnlineUser>)>[];
+    for (final g in _groups) {
+      final members = <OnlineUser>[];
+      for (final id in g.memberIds) {
+        final s = byId[id];
+        if (s == null) continue;
+        members.add(s);
+        grouped.add(id);
+      }
+      members.sort((a, b) => a.displayName.compareTo(b.displayName));
+      sections.add((g.name, members));
+    }
+    final ungrouped = [
+      for (final s in _students)
+        if (!grouped.contains(s.id)) s,
+    ];
+    if (ungrouped.isNotEmpty || _groups.isEmpty) {
+      sections.add(('未分组', ungrouped));
+    }
+    return sections;
   }
 
   void _selectAllStudents() {
@@ -923,10 +972,14 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
     final picked = await showModalBottomSheet<DemoWordSet>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => _WordSetPickerSheet(
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => WordSetPickerSheet(
         sets: _sets,
         selectedId: _wordSet?.id,
+        subtitle: '发词集即布置作业',
       ),
     );
     if (picked == null || !mounted) return;
@@ -1107,27 +1160,73 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
                 style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4),
               )
             else
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final student in _students)
-                    FilterChip(
-                      showCheckmark: false,
-                      selected: _selectedStudentIds.contains(student.id),
-                      label: Text(student.displayName),
-                      avatar: ProfileAvatar(
-                        avatarId: student.avatarId,
-                        avatarUrl: student.avatarUrl,
-                        size: 28,
-                      ),
-                      onSelected: (_) => _toggleStudent(student.id),
+                  for (final section in _studentSections) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${section.$1} · ${section.$2.length}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        if (section.$2.isNotEmpty)
+                          TextButton(
+                            onPressed: () => _selectGroupMembers(
+                              section.$2.map((s) => s.id),
+                            ),
+                            child: const Text('选本组'),
+                          ),
+                      ],
                     ),
+                    if (section.$2.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          '暂无成员',
+                          style: TextStyle(
+                            color: AppTheme.muted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final student in section.$2)
+                              FilterChip(
+                                showCheckmark: false,
+                                selected:
+                                    _selectedStudentIds.contains(student.id),
+                                label: Text(
+                                  '${student.displayName} · ${student.points}',
+                                ),
+                                avatar: ProfileAvatar(
+                                  avatarId: student.avatarId,
+                                  avatarUrl: student.avatarUrl,
+                                  size: 28,
+                                ),
+                                onSelected: (_) =>
+                                    _toggleStudent(student.id),
+                              ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ],
               ),
             const SizedBox(height: 8),
             const Text(
-              '作业将仅发送给所选学生，他们会在「我的作业」中看到该任务。',
+              '作业将仅发送给所选学生，他们会在「我的作业」中看到该任务。可在「用户」页管理分组。',
               style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4),
             ),
             const SizedBox(height: 22),
@@ -1272,112 +1371,6 @@ class _StepTitle extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
         ),
       ],
-    );
-  }
-}
-
-class _WordSetPickerSheet extends StatelessWidget {
-  const _WordSetPickerSheet({
-    required this.sets,
-    this.selectedId,
-  });
-
-  final List<DemoWordSet> sets;
-  final String? selectedId;
-
-  @override
-  Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    return Container(
-      height: media.size.height * 0.72,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE6EAF5),
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                '选择词集',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                '发词集即布置作业',
-                style: TextStyle(color: AppTheme.muted, fontSize: 13),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: sets.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final set = sets[index];
-                    final selected = set.id == selectedId;
-                    return Material(
-                      color: selected
-                          ? const Color(0xFFFFEDE0)
-                          : const Color(0xFFEAF2FF),
-                      borderRadius: BorderRadius.circular(16),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: () => Navigator.pop(context, set),
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      set.title,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      '${set.sourceLabel} · ${set.wordCount} 词',
-                                      style: const TextStyle(
-                                        color: AppTheme.muted,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (selected)
-                                const Icon(
-                                  Icons.check_rounded,
-                                  color: Color(0xFFF07A9F),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

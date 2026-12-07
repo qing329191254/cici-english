@@ -439,35 +439,6 @@ class PointsMallService extends ChangeNotifier {
     }
   }
 
-  Future<String?> markVerified(String orderId) async {
-    final id = int.tryParse(orderId);
-    if (id == null) return '订单不存在';
-
-    final session = await _auth.restoreSession();
-    final token = session?.token;
-    if (token == null || token.isEmpty) {
-      return '请先登录';
-    }
-    try {
-      final response = await apiPost(
-        token,
-        ApiConfig.uri('/mall/orders/$id/verify'),
-      );
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        return parseApiDetail(response);
-      }
-      if (_pendingCount > 0) {
-        _pendingCount -= 1;
-      }
-      notifyListeners();
-      return null;
-    } on ApiHttpException catch (e) {
-      return e.message;
-    } catch (_) {
-      return '核销失败，请稍后重试';
-    }
-  }
-
   MallGift _giftFromJson(Map<String, dynamic> json) {
     final id = (json['id'] as num?)?.toInt() ?? 0;
     final slug = (json['slug'] as String?)?.trim() ?? '';

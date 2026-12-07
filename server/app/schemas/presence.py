@@ -25,3 +25,4 @@ class DirectoryUserOut(BaseModel):
     avatar_url: str | None = None
     is_active: bool = True
     class_name: str | None = None
+    points: int = 0

@@ -52,6 +52,9 @@ class OnlineUser {
     required this.status,
     this.role = UserRole.student,
     this.avatarUrl,
+    this.username = '',
+    this.points = 0,
+    this.className,
   });
 
   final String id;
@@ -60,19 +63,28 @@ class OnlineUser {
   final String? avatarUrl;
   final OnlineUserStatus status;
   final UserRole role;
+  final String username;
+  final int points;
+  final String? className;
 
   bool get isStudent => role == UserRole.student;
 
   OnlineUser copyWith({
     OnlineUserStatus? status,
     UserRole? role,
+    int? points,
+    String? className,
   }) {
     return OnlineUser(
       id: id,
       displayName: displayName,
       avatarId: avatarId,
+      avatarUrl: avatarUrl,
       status: status ?? this.status,
       role: role ?? this.role,
+      username: username,
+      points: points ?? this.points,
+      className: className ?? this.className,
     );
   }
 }

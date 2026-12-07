@@ -4,18 +4,15 @@ import 'package:flutter/material.dart';
 
 import '../models/online_user.dart';
 import '../models/user_session.dart';
+import '../services/teacher_groups_api_service.dart';
+import '../services/teacher_points_api_service.dart';
 import '../services/user_directory_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/profile_avatar.dart';
 import 'teacher/teacher_homework_page.dart';
-import '../widgets/app_toast.dart';
 
-/// 教师端「用户」：全员头像与在线状态，支持勾人（布置作业用）
-///
-/// 性能约定：
-/// - 网格用 [GridView.builder] 按需构建可视区
-/// - 筛选结果缓存，勾选不重算过滤
-/// - 搜索 200ms 防抖，避免每个按键全表排序
+/// 教师端「用户」：分组、积分、勾人选作业。
 class UsersPage extends StatefulWidget {
   const UsersPage({super.key});
 
@@ -28,9 +25,12 @@ enum _StatusFilter { all, idle, studying, gaming, offline }
 class _UsersPageState extends State<UsersPage> {
   final _searchCtrl = TextEditingController();
   final Set<String> _selectedIds = {};
+  final _groupsApi = TeacherGroupsApiService.instance;
+  final _pointsApi = TeacherPointsApiService();
 
   List<OnlineUser> _directory = const [];
   Map<String, OnlineUser> _byId = const {};
+  List<TeacherGroup> _groups = const [];
   Map<OnlineUserStatus, int> _statusCounts = {
     for (final s in OnlineUserStatus.values) s: 0,
   };
@@ -42,6 +42,7 @@ class _UsersPageState extends State<UsersPage> {
   String _query = '';
   List<OnlineUser> _visible = const [];
   Timer? _searchDebounce;
+  final Set<String> _collapsedGroupIds = {};
 
   static const _filterChips = <(String, _StatusFilter)>[
     ('全部', _StatusFilter.all),
@@ -57,16 +58,30 @@ class _UsersPageState extends State<UsersPage> {
     _reload();
   }
 
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _reload() async {
     setState(() {
       _loading = true;
       _loadError = null;
     });
     try {
-      final list = await UserDirectoryService.instance.fetchDirectory();
+      final directory = await UserDirectoryService.instance.fetchDirectory();
+      List<TeacherGroup> groups = const [];
+      try {
+        groups = await _groupsApi.listGroups();
+      } catch (_) {
+        // 分组失败不阻断名册
+      }
       if (!mounted) return;
       setState(() {
-        _directory = list;
+        _directory = directory;
+        _groups = groups;
         _byId = {for (final u in _directory) u.id: u};
         _statusCounts = _computeStatusCounts(_directory);
         _onlineCount = _statusCounts[OnlineUserStatus.idle]! +
@@ -79,16 +94,11 @@ class _UsersPageState extends State<UsersPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _loadError = e is Exception ? e.toString().replaceFirst('Exception: ', '') : '加载失败';
+        _loadError = e is Exception
+            ? e.toString().replaceFirst('Exception: ', '')
+            : '加载失败';
       });
     }
-  }
-
-  @override
-  void dispose() {
-    _searchDebounce?.cancel();
-    _searchCtrl.dispose();
-    super.dispose();
   }
 
   static Map<OnlineUserStatus, int> _computeStatusCounts(
@@ -120,6 +130,7 @@ class _UsersPageState extends State<UsersPage> {
       if (!matchFilter) return false;
       if (q.isEmpty) return true;
       return u.displayName.toLowerCase().contains(q) ||
+          u.username.toLowerCase().contains(q) ||
           u.id.toLowerCase().contains(q);
     }).toList(growable: false)
       ..sort((a, b) {
@@ -129,6 +140,48 @@ class _UsersPageState extends State<UsersPage> {
         return a.displayName.compareTo(b.displayName);
       });
     return list;
+  }
+
+  List<_GroupSection> get _sections {
+    final visibleIds = {for (final u in _visible) u.id};
+    final groupedIds = <String>{};
+    final sections = <_GroupSection>[];
+
+    for (final g in _groups) {
+      final members = <OnlineUser>[];
+      for (final id in g.memberIds) {
+        if (!visibleIds.contains(id)) continue;
+        final user = _byId[id];
+        if (user == null || !user.isStudent) continue;
+        members.add(user);
+        groupedIds.add(id);
+      }
+      members.sort((a, b) => a.displayName.compareTo(b.displayName));
+      sections.add(_GroupSection(group: g, users: members));
+    }
+
+    final ungrouped = <OnlineUser>[];
+    final teachers = <OnlineUser>[];
+    for (final u in _visible) {
+      if (!u.isStudent) {
+        teachers.add(u);
+        continue;
+      }
+      if (!groupedIds.contains(u.id)) ungrouped.add(u);
+    }
+    if (ungrouped.isNotEmpty || _groups.isEmpty) {
+      sections.add(_GroupSection(group: null, users: ungrouped));
+    }
+    if (teachers.isNotEmpty) {
+      sections.add(
+        _GroupSection(
+          group: null,
+          users: teachers,
+          titleOverride: '老师',
+        ),
+      );
+    }
+    return sections;
   }
 
   void _applyFilter(_StatusFilter next) {
@@ -141,7 +194,6 @@ class _UsersPageState extends State<UsersPage> {
 
   void _onSearchChanged(String raw) {
     _searchDebounce?.cancel();
-    // 清空立刻生效，输入防抖
     if (raw.trim().isEmpty) {
       setState(() {
         _query = '';
@@ -177,6 +229,18 @@ class _UsersPageState extends State<UsersPage> {
     });
   }
 
+  void _selectIds(Iterable<String> ids) {
+    setState(() {
+      for (final id in ids) {
+        if (_byId[id]?.isStudent == true) _selectedIds.add(id);
+      }
+    });
+  }
+
+  void _selectGroup(TeacherGroup group) {
+    _selectIds(group.memberIds.where((id) => _byId.containsKey(id)));
+  }
+
   void _selectVisibleStudents() {
     setState(() {
       for (final u in _visible) {
@@ -203,6 +267,215 @@ class _UsersPageState extends State<UsersPage> {
     );
   }
 
+  Future<void> _createGroup() async {
+    final name = await _promptText(
+      title: '新建分组',
+      hint: '例如：三年级一班',
+    );
+    if (name == null || name.trim().isEmpty || !mounted) return;
+    try {
+      final group = await _groupsApi.createGroup(name: name.trim());
+      if (!mounted) return;
+      setState(() => _groups = [..._groups, group]);
+      AppToast.show(context, '已创建「${group.name}」');
+      await _editMembers(group);
+    } catch (e) {
+      if (mounted) AppToast.show(context, e.toString());
+    }
+  }
+
+  Future<void> _renameGroup(TeacherGroup group) async {
+    final name = await _promptText(
+      title: '重命名分组',
+      hint: '分组名称',
+      initial: group.name,
+    );
+    if (name == null || name.trim().isEmpty || !mounted) return;
+    try {
+      final updated =
+          await _groupsApi.renameGroup(groupId: group.id, name: name.trim());
+      if (!mounted) return;
+      setState(() {
+        _groups = [
+          for (final g in _groups) g.id == updated.id ? updated : g,
+        ];
+      });
+      AppToast.show(context, '已重命名');
+    } catch (e) {
+      if (mounted) AppToast.show(context, e.toString());
+    }
+  }
+
+  Future<void> _deleteGroup(TeacherGroup group) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => _ConfirmDialog(
+        title: '删除分组',
+        message: '确定删除「${group.name}」？不会删除学生账号。',
+        actionLabel: '删除',
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await _groupsApi.deleteGroup(group.id);
+      if (!mounted) return;
+      setState(() {
+        _groups = [for (final g in _groups) if (g.id != group.id) g];
+        _collapsedGroupIds.remove(group.id);
+      });
+      AppToast.show(context, '已删除分组');
+    } catch (e) {
+      if (mounted) AppToast.show(context, e.toString());
+    }
+  }
+
+  Future<void> _editMembers(TeacherGroup group) async {
+    final students = _directory.where((u) => u.isStudent).toList()
+      ..sort((a, b) => a.displayName.compareTo(b.displayName));
+    final selected = await showModalBottomSheet<Set<String>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _MemberPickerSheet(
+        title: '管理「${group.name}」组员',
+        students: students,
+        initialSelected: group.memberIds.toSet(),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    try {
+      final updated = await _groupsApi.setMembers(
+        groupId: group.id,
+        memberIds: selected.toList(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _groups = [
+          for (final g in _groups) g.id == updated.id ? updated : g,
+        ];
+      });
+      AppToast.show(context, '组员已更新');
+    } catch (e) {
+      if (mounted) AppToast.show(context, e.toString());
+    }
+  }
+
+  Future<void> _adjustPoints(OnlineUser user) async {
+    if (!user.isStudent) return;
+    final result = await showDialog<_PointsAdjustResult>(
+      context: context,
+      builder: (ctx) => _PointsAdjustDialog(user: user),
+    );
+    if (result == null || !mounted) return;
+    try {
+      final next = await _pointsApi.adjust(
+        userId: int.tryParse(user.id),
+        username: user.username.isNotEmpty ? user.username : null,
+        delta: result.delta,
+        title: result.title,
+      );
+      if (!mounted) return;
+      if (next != null) {
+        setState(() {
+          _directory = [
+            for (final u in _directory)
+              u.id == user.id ? u.copyWith(points: next) : u,
+          ];
+          _byId = {for (final u in _directory) u.id: u};
+          _visible = _computeVisible(_directory, _filter, _query);
+        });
+      }
+      AppToast.show(context, '积分已调整');
+    } catch (e) {
+      if (mounted) AppToast.show(context, e.toString());
+    }
+  }
+
+  Future<String?> _promptText({
+    required String title,
+    required String hint,
+    String initial = '',
+  }) {
+    final ctrl = TextEditingController(text: initial);
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 36),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.ink,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: hint,
+                  filled: true,
+                  fillColor: const Color(0xFFEAF2FF),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 46,
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppTheme.ink,
+                          side: const BorderSide(color: Color(0xFFD7DEEE)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                        child: const Text('确定'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: SizedBox(
+                      height: 46,
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                        child: const Text('取消'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    ).whenComplete(ctrl.dispose);
+  }
+
   Color? _chipColor(_StatusFilter filter) => switch (filter) {
         _StatusFilter.all => null,
         _StatusFilter.idle => OnlineUserStatus.idle.accentColor,
@@ -215,6 +488,7 @@ class _UsersPageState extends State<UsersPage> {
   Widget build(BuildContext context) {
     final hasSelection = _selectedIds.isNotEmpty;
     final hasVisibleStudent = _visible.any((u) => u.isStudent);
+    final sections = _sections;
 
     return CartoonBackground(
       child: SafeArea(
@@ -253,7 +527,7 @@ class _UsersPageState extends State<UsersPage> {
                     children: [
                       Expanded(
                         child: Text(
-                          '全员 ${_directory.length} 人 · 在线 $_onlineCount',
+                          '全员 ${_directory.length} 人 · 在线 $_onlineCount · 分组 ${_groups.length}',
                           style: const TextStyle(
                             color: AppTheme.muted,
                             fontWeight: FontWeight.w600,
@@ -262,20 +536,25 @@ class _UsersPageState extends State<UsersPage> {
                         ),
                       ),
                       IconButton(
+                        onPressed: _loading ? null : _createGroup,
+                        icon: const Icon(Icons.create_new_folder_outlined),
+                        tooltip: '新建分组',
+                      ),
+                      IconButton(
                         onPressed: _loading ? null : _reload,
                         icon: const Icon(Icons.refresh_rounded),
                         tooltip: '刷新',
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   _StatusSummaryBar(counts: _statusCounts),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _searchCtrl,
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
-                      hintText: '搜索昵称',
+                      hintText: '搜索昵称 / 手机号',
                       prefixIcon: const Icon(Icons.search_rounded),
                       suffixIcon: _searchCtrl.text.isEmpty
                           ? null
@@ -285,7 +564,6 @@ class _UsersPageState extends State<UsersPage> {
                             ),
                     ),
                     onChanged: (v) {
-                      // 刷新 suffixIcon；真正过滤走防抖
                       setState(() {});
                       _onSearchChanged(v);
                     },
@@ -307,7 +585,7 @@ class _UsersPageState extends State<UsersPage> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
                       Text(
@@ -345,31 +623,81 @@ class _UsersPageState extends State<UsersPage> {
                         ),
                       ),
                     )
-                  : GridView.builder(
-                      // 列表项默认不 keep-alive，滚出可视区即可回收
-                      addAutomaticKeepAlives: false,
-                      addRepaintBoundaries: true,
+                  : ListView.builder(
                       padding: EdgeInsets.fromLTRB(
                         16,
                         4,
                         16,
                         hasSelection ? 100 : 24,
                       ),
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        mainAxisSpacing: 10,
-                        crossAxisSpacing: 10,
-                        childAspectRatio: 1.55,
-                      ),
-                      itemCount: _visible.length,
+                      itemCount: sections.length,
                       itemBuilder: (context, index) {
-                        final user = _visible[index];
-                        return _UserTile(
-                          key: ValueKey(user.id),
-                          user: user,
-                          selected: _selectedIds.contains(user.id),
-                          onTap: () => _toggle(user.id),
+                        final section = sections[index];
+                        final group = section.group;
+                        final keyId = group?.id ?? section.titleOverride ?? 'ungrouped';
+                        final collapsed = _collapsedGroupIds.contains(keyId);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _GroupHeader(
+                              title: section.title,
+                              count: section.users.length,
+                              collapsed: collapsed,
+                              onToggleCollapse: () {
+                                setState(() {
+                                  if (collapsed) {
+                                    _collapsedGroupIds.remove(keyId);
+                                  } else {
+                                    _collapsedGroupIds.add(keyId);
+                                  }
+                                });
+                              },
+                              onSelectGroup: group == null
+                                  ? (section.users.any((u) => u.isStudent)
+                                      ? () => _selectIds(
+                                            section.users
+                                                .where((u) => u.isStudent)
+                                                .map((u) => u.id),
+                                          )
+                                      : null)
+                                  : () => _selectGroup(group),
+                              onManageMembers:
+                                  group == null ? null : () => _editMembers(group),
+                              onRename:
+                                  group == null ? null : () => _renameGroup(group),
+                              onDelete:
+                                  group == null ? null : () => _deleteGroup(group),
+                            ),
+                            if (!collapsed) ...[
+                              if (section.users.isEmpty)
+                                const Padding(
+                                  padding: EdgeInsets.fromLTRB(4, 0, 4, 12),
+                                  child: Text(
+                                    '暂无成员',
+                                    style: TextStyle(
+                                      color: AppTheme.muted,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                )
+                              else
+                                ...section.users.map(
+                                  (user) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: _UserTile(
+                                      key: ValueKey(user.id),
+                                      user: user,
+                                      selected: _selectedIds.contains(user.id),
+                                      onTap: () => _toggle(user.id),
+                                      onAdjustPoints: user.isStudent
+                                          ? () => _adjustPoints(user)
+                                          : null,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ],
                         );
                       },
                     ),
@@ -382,6 +710,107 @@ class _UsersPageState extends State<UsersPage> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _GroupSection {
+  const _GroupSection({
+    required this.group,
+    required this.users,
+    this.titleOverride,
+  });
+
+  final TeacherGroup? group;
+  final List<OnlineUser> users;
+  final String? titleOverride;
+
+  String get title =>
+      titleOverride ?? group?.name ?? '未分组';
+}
+
+class _GroupHeader extends StatelessWidget {
+  const _GroupHeader({
+    required this.title,
+    required this.count,
+    required this.collapsed,
+    required this.onToggleCollapse,
+    this.onSelectGroup,
+    this.onManageMembers,
+    this.onRename,
+    this.onDelete,
+  });
+
+  final String title;
+  final int count;
+  final bool collapsed;
+  final VoidCallback onToggleCollapse;
+  final VoidCallback? onSelectGroup;
+  final VoidCallback? onManageMembers;
+  final VoidCallback? onRename;
+  final VoidCallback? onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8, top: 4),
+      child: Row(
+        children: [
+          InkWell(
+            onTap: onToggleCollapse,
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+              child: Row(
+                children: [
+                  Icon(
+                    collapsed
+                        ? Icons.chevron_right_rounded
+                        : Icons.expand_more_rounded,
+                    size: 22,
+                    color: AppTheme.muted,
+                  ),
+                  const SizedBox(width: 2),
+                  Text(
+                    '$title · $count',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const Spacer(),
+          if (onSelectGroup != null)
+            TextButton(
+              onPressed: onSelectGroup,
+              child: const Text('选本组'),
+            ),
+          if (onManageMembers != null || onRename != null || onDelete != null)
+            PopupMenuButton<String>(
+              onSelected: (value) {
+                switch (value) {
+                  case 'members':
+                    onManageMembers?.call();
+                  case 'rename':
+                    onRename?.call();
+                  case 'delete':
+                    onDelete?.call();
+                }
+              },
+              itemBuilder: (context) => [
+                if (onManageMembers != null)
+                  const PopupMenuItem(value: 'members', child: Text('管理组员')),
+                if (onRename != null)
+                  const PopupMenuItem(value: 'rename', child: Text('重命名')),
+                if (onDelete != null)
+                  const PopupMenuItem(value: 'delete', child: Text('删除分组')),
+              ],
+            ),
+        ],
       ),
     );
   }
@@ -486,11 +915,13 @@ class _UserTile extends StatelessWidget {
     required this.user,
     required this.selected,
     required this.onTap,
+    this.onAdjustPoints,
   });
 
   final OnlineUser user;
   final bool selected;
   final VoidCallback onTap;
+  final VoidCallback? onAdjustPoints;
 
   @override
   Widget build(BuildContext context) {
@@ -502,6 +933,7 @@ class _UserTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
+        onLongPress: onAdjustPoints,
         borderRadius: BorderRadius.circular(18),
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
@@ -593,16 +1025,27 @@ class _UserTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      user.status.label,
+                      user.isStudent
+                          ? '${user.status.label} · ${user.points} 积分'
+                          : user.status.label,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: user.status.accentColor,
+                        color: user.isStudent
+                            ? AppTheme.accentOrange
+                            : user.status.accentColor,
                       ),
                     ),
                   ],
                 ),
               ),
+              if (onAdjustPoints != null)
+                IconButton(
+                  onPressed: onAdjustPoints,
+                  tooltip: '发放积分',
+                  icon: const Icon(Icons.stars_rounded, size: 20),
+                  color: AppTheme.accentOrange,
+                ),
               Icon(
                 selected ? Icons.check_circle_rounded : Icons.circle_outlined,
                 color: selected ? AppTheme.primary : const Color(0xFFD0D5E2),
@@ -677,6 +1120,388 @@ class _SelectionBar extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ConfirmDialog extends StatelessWidget {
+  const _ConfirmDialog({
+    required this.title,
+    required this.message,
+    required this.actionLabel,
+  });
+
+  final String title;
+  final String message;
+  final String actionLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 36),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.ink,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.ink,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 28),
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 46,
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.ink,
+                        side: const BorderSide(color: Color(0xFFD7DEEE)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      child: Text(actionLabel),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: SizedBox(
+                    height: 46,
+                    child: FilledButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      child: const Text('再想想'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PointsAdjustResult {
+  const _PointsAdjustResult({required this.delta, required this.title});
+  final int delta;
+  final String title;
+}
+
+class _PointsAdjustDialog extends StatefulWidget {
+  const _PointsAdjustDialog({required this.user});
+  final OnlineUser user;
+
+  @override
+  State<_PointsAdjustDialog> createState() => _PointsAdjustDialogState();
+}
+
+class _PointsAdjustDialogState extends State<_PointsAdjustDialog> {
+  late final TextEditingController _deltaCtrl;
+  late final TextEditingController _titleCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _deltaCtrl = TextEditingController(text: '5');
+    _titleCtrl = TextEditingController(text: '课堂表现奖励');
+  }
+
+  @override
+  void dispose() {
+    _deltaCtrl.dispose();
+    _titleCtrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final delta = int.tryParse(_deltaCtrl.text.trim());
+    final title = _titleCtrl.text.trim();
+    if (delta == null || delta == 0) {
+      AppToast.show(context, '请填写非零积分变动');
+      return;
+    }
+    if (title.isEmpty) {
+      AppToast.show(context, '请填写事由');
+      return;
+    }
+    Navigator.pop(
+      context,
+      _PointsAdjustResult(delta: delta, title: title),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 36),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '给 ${widget.user.displayName} 发积分',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.ink,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '当前 ${widget.user.points} 积分',
+              style: const TextStyle(
+                color: AppTheme.muted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _deltaCtrl,
+              keyboardType: const TextInputType.numberWithOptions(signed: true),
+              decoration: InputDecoration(
+                hintText: '积分变动，如 +10 或 -5',
+                filled: true,
+                fillColor: const Color(0xFFEAF2FF),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _titleCtrl,
+              decoration: InputDecoration(
+                hintText: '事由',
+                filled: true,
+                fillColor: const Color(0xFFEAF2FF),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 46,
+                    child: OutlinedButton(
+                      onPressed: _submit,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.ink,
+                        side: const BorderSide(color: Color(0xFFD7DEEE)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      child: const Text('确认发放'),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: SizedBox(
+                    height: 46,
+                    child: FilledButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      child: const Text('取消'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MemberPickerSheet extends StatefulWidget {
+  const _MemberPickerSheet({
+    required this.title,
+    required this.students,
+    required this.initialSelected,
+  });
+
+  final String title;
+  final List<OnlineUser> students;
+  final Set<String> initialSelected;
+
+  @override
+  State<_MemberPickerSheet> createState() => _MemberPickerSheetState();
+}
+
+class _MemberPickerSheetState extends State<_MemberPickerSheet> {
+  late final Set<String> _selected;
+  late final TextEditingController _searchCtrl;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _selected = {...widget.initialSelected};
+    _searchCtrl = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<OnlineUser> get _filtered {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return widget.students;
+    return [
+      for (final s in widget.students)
+        if (s.displayName.toLowerCase().contains(q) ||
+            s.username.toLowerCase().contains(q))
+          s,
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _filtered;
+    return DraggableScrollableSheet(
+      initialChildSize: 0.75,
+      minChildSize: 0.45,
+      maxChildSize: 0.92,
+      builder: (context, scrollController) {
+        return Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            children: [
+              const SizedBox(height: 10),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD7DEEE),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        widget.title,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 17,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, _selected),
+                      child: Text('完成(${_selected.length})'),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: TextField(
+                  controller: _searchCtrl,
+                  decoration: InputDecoration(
+                    hintText: '搜索学生',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    filled: true,
+                    fillColor: const Color(0xFFEAF2FF),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                  onChanged: (v) => setState(() => _query = v),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: ListView.builder(
+                  controller: scrollController,
+                  itemCount: filtered.length,
+                  itemBuilder: (context, index) {
+                    final s = filtered[index];
+                    final checked = _selected.contains(s.id);
+                    return CheckboxListTile(
+                      value: checked,
+                      secondary: ProfileAvatar(
+                        avatarId: s.avatarId,
+                        avatarUrl: s.avatarUrl,
+                        size: 40,
+                      ),
+                      title: Text(
+                        s.displayName,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text('${s.points} 积分'),
+                      onChanged: (v) {
+                        setState(() {
+                          if (v == true) {
+                            _selected.add(s.id);
+                          } else {
+                            _selected.remove(s.id);
+                          }
+                        });
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

@@ -94,6 +94,7 @@ async def user_directory(
                 avatar_url=signed_avatar_url(row.avatar_key),
                 is_active=bool(row.is_active),
                 class_name=row.class_name,
+                points=int(row.points or 0) if row.role == UserRole.student else 0,
             )
         )
     # 空闲优先
