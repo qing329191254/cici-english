@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     volc_tts_voice_id_male_uk: str = "multi_male_benukaudiobook_v3_uranus_bigtts"  # Tobias 英式男
     volc_tts_voice_id_global: str = "multi_female_lisa_v3_uranus_bigtts"  # Lisa 全球女
     volc_tts_voice_id_male_global: str = "multi_male_tim_v3_uranus_bigtts"  # Tim 全球男
+    # 中文释义播报（豆包中文音色）
+    volc_tts_voice_id_zh: str = "zh_female_cancan_uranus_bigtts"
+    volc_tts_voice_id_zh_male: str = "zh_male_M392_conversation_wmae_bigtts"
     volc_asr_resource_id: str = "volc.seedasr.sauc.duration"
     volc_tts_base_url: str = "https://voice.cn-beijing.volces.com"
 

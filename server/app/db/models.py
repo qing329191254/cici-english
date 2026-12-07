@@ -249,6 +249,7 @@ class WordEntry(Base):
     ipa_us: Mapped[str] = mapped_column(String(128), default="")
     example_en: Mapped[str] = mapped_column(String(512), default="")
     example_zh: Mapped[str] = mapped_column(String(512), default="")
+    image_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
     kind: Mapped[WordEntryKind] = mapped_column(
         Enum(WordEntryKind, name="word_entry_kind"),
         default=WordEntryKind.word,
@@ -324,6 +325,7 @@ class TeacherWordEntry(Base):
     ipa_us: Mapped[str] = mapped_column(String(128), default="")
     example_en: Mapped[str] = mapped_column(String(512), default="")
     example_zh: Mapped[str] = mapped_column(String(512), default="")
+    image_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
     kind: Mapped[WordEntryKind] = mapped_column(
         Enum(WordEntryKind, name="teacher_word_entry_kind"),
         default=WordEntryKind.word,
@@ -359,6 +361,7 @@ class HomeworkWord(Base):
     ipa_us: Mapped[str] = mapped_column(String(128), default="")
     example_en: Mapped[str] = mapped_column(String(512), default="")
     example_zh: Mapped[str] = mapped_column(String(512), default="")
+    image_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
     kind: Mapped[WordEntryKind] = mapped_column(
         Enum(WordEntryKind, name="homework_word_kind"),
         default=WordEntryKind.word,

@@ -57,15 +57,31 @@ def _is_global(accent: str | None) -> bool:
     return a in {"global", "general", "国际", "全球", "全球音"}
 
 
+def _is_zh(language_code: str | None) -> bool:
+    lang = (language_code or "").strip().lower().replace("_", "-")
+    return lang in {"zh", "zh-cn", "zh-hans", "cmn-cn", "chinese"} or lang.startswith(
+        "zh-"
+    )
+
+
 def resolve_voice_id(
     *,
     voice_id: str | None = None,
     gender: str | None = None,
     accent: str | None = None,
+    language_code: str | None = None,
 ) -> str:
     if voice_id and voice_id.strip():
         return voice_id.strip()
     male = _is_male(gender)
+    if _is_zh(language_code):
+        if male:
+            return (
+                settings.volc_tts_voice_id_zh_male
+                or settings.volc_tts_voice_id_zh
+                or settings.volc_tts_voice_id
+            )
+        return settings.volc_tts_voice_id_zh or settings.volc_tts_voice_id
     uk = _is_uk(accent)
     global_accent = _is_global(accent)
     if male and uk:
@@ -91,7 +107,10 @@ def resolve_voice_id(
 
 def resolve_language_code(*, language_code: str | None = None, accent: str | None = None) -> str:
     if language_code and language_code.strip():
-        return language_code.strip()
+        raw = language_code.strip()
+        if _is_zh(raw):
+            return "zh"
+        return raw
     if _is_uk(accent):
         return "en-GB"
     # 美式 / 全球 / 默认
@@ -176,8 +195,13 @@ async def synthesize(
     if len(content) > 500:
         raise VolcTtsError("合成文本过长（上限 500 字符）")
 
-    resolved_voice = resolve_voice_id(voice_id=voice_id, gender=gender, accent=accent)
     resolved_lang = resolve_language_code(language_code=language_code, accent=accent)
+    resolved_voice = resolve_voice_id(
+        voice_id=voice_id,
+        gender=gender,
+        accent=accent,
+        language_code=resolved_lang,
+    )
     model_id = settings.volc_tts_model_id or "doubao-seed-tts-3.0"
     speed = max(0.5, min(2.0, float(speed or 1.0)))
 

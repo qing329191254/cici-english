@@ -32,6 +32,8 @@ class DemoWord {
     this.ipaUs,
     this.exampleEn,
     this.exampleZh,
+    this.imageKey,
+    this.imageUrl,
     this.kind = WordEntryKind.word,
   });
 
@@ -41,7 +43,11 @@ class DemoWord {
   final String? ipaUs;
   final String? exampleEn;
   final String? exampleZh;
+  final String? imageKey;
+  final String? imageUrl;
   final WordEntryKind kind;
+
+  bool get hasImage => imageUrl != null && imageUrl!.trim().isNotEmpty;
 
   String get displayIpa {
     if (ipaUk != null && ipaUk!.isNotEmpty) return ipaUk!;

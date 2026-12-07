@@ -9,6 +9,7 @@ import 'study_audio.dart';
 import 'swipe_rate_card.dart';
 import 'tappable_example.dart';
 import 'word_pronounce_bar.dart';
+import 'zh_meaning_row.dart';
 
 class CardStudyPage extends StatefulWidget {
   const CardStudyPage({super.key, required this.wordSet});
@@ -200,7 +201,13 @@ class _CardStudyPageState extends State<CardStudyPage> {
             child: SwipeRateCard(
               key: ValueKey('card-$_index'),
               controller: _swipe,
-              onTap: () => setState(() => _flipped = !_flipped),
+              onTap: () {
+                final next = !_flipped;
+                setState(() => _flipped = next);
+                if (next && w.zh.trim().isNotEmpty) {
+                  scheduleAutoZhPronunciation(context, text: w.zh);
+                }
+              },
               onKnown: () => _finishSwipe(SwipeRateAction.known),
               onUnknown: () => _finishSwipe(SwipeRateAction.unknown),
               onFuzzy: () => _finishSwipe(SwipeRateAction.fuzzy),
@@ -235,12 +242,18 @@ class _CardStudyPageState extends State<CardStudyPage> {
                         ),
                       ),
                     ),
+                    if (w.hasImage) ...[
+                      const SizedBox(height: 12),
+                      WordFlashImage(url: w.imageUrl!),
+                    ],
                     const SizedBox(height: 10),
                     Text(
                       w.en,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: w.primaryEnFontSize,
+                        fontSize: w.hasImage
+                            ? (w.kind == WordEntryKind.sentence ? 20 : 26)
+                            : w.primaryEnFontSize,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.3,
                         height: 1.25,
@@ -266,16 +279,10 @@ class _CardStudyPageState extends State<CardStudyPage> {
                       ),
                       secondChild: Column(
                         children: [
-                          Text(
-                            w.zh,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize:
-                                  w.kind == WordEntryKind.sentence ? 18 : 22,
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.primary,
-                              height: 1.35,
-                            ),
+                          ZhMeaningRow(
+                            zh: w.zh,
+                            fontSize:
+                                w.kind == WordEntryKind.sentence ? 18 : 22,
                           ),
                           if (w.hasExample &&
                               w.kind != WordEntryKind.sentence) ...[

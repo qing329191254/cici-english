@@ -4,12 +4,14 @@ Supported formats:
 - word_list: 鲁科「单词正序答案（单词表）」`1.hello /h…/  1. 你好`
 - lesson_dialog: 鲁科「课文翻译」`Name: EN` + `Name：ZH`
 - csv: existing admin CSV rows
+- flashcard_xlsx: 闪卡 Excel（嵌入图片 + 英文；页码列忽略；中文可后补）
 """
 
 from __future__ import annotations
 
 import csv
 import io
+import logging
 import re
 import zipfile
 import xml.etree.ElementTree as ET
@@ -18,12 +20,15 @@ from enum import Enum
 
 from app.db.models import WordEntryKind
 
+logger = logging.getLogger(__name__)
+
 
 class ImportFormat(str, Enum):
     auto = "auto"
     csv = "csv"
     word_list = "word_list"
     lesson_dialog = "lesson_dialog"
+    flashcard_xlsx = "flashcard_xlsx"
 
 
 @dataclass
@@ -36,6 +41,7 @@ class ParsedEntry:
     example_en: str = ""
     example_zh: str = ""
     sort_order: int = 0
+    image_bytes: bytes | None = None
 
 
 @dataclass
@@ -155,6 +161,8 @@ def infer_kind(en: str) -> WordEntryKind:
     s = en.strip()
     if not s:
         return WordEntryKind.word
+    if "..." in s or "…" in s:
+        return WordEntryKind.sentence
     if re.search(r"[.!?！？]", s):
         return WordEntryKind.sentence
     core = re.sub(r"\([^)]*\)", "", s).strip()
@@ -208,6 +216,130 @@ def dedupe_parsed_units(units: list[ParsedUnit]) -> list[ParsedUnit]:
     return units
 
 
+def looks_like_flashcard_xlsx(data: bytes, filename: str = "") -> bool:
+    name = (filename or "").lower()
+    if name.endswith(".xlsx"):
+        return True
+    # xlsx is a zip; sniff shared strings / sheet for 图片/英文 headers is heavier —
+    # filename + PK magic is enough for admin uploads.
+    return name.endswith(".xlsm") and data[:2] == b"PK"
+
+
+def _image_blob(img) -> bytes | None:
+    getter = getattr(img, "_data", None)
+    if callable(getter):
+        try:
+            blob = getter()
+            if isinstance(blob, (bytes, bytearray)) and blob:
+                return bytes(blob)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("flashcard image _data failed: %s", exc)
+    ref = getattr(img, "ref", None) or getattr(img, "path", None)
+    if isinstance(ref, str):
+        try:
+            with open(ref, "rb") as f:
+                data = f.read()
+            return data or None
+        except OSError:
+            return None
+    return None
+
+
+def _to_jpeg_bytes(raw: bytes, *, max_edge: int = 800) -> bytes | None:
+    try:
+        from PIL import Image as PILImage
+    except ImportError:
+        return raw if raw[:3] == b"\xff\xd8\xff" else None
+    try:
+        with PILImage.open(io.BytesIO(raw)) as im:
+            if im.mode not in ("RGB", "L"):
+                im = im.convert("RGB")
+            elif im.mode == "L":
+                im = im.convert("RGB")
+            im = im.copy()
+            im.thumbnail((max_edge, max_edge), PILImage.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            im.save(buf, format="JPEG", quality=85)
+            return buf.getvalue()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("flashcard image convert failed: %s", exc)
+        return None
+
+
+def parse_flashcard_xlsx(
+    data: bytes,
+    *,
+    default_unit_title: str = "导入内容",
+) -> ParsedBookContent:
+    """Parse Kids Box style flashcard workbook: image | English | page(ignored)."""
+    try:
+        from openpyxl import load_workbook
+    except ImportError as exc:
+        raise RuntimeError("缺少 openpyxl，无法解析闪卡 Excel") from exc
+
+    wb = load_workbook(io.BytesIO(data), data_only=True)
+    ws = wb.active
+
+    header_map: dict[int, str] = {}
+    for col in range(1, (ws.max_column or 1) + 1):
+        raw = ws.cell(1, col).value
+        h = str(raw or "").strip().lower().replace(" ", "")
+        if h in {"英文", "english", "en", "word", "单词"}:
+            header_map[col] = "en"
+        elif h in {"中文", "chinese", "zh", "释义", "meaning"}:
+            header_map[col] = "zh"
+        elif h in {"图片", "image", "img", "picture"}:
+            header_map[col] = "image"
+        # 教材页码 / page → ignore
+
+    en_col = next((c for c, k in header_map.items() if k == "en"), None)
+    zh_col = next((c for c, k in header_map.items() if k == "zh"), None)
+    if en_col is None:
+        # Fallback: common layout 图片|英文|页码
+        en_col = 2
+        zh_col = None
+
+    images_by_row: dict[int, bytes] = {}
+    for img in getattr(ws, "_images", []) or []:
+        anchor = getattr(img, "anchor", None)
+        row = None
+        if anchor is not None and hasattr(anchor, "_from"):
+            row = int(anchor._from.row) + 1
+        if row is None:
+            continue
+        blob = _image_blob(img)
+        if not blob:
+            continue
+        jpeg = _to_jpeg_bytes(blob)
+        if jpeg:
+            images_by_row[row] = jpeg
+
+    unit = ParsedUnit(title=default_unit_title)
+    max_row = ws.max_row or 1
+    for row in range(2, max_row + 1):
+        en_raw = ws.cell(row, en_col).value
+        en = re.sub(r"\s+", " ", str(en_raw or "").replace("\xa0", " ")).strip()
+        if not en:
+            continue
+        zh = ""
+        if zh_col is not None:
+            zh = str(ws.cell(row, zh_col).value or "").strip()
+        unit.entries.append(
+            ParsedEntry(
+                en=en[:256],
+                zh=zh[:256],
+                kind=infer_kind(en),
+                sort_order=len(unit.entries),
+                image_bytes=images_by_row.get(row),
+            )
+        )
+
+    return ParsedBookContent(
+        format=ImportFormat.flashcard_xlsx,
+        units=[unit] if unit.entries else [],
+    )
+
+
 def parse_content(
     lines: list[str],
     fmt: ImportFormat | str = ImportFormat.auto,
@@ -216,6 +348,8 @@ def parse_content(
 ) -> ParsedBookContent:
     if isinstance(fmt, str):
         fmt = ImportFormat(fmt)
+    if fmt is ImportFormat.flashcard_xlsx:
+        raise ValueError("flashcard_xlsx 请使用 parse_flashcard_xlsx(bytes)")
     if fmt is ImportFormat.auto:
         fmt = detect_format(lines)
     if fmt is ImportFormat.csv:

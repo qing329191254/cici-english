@@ -9,10 +9,16 @@ Future<void> showDemoPronunciation(
   required String word,
   String? accent,
   String? gender,
+  String? languageCode,
 }) async {
   try {
     // 未传口音/性别时，走「我的」默认设置（AI 对话、单喇叭、自动播报）
-    await TtsService.instance.speak(word, accent: accent, gender: gender);
+    await TtsService.instance.speak(
+      word,
+      accent: accent,
+      gender: gender,
+      languageCode: languageCode,
+    );
   } on TtsException catch (e) {
     if (!context.mounted) return;
     AppToast.show(context, e.message);
@@ -22,15 +28,44 @@ Future<void> showDemoPronunciation(
   }
 }
 
+Future<void> showZhPronunciation(
+  BuildContext context, {
+  required String text,
+}) async {
+  final zh = text.trim();
+  if (zh.isEmpty) return;
+  await showDemoPronunciation(
+    context,
+    word: zh,
+    languageCode: 'zh-CN',
+  );
+}
+
 /// 进入下一词后，用默认音色自动播报（英/美/全球对比仍需手动点）。
 void scheduleAutoDemoPronunciation(
   BuildContext context, {
   required String word,
+  String? languageCode,
 }) {
   final text = word.trim();
   if (text.isEmpty) return;
   SchedulerBinding.instance.addPostFrameCallback((_) {
     if (!context.mounted) return;
-    showDemoPronunciation(context, word: text);
+    showDemoPronunciation(
+      context,
+      word: text,
+      languageCode: languageCode,
+    );
   });
+}
+
+void scheduleAutoZhPronunciation(
+  BuildContext context, {
+  required String text,
+}) {
+  scheduleAutoDemoPronunciation(
+    context,
+    word: text,
+    languageCode: 'zh-CN',
+  );
 }

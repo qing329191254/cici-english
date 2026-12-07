@@ -12,7 +12,7 @@ import oss2
 
 from app.core.config import settings
 
-_MEDIA_ALLOWED_ROOTS = ("users/", "games/", "homework/", "mall/")
+_MEDIA_ALLOWED_ROOTS = ("users/", "games/", "homework/", "mall/", "words/")
 
 
 class OssNotConfiguredError(RuntimeError):

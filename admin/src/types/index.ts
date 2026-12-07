@@ -23,6 +23,7 @@ export interface WordEntry {
   ipaUs?: string
   exampleEn?: string
   exampleZh?: string
+  imageUrl?: string
   kind: WordKind
 }
 

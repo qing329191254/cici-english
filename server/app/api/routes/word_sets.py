@@ -131,6 +131,7 @@ async def replace_entries(
                 ipa_us=(item.ipa_us or "").strip(),
                 example_en=(item.example_en or "").strip(),
                 example_zh=(item.example_zh or "").strip(),
+                image_key=(item.image_key or None),
                 kind=item.kind,
                 sort_order=item.sort_order if item.sort_order else i,
             )

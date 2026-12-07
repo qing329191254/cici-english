@@ -4,6 +4,8 @@ import 'homework_modes.dart';
 
 DemoWord demoWordFromJson(Map<String, dynamic> json) {
   String str(String key) => (json[key] as String?)?.trim() ?? '';
+  final imageUrl = str('image_url');
+  final imageKey = str('image_key');
   return DemoWord(
     en: str('en'),
     zh: str('zh'),
@@ -11,6 +13,8 @@ DemoWord demoWordFromJson(Map<String, dynamic> json) {
     ipaUs: str('ipa_us').isEmpty ? null : str('ipa_us'),
     exampleEn: str('example_en').isEmpty ? null : str('example_en'),
     exampleZh: str('example_zh').isEmpty ? null : str('example_zh'),
+    imageKey: imageKey.isEmpty ? null : imageKey,
+    imageUrl: imageUrl.isEmpty ? null : imageUrl,
     kind: WordEntryKind.parse(str('kind')),
   );
 }
@@ -101,4 +105,8 @@ Map<String, dynamic> demoWordToEntryJson(DemoWord word) => {
         'example_en': word.exampleEn,
       if (word.exampleZh != null && word.exampleZh!.isNotEmpty)
         'example_zh': word.exampleZh,
+      if (word.imageKey != null && word.imageKey!.isNotEmpty)
+        'image_key': word.imageKey,
+      if (word.imageUrl != null && word.imageUrl!.isNotEmpty)
+        'image_url': word.imageUrl,
     };

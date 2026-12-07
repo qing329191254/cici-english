@@ -1,7 +1,7 @@
 import { apiFetch, apiUpload } from './client'
 import type { BookUnit, Textbook, WordEntry, WordKind } from '../types'
 
-export type BookImportFormat = 'auto' | 'csv' | 'word_list' | 'lesson_dialog'
+export type BookImportFormat = 'auto' | 'csv' | 'word_list' | 'lesson_dialog' | 'flashcard_xlsx'
 export type BookImportTarget = 'split_units' | 'current_unit'
 export type BookImportDestination = 'new_book' | 'existing_book'
 export type BookImportStrategy = 'overwrite_units' | 'append' | 'skip_existing'
@@ -73,6 +73,8 @@ export interface ApiWordEntry {
   ipa_us: string
   example_en: string
   example_zh: string
+  image_key?: string | null
+  image_url?: string | null
   kind: WordKind
   sort_order: number
 }
@@ -103,6 +105,7 @@ export function mapEntry(e: ApiWordEntry): WordEntry {
     ipaUs: e.ipa_us || undefined,
     exampleEn: e.example_en || undefined,
     exampleZh: e.example_zh || undefined,
+    imageUrl: e.image_url || undefined,
     kind: e.kind,
   }
 }

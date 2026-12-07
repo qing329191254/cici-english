@@ -14,6 +14,7 @@ import 'speak_score_panel.dart';
 import 'speech_report_page.dart';
 import 'study_audio.dart';
 import 'word_pronounce_bar.dart';
+import 'zh_meaning_row.dart';
 
 class SpeakStudyPage extends StatefulWidget {
   const SpeakStudyPage({super.key, required this.wordSet});
@@ -316,12 +317,18 @@ class _SpeakStudyPageState extends State<SpeakStudyPage> {
                       ),
                     ),
                   ),
+                  if (w.hasImage) ...[
+                    const SizedBox(height: 10),
+                    WordFlashImage(url: w.imageUrl!, maxHeight: 120),
+                  ],
                   const SizedBox(height: 10),
                   Text(
                     w.en,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: w.primaryEnFontSize,
+                      fontSize: w.hasImage
+                          ? (w.kind == WordEntryKind.sentence ? 20 : 26)
+                          : w.primaryEnFontSize,
                       fontWeight: FontWeight.w800,
                       height: 1.25,
                     ),
@@ -334,15 +341,9 @@ class _SpeakStudyPageState extends State<SpeakStudyPage> {
                     ),
                   ],
                   const SizedBox(height: 8),
-                  Text(
-                    w.zh,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: w.kind == WordEntryKind.sentence ? 16 : 18,
-                      fontWeight: FontWeight.w700,
-                      color: AppTheme.primary,
-                      height: 1.35,
-                    ),
+                  ZhMeaningRow(
+                    zh: w.zh,
+                    fontSize: w.kind == WordEntryKind.sentence ? 16 : 18,
                   ),
                   const SizedBox(height: 18),
                   EntryPronounceControl(text: w.en, kind: w.kind),

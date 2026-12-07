@@ -27,8 +27,8 @@ class _ReadyAudio {
   final Uint8List? bytes;
 }
 
-/// 通过后端调用豆包 TTS，播放英文单词/短句发音。
-/// 本地按 文本+口音+性别 缓存 mp3；对话优先按句流水线：先播首句并预取后续。
+/// 通过后端调用豆包 TTS，播放单词/短句发音（英文或中文）。
+/// 本地按 文本+口音+性别+语言 缓存 mp3；对话优先按句流水线：先播首句并预取后续。
 class TtsService {
   TtsService._();
   static final TtsService instance = TtsService._();
@@ -58,8 +58,13 @@ class TtsService {
   }
 
   /// 稳定短哈希，用作文件名（不引入 crypto 依赖）。
-  static String _cacheKey(String text, String accent, String gender) {
-    final raw = 'v1|$text|$accent|$gender';
+  static String _cacheKey(
+    String text,
+    String accent,
+    String gender,
+    String languageCode,
+  ) {
+    final raw = 'v2|$text|$accent|$gender|$languageCode';
     var hash = 0xcbf29ce484222325;
     for (final unit in utf8.encode(raw)) {
       hash ^= unit;
@@ -68,9 +73,14 @@ class TtsService {
     return hash.toRadixString(16).padLeft(16, '0');
   }
 
-  Future<File> _cacheFile(String text, String accent, String gender) async {
+  Future<File> _cacheFile(
+    String text,
+    String accent,
+    String gender,
+    String languageCode,
+  ) async {
     final dir = await _ensureCacheDir();
-    final key = _cacheKey(text, accent, gender);
+    final key = _cacheKey(text, accent, gender, languageCode);
     return File('${dir.path}${Platform.pathSeparator}$key.mp3');
   }
 
@@ -186,6 +196,7 @@ class TtsService {
     String text, {
     String? accent,
     String? gender,
+    String? languageCode,
     Object? playbackKey,
   }) async {
     final chunks = speechChunks(text);
@@ -195,8 +206,12 @@ class TtsService {
 
     await PracticeVoiceSettings.instance.ensureLoaded();
     final voice = PracticeVoiceSettings.instance;
-    final resolvedAccent = accent ?? voice.accentLabel;
+    final isZh = _isZh(languageCode);
+    final resolvedAccent = isZh ? 'zh' : (accent ?? voice.accentLabel);
     final resolvedGender = gender ?? voice.genderLabel;
+    final resolvedLang = isZh ? 'zh-CN' : (languageCode?.trim().isNotEmpty == true
+        ? languageCode!.trim()
+        : 'en');
 
     final key = playbackKey ?? text;
     final generation = ++_speakGeneration;
@@ -213,6 +228,7 @@ class TtsService {
               chunk,
               accent: resolvedAccent,
               gender: resolvedGender,
+              languageCode: resolvedLang,
             ));
         if (generation != _speakGeneration) return;
 
@@ -222,6 +238,7 @@ class TtsService {
             chunks[i + 1],
             accent: resolvedAccent,
             gender: resolvedGender,
+            languageCode: resolvedLang,
           );
         } else {
           nextReady = null;
@@ -236,16 +253,30 @@ class TtsService {
     }
   }
 
+  static bool _isZh(String? languageCode) {
+    final lang = (languageCode ?? '').trim().toLowerCase().replaceAll('_', '-');
+    return lang == 'zh' ||
+        lang == 'zh-cn' ||
+        lang == 'zh-hans' ||
+        lang.startsWith('zh-');
+  }
+
   Future<_ReadyAudio> _resolveAudio(
     String text, {
     required String accent,
     required String gender,
+    required String languageCode,
   }) async {
-    final file = await _cacheFile(text, accent, gender);
+    final file = await _cacheFile(text, accent, gender, languageCode);
     if (await file.exists() && await file.length() > 0) {
       return _ReadyAudio.file(file);
     }
-    final bytes = await _downloadBytes(text, accent: accent, gender: gender);
+    final bytes = await _downloadBytes(
+      text,
+      accent: accent,
+      gender: gender,
+      languageCode: languageCode,
+    );
     unawaited(_writeCache(file, bytes));
     return _ReadyAudio.bytes(bytes);
   }
@@ -301,8 +332,19 @@ class TtsService {
     String word, {
     required String accent,
     required String gender,
+    required String languageCode,
   }) async {
     final token = await _authToken();
+    final body = <String, dynamic>{
+      'text': word,
+      'language_code': languageCode,
+    };
+    if (!_isZh(languageCode)) {
+      body['accent'] = accent;
+      body['gender'] = gender;
+    } else {
+      body['gender'] = gender;
+    }
 
     late final http.Response response;
     try {
@@ -313,11 +355,7 @@ class TtsService {
               'Authorization': 'Bearer $token',
               'Content-Type': 'application/json',
             },
-            body: jsonEncode({
-              'text': word,
-              'accent': accent,
-              'gender': gender,
-            }),
+            body: jsonEncode(body),
           )
           .timeout(const Duration(seconds: 30));
     } catch (_) {

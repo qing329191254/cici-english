@@ -94,6 +94,17 @@
           height="calc(100vh - 310px)"
           empty-text="该单元暂无词条"
         >
+          <el-table-column label="图" width="64">
+            <template #default="{ row }">
+              <img
+                v-if="row.imageUrl"
+                :src="row.imageUrl"
+                alt=""
+                class="entry-thumb"
+              />
+              <span v-else class="muted">—</span>
+            </template>
+          </el-table-column>
           <el-table-column prop="en" label="英文" min-width="120" />
           <el-table-column prop="zh" label="释义" min-width="120" />
           <el-table-column label="类型" width="90">
@@ -193,6 +204,7 @@
           <el-radio value="word_list">单词表</el-radio>
           <el-radio value="lesson_dialog">课文翻译</el-radio>
           <el-radio value="csv">CSV</el-radio>
+          <el-radio value="flashcard_xlsx">闪卡 Excel</el-radio>
         </el-radio-group>
       </el-form-item>
       <el-form-item label="写入到">
@@ -223,14 +235,16 @@
       <el-form-item label="自动例句">
         <el-switch v-model="importFillExamples" />
         <span class="muted" style="margin-left: 10px">
-          仅为单词/短语用 AI 补例句，导入后仍可改
+          仅为单词/短语用 AI 补例句（句子/句型跳过），导入后仍可改
         </span>
       </el-form-item>
     </el-form>
     <p class="muted" style="margin: 0 0 10px">
       先预览再写入。新建教材可避免导错书；导错后 30 分钟内可撤销本次导入。开启自动例句时导入会更慢。
+      闪卡 Excel 会自动补全中文释义；有嵌入图才上传图片，页码列忽略。
     </p>
     <el-input
+      v-if="importFormat !== 'flashcard_xlsx'"
       v-model="importText"
       type="textarea"
       :rows="7"
@@ -240,7 +254,7 @@
       <input
         ref="fileInput"
         type="file"
-        accept=".docx,.csv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        accept=".docx,.csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         @change="onFile"
       />
       <span v-if="importFile" class="muted" style="margin-left: 8px">
@@ -780,11 +794,21 @@ const importPlaceholder = computed(() => {
   if (importFormat.value === 'word_list') {
     return 'Unit 1\n1.hello /həˈləʊ/  1. 你好\n2.How are you?  2. 你好吗？'
   }
+  if (importFormat.value === 'flashcard_xlsx') {
+    return '请上传闪卡 .xlsx（列：图片 / 英文 / 页码可忽略）'
+  }
   return 'en,zh,ipaUk,ipaUs,exampleEn,exampleZh,kind\nhello,你好,/həˈləʊ/,/həˈloʊ/,,,word'
 })
 
 watch(importDestination, (dest) => {
   if (dest === 'new_book') importTarget.value = 'split_units'
+})
+
+watch(importFormat, (fmt) => {
+  if (fmt === 'flashcard_xlsx') {
+    importFillExamples.value = true
+    importText.value = ''
+  }
 })
 
 async function refreshUndoBatch() {
@@ -820,6 +844,14 @@ function onFile(e: Event) {
   const stem = file.name.replace(/\.[^.]+$/, '')
   if (!importBookTitle.value.trim()) importBookTitle.value = stem
   const lower = file.name.toLowerCase()
+  if (lower.endsWith('.xlsx') || lower.endsWith('.xlsm')) {
+    importText.value = ''
+    if (importFormat.value === 'auto' || file.name.includes('闪卡')) {
+      importFormat.value = 'flashcard_xlsx'
+      importFillExamples.value = true
+    }
+    return
+  }
   if (lower.endsWith('.docx')) {
     importText.value = ''
     if (importFormat.value === 'auto') {
@@ -839,6 +871,10 @@ function onFile(e: Event) {
 }
 
 async function doPreview() {
+  if (importFormat.value === 'flashcard_xlsx' && !importFile.value) {
+    ElMessage.warning('请上传闪卡 Excel 文件')
+    return
+  }
   if (!importFile.value && !importText.value.trim()) {
     ElMessage.warning('请上传文件或粘贴文本')
     return
@@ -881,6 +917,10 @@ async function doImport() {
     !activeUnit.value
   ) {
     ElMessage.warning('请先选择单元')
+    return
+  }
+  if (importFormat.value === 'flashcard_xlsx' && !importFile.value) {
+    ElMessage.warning('请上传闪卡 Excel 文件')
     return
   }
   if (!importFile.value && !importText.value.trim()) {
@@ -1114,5 +1154,13 @@ async function onUndoImport() {
 .import-preview__title .warn {
   color: #e6a23c;
   font-weight: 500;
+}
+.entry-thumb {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 8px;
+  display: block;
+  background: #f2f3f5;
 }
 </style>

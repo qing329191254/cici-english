@@ -11,6 +11,7 @@ import 'learn_flow_page.dart';
 import 'review_session_page.dart';
 import 'speak_study_page.dart';
 import 'word_pronounce_bar.dart';
+import 'zh_meaning_row.dart';
 
 class WordSetHubPage extends StatefulWidget {
   const WordSetHubPage({
@@ -406,6 +407,13 @@ class _WordPreviewCard extends StatelessWidget {
               FavoriteStarButton(word: w, wordSet: wordSet, iconSize: 22),
             ],
           ),
+          if (w.hasImage) ...[
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: WordFlashImage(url: w.imageUrl!, maxHeight: 72),
+            ),
+          ],
           const SizedBox(height: 6),
           Text(
             w.en,
@@ -426,11 +434,13 @@ class _WordPreviewCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 2),
-          Text(
-            w.zh,
-            style: const TextStyle(
-              color: AppTheme.ink,
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ZhMeaningRow(
+              zh: w.zh,
               fontSize: 13,
+              textAlign: TextAlign.left,
+              compact: true,
             ),
           ),
           const SizedBox(height: 10),

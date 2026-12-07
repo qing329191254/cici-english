@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import hashlib
 import json
+import logging
 from datetime import datetime, timedelta, timezone
 from pathlib import PurePosixPath
 
@@ -9,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_admin
+from app.core import oss
 from app.db.models import ContentImportBatch, Textbook, TextbookUnit, User, WordEntry
 from app.db.session import get_db
 from app.schemas.textbooks import (
@@ -32,10 +35,15 @@ from app.services.content_import import (
     ParsedBookContent,
     entry_en_key,
     extract_lines_from_bytes,
+    looks_like_flashcard_xlsx,
     parse_content,
+    parse_flashcard_xlsx,
     unit_match_key,
 )
 from app.services.example_gen import ExampleNeed
+from app.services.zh_enrich import enrich_parsed_entries
+
+logger = logging.getLogger(__name__)
 
 UNDO_WINDOW = timedelta(minutes=30)
 
@@ -321,6 +329,7 @@ async def create_entry(
         ipa_us=(body.ipa_us or "").strip(),
         example_en=(body.example_en or "").strip(),
         example_zh=(body.example_zh or "").strip(),
+        image_key=(body.image_key or None),
         kind=body.kind,
         sort_order=body.sort_order,
     )
@@ -370,6 +379,8 @@ async def update_entry(
         row.example_en = body.example_en.strip()
     if body.example_zh is not None:
         row.example_zh = body.example_zh.strip()
+    if body.image_key is not None:
+        row.image_key = body.image_key.strip() or None
     if body.kind is not None:
         row.kind = body.kind
     if body.sort_order is not None:
@@ -434,15 +445,28 @@ def _parse_import_payload(
     default_unit_title: str = "导入内容",
 ) -> ParsedBookContent:
     try:
+        fmt = ImportFormat(format_raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="无效的导入格式") from exc
+
+    use_flashcard = fmt is ImportFormat.flashcard_xlsx or (
+        fmt is ImportFormat.auto and looks_like_flashcard_xlsx(raw, filename)
+    )
+    if use_flashcard:
+        try:
+            parsed = parse_flashcard_xlsx(raw, default_unit_title=default_unit_title)
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status_code=400, detail=f"无法解析闪卡 Excel: {exc}") from exc
+        if not parsed.units or parsed.entry_count == 0:
+            raise HTTPException(status_code=400, detail="没有解析到可导入词条")
+        return parsed
+
+    try:
         lines = extract_lines_from_bytes(raw, filename)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=400, detail=f"无法读取文件: {exc}") from exc
     if not lines:
         raise HTTPException(status_code=400, detail="文件没有可解析内容")
-    try:
-        fmt = ImportFormat(format_raw)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail="无效的导入格式") from exc
     parsed = parse_content(lines, fmt, default_unit_title=default_unit_title)
     if not parsed.units or parsed.entry_count == 0:
         raise HTTPException(status_code=400, detail="没有解析到可导入词条")
@@ -542,9 +566,29 @@ def _entry_snapshot(row: WordEntry) -> dict:
         "ipa_us": row.ipa_us,
         "example_en": row.example_en,
         "example_zh": row.example_zh,
+        "image_key": row.image_key,
         "kind": row.kind.value if hasattr(row.kind, "value") else str(row.kind),
         "sort_order": row.sort_order,
     }
+
+
+def _upload_entry_image(
+    *,
+    book_id: int,
+    unit_id: int,
+    image_bytes: bytes,
+) -> str | None:
+    try:
+        digest = hashlib.sha1(image_bytes).hexdigest()[:16]
+        key = oss.object_key("words", f"book_{book_id}", f"unit_{unit_id}", f"{digest}.jpg")
+        oss.upload_bytes(key, image_bytes, content_type="image/jpeg")
+        return key
+    except oss.OssNotConfiguredError:
+        logger.warning("OSS not configured; skip flashcard image upload")
+        return None
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("flashcard image upload failed: %s", exc)
+        return None
 
 
 @admin_router.post("/import/preview", response_model=BookImportPreview)
@@ -660,6 +704,16 @@ async def commit_book_import(
     parsed = _parse_import_payload(
         raw, filename, format, default_unit_title=default_unit_title
     )
+    if parsed.format is ImportFormat.flashcard_xlsx:
+        all_entries = [e for u in parsed.units for e in u.entries]
+        await enrich_parsed_entries(all_entries)
+        missing_zh = [e.en for e in all_entries if not (e.zh or "").strip()]
+        if missing_zh:
+            sample = "、".join(missing_zh[:5])
+            raise HTTPException(
+                status_code=400,
+                detail=f"仍有 {len(missing_zh)} 条缺少中文释义（如 {sample}），请配置大模型或手工填写后重试",
+            )
 
     existing_units = list(
         (
@@ -719,6 +773,13 @@ async def commit_book_import(
             if not en_key or en_key in skip_set:
                 skipped += 1
                 continue
+            image_key = None
+            if entry.image_bytes:
+                image_key = _upload_entry_image(
+                    book_id=book.id,
+                    unit_id=uid,
+                    image_bytes=entry.image_bytes,
+                )
             row = WordEntry(
                 unit_id=uid,
                 en=entry.en[:256],
@@ -727,6 +788,7 @@ async def commit_book_import(
                 ipa_us=entry.ipa_us[:128],
                 example_en=entry.example_en[:512],
                 example_zh=entry.example_zh[:512],
+                image_key=image_key,
                 kind=entry.kind,
                 sort_order=sort_base + created,
             )
@@ -946,6 +1008,7 @@ async def undo_import_batch(
                 from app.db.models import WordEntryKind
 
                 kind = WordEntryKind.word
+            image_key = item.get("image_key")
             db.add(
                 WordEntry(
                     unit_id=int(item["unit_id"]),
@@ -955,6 +1018,7 @@ async def undo_import_batch(
                     ipa_us=str(item.get("ipa_us") or "")[:128],
                     example_en=str(item.get("example_en") or "")[:512],
                     example_zh=str(item.get("example_zh") or "")[:512],
+                    image_key=(str(image_key)[:512] if image_key else None),
                     kind=kind,
                     sort_order=int(item.get("sort_order") or 0),
                 )

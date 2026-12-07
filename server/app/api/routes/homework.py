@@ -327,6 +327,7 @@ async def create_homework(
                 ipa_us=(w.ipa_us or "").strip(),
                 example_en=(w.example_en or "").strip(),
                 example_zh=(w.example_zh or "").strip(),
+                image_key=(w.image_key or None),
                 kind=w.kind,
                 sort_order=w.sort_order if w.sort_order else i,
             )

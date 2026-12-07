@@ -79,6 +79,24 @@ async def ensure_schema_patches(conn: AsyncConnection) -> None:
         column="apk_key",
         ddl="ALTER TABLE app_release_configs ADD COLUMN apk_key VARCHAR(512)",
     )
+    await _ensure_column(
+        conn,
+        table="word_entries",
+        column="image_key",
+        ddl="ALTER TABLE word_entries ADD COLUMN image_key VARCHAR(512)",
+    )
+    await _ensure_column(
+        conn,
+        table="teacher_word_entries",
+        column="image_key",
+        ddl="ALTER TABLE teacher_word_entries ADD COLUMN image_key VARCHAR(512)",
+    )
+    await _ensure_column(
+        conn,
+        table="homework_words",
+        column="image_key",
+        ddl="ALTER TABLE homework_words ADD COLUMN image_key VARCHAR(512)",
+    )
 
 
 async def _ensure_column(
