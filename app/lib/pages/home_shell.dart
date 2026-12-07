@@ -39,6 +39,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   late int _index;
   final _socket = GameSocketService.instance;
   var _inviteOpen = false;
+  /// 只构建访问过的 Tab，避免冷启动 IndexedStack 一次性挂起学习/对话/游戏/我的。
+  final Set<int> _builtTabs = {0};
 
   @override
   void initState() {
@@ -322,13 +324,21 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       body: IndexedStack(
         index: safeIndex,
         children: [
-          for (var i = 0; i < tabs.length; i++) _buildBody(i),
+          for (var i = 0; i < tabs.length; i++)
+            _builtTabs.contains(i)
+                ? _buildBody(i)
+                : const SizedBox.shrink(),
         ],
       ),
       bottomNavigationBar: _CartoonTabBar(
         tabs: tabs,
         currentIndex: safeIndex,
-        onTap: (i) => setState(() => _index = i),
+        onTap: (i) {
+          setState(() {
+            _builtTabs.add(i);
+            _index = i;
+          });
+        },
       ),
     );
   }

@@ -57,13 +57,28 @@ class _LoginPageState extends State<LoginPage> {
     return '请输入正确的手机号';
   }
 
+  Future<bool> _confirmAgreement() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => const _AgreementConfirmDialog(),
+    );
+    if (ok == true && mounted) {
+      setState(() {
+        _agreed = true;
+        _error = null;
+      });
+      return true;
+    }
+    return false;
+  }
+
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
-    if (!_agreed) {
-      setState(() => _error = '请先阅读并同意用户协议和隐私政策');
-      return;
-    }
     if (!_formKey.currentState!.validate()) return;
+    if (!_agreed) {
+      final agreed = await _confirmAgreement();
+      if (!agreed || !mounted) return;
+    }
 
     setState(() {
       _loading = true;
@@ -234,7 +249,7 @@ class _LoginPageState extends State<LoginPage> {
                             ),
                             const SizedBox(height: 16),
                             FilledButton(
-                              onPressed: _loading || !_agreed ? null : _submit,
+                              onPressed: _loading ? null : _submit,
                               child: _loading
                                   ? const SizedBox(
                                       width: 22,
@@ -255,6 +270,148 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AgreementConfirmDialog extends StatefulWidget {
+  const _AgreementConfirmDialog();
+
+  @override
+  State<_AgreementConfirmDialog> createState() =>
+      _AgreementConfirmDialogState();
+}
+
+class _AgreementConfirmDialogState extends State<_AgreementConfirmDialog> {
+  late final TapGestureRecognizer _agreementTap;
+  late final TapGestureRecognizer _privacyTap;
+
+  @override
+  void initState() {
+    super.initState();
+    _agreementTap = TapGestureRecognizer()
+      ..onTap = () {
+        if (!mounted) return;
+        openUserAgreement(context);
+      };
+    _privacyTap = TapGestureRecognizer()
+      ..onTap = () {
+        if (!mounted) return;
+        openPrivacyPolicy(context);
+      };
+  }
+
+  @override
+  void dispose() {
+    _agreementTap.dispose();
+    _privacyTap.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 36),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              '提示',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.ink,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text.rich(
+              TextSpan(
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.ink,
+                  height: 1.45,
+                ),
+                children: [
+                  const TextSpan(text: '请阅读并同意'),
+                  TextSpan(
+                    text: '《用户协议》',
+                    style: const TextStyle(
+                      color: AppTheme.primary,
+                      fontWeight: FontWeight.w800,
+                    ),
+                    recognizer: _agreementTap,
+                  ),
+                  const TextSpan(text: '和'),
+                  TextSpan(
+                    text: '《隐私政策》',
+                    style: const TextStyle(
+                      color: AppTheme.primary,
+                      fontWeight: FontWeight.w800,
+                    ),
+                    recognizer: _privacyTap,
+                  ),
+                  const TextSpan(text: '后开始学习'),
+                ],
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 28),
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 46,
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.ink,
+                        side: const BorderSide(color: AppTheme.ink, width: 1.2),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      child: const Text('同意'),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: SizedBox(
+                    height: 46,
+                    child: FilledButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.button,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      child: const Text('再想想'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

@@ -18,6 +18,7 @@ import 'study_audio.dart';
 import 'swipe_rate_card.dart';
 import 'tappable_example.dart';
 import 'word_pronounce_bar.dart';
+import 'zh_meaning_row.dart';
 
 enum LearnStage { setup, cards, review, speak, done }
 
@@ -713,7 +714,13 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
             child: SwipeRateCard(
               key: ValueKey('flow-card-$_cardIndex'),
               controller: _swipe,
-              onTap: () => setState(() => _flipped = !_flipped),
+              onTap: () {
+                final next = !_flipped;
+                setState(() => _flipped = next);
+                if (next && word.zh.trim().isNotEmpty) {
+                  scheduleAutoZhPronunciation(context, text: word.zh);
+                }
+              },
               onKnown: () => _finishCardSwipe(SwipeRateAction.known),
               onUnknown: () => _finishCardSwipe(SwipeRateAction.unknown),
               onFuzzy: () => _finishCardSwipe(SwipeRateAction.fuzzy),
@@ -763,28 +770,27 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
                         '点按卡片查看释义和例句',
                         style: TextStyle(color: AppTheme.muted),
                       ),
-                      secondChild: Column(
-                        children: [
-                          Text(
-                            word.zh,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize:
-                                  word.kind == WordEntryKind.sentence ? 18 : 22,
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.primary,
-                              height: 1.35,
+                      secondChild: GestureDetector(
+                        onTap: () {},
+                        behavior: HitTestBehavior.opaque,
+                        child: Column(
+                          children: [
+                            ZhMeaningRow(
+                              zh: word.zh,
+                              fontSize: word.kind == WordEntryKind.sentence
+                                  ? 18
+                                  : 22,
                             ),
-                          ),
-                          if (word.hasExample &&
-                              word.kind != WordEntryKind.sentence) ...[
-                            const SizedBox(height: 16),
-                            TappableExampleEn(
-                              text: word.exampleEn!,
-                              zh: word.exampleZh,
-                            ),
+                            if (word.hasExample &&
+                                word.kind != WordEntryKind.sentence) ...[
+                              const SizedBox(height: 16),
+                              TappableExampleEn(
+                                text: word.exampleEn!,
+                                zh: word.exampleZh,
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                       crossFadeState: _flipped
                           ? CrossFadeState.showSecond

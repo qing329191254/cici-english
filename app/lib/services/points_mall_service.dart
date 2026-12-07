@@ -199,6 +199,7 @@ class PointsMallService extends ChangeNotifier {
   Future<String?> refreshFromServer({
     String giftQuery = '',
     bool force = false,
+    bool notify = true,
   }) async {
     final query = giftQuery.trim();
     if (!force && giftsFresh(giftQuery: query) && !_mallLoading) {
@@ -208,7 +209,7 @@ class PointsMallService extends ChangeNotifier {
     final inflight = _inflightRefresh;
     if (inflight != null) return inflight;
 
-    final future = _refreshFromServerBody(query);
+    final future = _refreshFromServerBody(query, notify: notify);
     _inflightRefresh = future;
     try {
       return await future;
@@ -219,7 +220,10 @@ class PointsMallService extends ChangeNotifier {
     }
   }
 
-  Future<String?> _refreshFromServerBody(String giftQuery) async {
+  Future<String?> _refreshFromServerBody(
+    String giftQuery, {
+    bool notify = true,
+  }) async {
     final session = await _auth.restoreSession();
     final token = session?.token;
     if (token == null || token.isEmpty) {
@@ -227,7 +231,7 @@ class PointsMallService extends ChangeNotifier {
     }
     _mallLoading = true;
     _mallError = null;
-    notifyListeners();
+    // 默认不在开始时 notify：避免打开商城时把底下「我的」整页刷掉。
     String? err;
     try {
       err = await _loadGifts(token, query: giftQuery) ??
@@ -242,7 +246,7 @@ class PointsMallService extends ChangeNotifier {
       _mallError = err;
     } finally {
       _mallLoading = false;
-      notifyListeners();
+      if (notify) notifyListeners();
     }
     return err;
   }
@@ -324,12 +328,19 @@ class PointsMallService extends ChangeNotifier {
     final raw = jsonDecode(response.body);
     if (raw is! List) {
       _gifts = const [];
-      return null;
+      return '礼品数据格式异常';
     }
-    _gifts = [
-      for (final item in raw)
-        if (item is Map<String, dynamic>) _giftFromJson(item),
-    ];
+    final parsed = <MallGift>[];
+    for (final item in raw) {
+      // jsonDecode 有时是 Map<dynamic,dynamic>，不能用 is Map<String,dynamic> 直接滤掉。
+      if (item is! Map) continue;
+      try {
+        parsed.add(_giftFromJson(Map<String, dynamic>.from(item)));
+      } catch (_) {
+        // 单条坏数据跳过，不让整页空白。
+      }
+    }
+    _gifts = parsed;
     _lastGiftQuery = keyword;
     _lastGiftsFetchedAt = DateTime.now();
     return null;
@@ -382,8 +393,8 @@ class PointsMallService extends ChangeNotifier {
     final items = <MallOrder>[];
     if (list is List) {
       for (final item in list) {
-        if (item is! Map<String, dynamic>) continue;
-        final order = _orderFromJson(item);
+        if (item is! Map) continue;
+        final order = _orderFromJson(Map<String, dynamic>.from(item));
         if (order != null) items.add(order);
       }
     }
@@ -441,19 +452,21 @@ class PointsMallService extends ChangeNotifier {
 
   MallGift _giftFromJson(Map<String, dynamic> json) {
     final id = (json['id'] as num?)?.toInt() ?? 0;
-    final slug = (json['slug'] as String?)?.trim() ?? '';
-    final kindRaw = (json['kind'] as String?)?.toLowerCase() ?? 'offline';
-    final iconUrl = (json['icon_url'] as String?)?.trim();
+    final slug = '${json['slug'] ?? ''}'.trim();
+    final kindRaw = '${json['kind'] ?? 'offline'}'.trim().toLowerCase();
+    final iconUrl = '${json['icon_url'] ?? ''}'.trim();
+    final title = '${json['title'] ?? ''}'.trim();
+    final description = '${json['description'] ?? ''}'.trim();
     return MallGift(
       id: '$id',
       slug: slug,
-      title: (json['title'] as String?)?.trim() ?? '',
+      title: title.isEmpty ? '礼品' : title,
       cost: (json['cost'] as num?)?.toInt() ?? 0,
       icon: _iconForSlug(slug),
       kind: kindRaw == 'virtual' ? MallGiftKind.virtual : MallGiftKind.offline,
-      description: (json['description'] as String?)?.trim() ?? '',
+      description: description,
       stock: (json['stock'] as num?)?.toInt() ?? 0,
-      iconUrl: (iconUrl != null && iconUrl.isNotEmpty) ? iconUrl : null,
+      iconUrl: iconUrl.isNotEmpty ? iconUrl : null,
     );
   }
 

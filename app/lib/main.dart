@@ -147,9 +147,8 @@ class _AuthGateState extends State<AuthGate> {
     PointsMallService.instance.syncBalanceFromServer(refreshed.points);
     setState(() => _session = refreshed);
 
-    if (refreshed.role == UserRole.student) {
-      unawaited(PointsMallService.instance.refreshFromServer());
-    }
+    // 冷启动不要立刻预拉商城礼品图：用户马上进「去兑换」时会和转场抢主线程。
+    // 礼品改由积分商城页打开后再拉。
     unawaited(FavoriteWordsService.instance.ensureLoaded(force: true));
   }
 

@@ -754,8 +754,10 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
   late Set<String> _selectedStudentIds;
   List<OnlineUser> _students = const [];
   List<TeacherGroup> _groups = const [];
+  List<(String, List<OnlineUser>)> _studentSections = const [];
   var _loadingStudents = true;
   String? _studentLoadError;
+  var _expandPerStudentModes = false;
 
   /// 全局默认模式；新选中的学生会拷贝这份。
   late Set<HomeworkMode> _defaultModes;
@@ -799,6 +801,7 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
       setState(() {
         _students = students;
         _groups = groups;
+        _studentSections = _buildStudentSections(students, groups);
         _loadingStudents = false;
         _selectedStudentIds.removeWhere(
           (id) => !students.any((s) => s.id == id),
@@ -818,6 +821,7 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
       setState(() {
         _students = const [];
         _groups = const [];
+        _studentSections = const [];
         _loadingStudents = false;
         _studentLoadError = e.toString();
       });
@@ -851,11 +855,14 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
     });
   }
 
-  List<(String, List<OnlineUser>)> get _studentSections {
-    final byId = {for (final s in _students) s.id: s};
+  static List<(String, List<OnlineUser>)> _buildStudentSections(
+    List<OnlineUser> students,
+    List<TeacherGroup> groups,
+  ) {
+    final byId = {for (final s in students) s.id: s};
     final grouped = <String>{};
     final sections = <(String, List<OnlineUser>)>[];
-    for (final g in _groups) {
+    for (final g in groups) {
       final members = <OnlineUser>[];
       for (final id in g.memberIds) {
         final s = byId[id];
@@ -867,13 +874,21 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
       sections.add((g.name, members));
     }
     final ungrouped = [
-      for (final s in _students)
+      for (final s in students)
         if (!grouped.contains(s.id)) s,
     ];
-    if (ungrouped.isNotEmpty || _groups.isEmpty) {
+    if (ungrouped.isNotEmpty || groups.isEmpty) {
       sections.add(('未分组', ungrouped));
     }
     return sections;
+  }
+
+  List<OnlineUser> get _selectedStudentsOrdered {
+    final selected = _selectedStudentIds;
+    return [
+      for (final s in _students)
+        if (selected.contains(s.id)) s,
+    ];
   }
 
   void _selectAllStudents() {
@@ -891,6 +906,7 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
   void _clearStudents() => setState(() {
         _selectedStudentIds.clear();
         _modesByStudentId.clear();
+        _expandPerStudentModes = false;
       });
 
   void _toggleDefaultMode(HomeworkMode mode) {
@@ -908,18 +924,29 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
     });
   }
 
-  void _toggleStudentMode(String studentId, HomeworkMode mode) {
+  bool _isCustomModes(String studentId) {
+    final modes = _modesByStudentId[studentId];
+    if (modes == null) return false;
+    return modes.length != _defaultModes.length ||
+        !modes.containsAll(_defaultModes);
+  }
+
+  Future<void> _editStudentModes(OnlineUser student) async {
+    final initial = Set<HomeworkMode>.from(
+      _modesByStudentId[student.id] ?? _defaultModes,
+    );
+    final next = await showModalBottomSheet<Set<HomeworkMode>>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => _StudentModesSheet(
+        studentName: student.displayName,
+        initial: initial,
+      ),
+    );
+    if (!mounted || next == null) return;
     setState(() {
-      final current = _modesByStudentId.putIfAbsent(
-        studentId,
-        () => Set<HomeworkMode>.from(_defaultModes),
-      );
-      if (current.contains(mode)) {
-        if (current.length <= 1) return;
-        current.remove(mode);
-      } else {
-        current.add(mode);
-      }
+      _modesByStudentId[student.id] = next;
     });
   }
 
@@ -1233,7 +1260,7 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
             const _StepTitle(index: 3, title: '练习模式'),
             const SizedBox(height: 8),
             const Text(
-              '默认对所有已选学生生效；也可在下方按人单独调整。未勾选的模式学生端不会显示。',
+              '默认对所有已选学生生效。人多时建议只用默认模式；确需个别调整再展开。',
               style: TextStyle(color: AppTheme.muted, fontSize: 12, height: 1.4),
             ),
             const SizedBox(height: 10),
@@ -1254,32 +1281,114 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
               ),
             ),
             if (_selectedStudentIds.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              for (final student in _students)
-                if (_selectedStudentIds.contains(student.id)) ...[
-                  CartoonCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(height: 10),
+              Material(
+                color: const Color(0xFFF7F9FF),
+                borderRadius: BorderRadius.circular(16),
+                child: InkWell(
+                  onTap: () => setState(
+                    () => _expandPerStudentModes = !_expandPerStudentModes,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Row(
                       children: [
-                        Text(
-                          student.displayName,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 14,
-                          ),
+                        Icon(
+                          _expandPerStudentModes
+                              ? Icons.expand_less_rounded
+                              : Icons.expand_more_rounded,
+                          color: AppTheme.primary,
                         ),
-                        const SizedBox(height: 10),
-                        _HomeworkModeChipWrap(
-                          selected: _modesByStudentId[student.id] ??
-                              _defaultModes,
-                          onToggle: (mode) =>
-                              _toggleStudentMode(student.id, mode),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            _expandPerStudentModes
+                                ? '收起按人调整'
+                                : '按人单独调整（已选 ${_selectedStudentIds.length} 人，可选）',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                              color: AppTheme.ink,
+                            ),
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 10),
+                ),
+              ),
+              if (_expandPerStudentModes) ...[
+                const SizedBox(height: 10),
+                // 紧凑行进主列表滚动；点人再弹层调模式，避免小窗口里硬滑
+                for (final student in _selectedStudentsOrdered) ...[
+                  Material(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      onTap: () => _editStudentModes(student),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFE6EAF5)),
+                        ),
+                        child: Row(
+                          children: [
+                            ProfileAvatar(
+                              avatarId: student.avatarId,
+                              avatarUrl: student.avatarUrl,
+                              size: 40,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    student.displayName,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _isCustomModes(student.id)
+                                        ? homeworkModesSummary(
+                                            _modesByStudentId[student.id]!,
+                                          )
+                                        : '使用默认模式',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: _isCustomModes(student.id)
+                                          ? AppTheme.accentOrange
+                                          : AppTheme.muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(
+                              Icons.tune_rounded,
+                              size: 20,
+                              color: AppTheme.primary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                 ],
+              ],
             ],
           ],
         ),
@@ -1303,6 +1412,116 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
                                 ? '请至少选择一名学生'
                                 : '请至少勾选一种模式'))),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StudentModesSheet extends StatefulWidget {
+  const _StudentModesSheet({
+    required this.studentName,
+    required this.initial,
+  });
+
+  final String studentName;
+  final Set<HomeworkMode> initial;
+
+  @override
+  State<_StudentModesSheet> createState() => _StudentModesSheetState();
+}
+
+class _StudentModesSheetState extends State<_StudentModesSheet> {
+  late Set<HomeworkMode> _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    _selected = Set<HomeworkMode>.from(widget.initial);
+  }
+
+  void _toggle(HomeworkMode mode) {
+    setState(() {
+      if (_selected.contains(mode)) {
+        if (_selected.length <= 1) return;
+        _selected.remove(mode);
+      } else {
+        _selected.add(mode);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE6EAF5),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  '调整 ${widget.studentName} 的模式',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  '至少保留一种模式',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppTheme.muted,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _HomeworkModeChipWrap(
+                  selected: _selected,
+                  onToggle: _toggle,
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  height: 48,
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(
+                      context,
+                      Set<HomeworkMode>.from(_selected),
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppTheme.primary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                    child: const Text('保存'),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

@@ -33,6 +33,7 @@ import '../services/word_set_api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/paged_list_view.dart';
 import '../widgets/profile_avatar.dart';
+import 'points_mall_page.dart';
 import 'study/speech_report_page.dart';
 import 'study/word_set_hub_page.dart';
 import '../widgets/app_toast.dart';
@@ -129,52 +130,84 @@ class MinePage extends StatelessWidget {
             ),
           ];
 
-    return ListenableBuilder(
-      listenable: PointsMallService.instance,
-      builder: (context, _) {
-        final points = PointsMallService.instance.balance;
-        return CartoonBackground(
-          child: SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-              children: [
-                _ProfileHeader(
-                  session: session,
-                  points: _isTeacher ? null : points,
-                  onTap: () => _open(context, MineRoute.profile),
-                ),
-                const SizedBox(height: 16),
-                if (!_isTeacher) ...[
-                  _PointsCard(
-                    points: points,
-                    onMall: () => _open(context, MineRoute.mall),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                CartoonCard(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < menus.length; i++) ...[
-                        _MenuTile(
-                          item: menus[i],
-                          onTap: () => _open(context, menus[i].route),
-                        ),
-                        if (i != menus.length - 1)
-                          const Divider(height: 1, indent: 66, endIndent: 16),
-                      ],
+    // 只包积分相关控件：礼品列表刷新不要连带整页「我的」重建（转场时容易卡死）。
+    return CartoonBackground(
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: [
+            ListenableBuilder(
+              listenable: PointsMallService.instance,
+              builder: (context, _) {
+                final points = PointsMallService.instance.balance;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _ProfileHeader(
+                      session: session,
+                      points: _isTeacher ? null : points,
+                      onTap: () => _open(context, MineRoute.profile),
+                    ),
+                    if (!_isTeacher) ...[
+                      const SizedBox(height: 16),
+                      _PointsCard(
+                        points: points,
+                        onMall: () => _openMall(context),
+                      ),
                     ],
-                  ),
-                ),
-              ],
+                  ],
+                );
+              },
             ),
-          ),
-        );
-      },
+            const SizedBox(height: 16),
+            CartoonCard(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                children: [
+                  for (var i = 0; i < menus.length; i++) ...[
+                    _MenuTile(
+                      item: menus[i],
+                      onTap: () => _open(context, menus[i].route),
+                    ),
+                    if (i != menus.length - 1)
+                      const Divider(height: 1, indent: 66, endIndent: 16),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openMall(BuildContext context) {
+    // 与「我的作业」等子页一致：MaterialPageRoute，进出都有系统转场，避免无动画 pop 顿一下。
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => PointsMallPage(
+          onOpenOrders: () {
+            Navigator.of(routeContext).push(
+              MaterialPageRoute<void>(
+                builder: (_) => MineSubPage(
+                  session: session,
+                  route: MineRoute.mallOrders,
+                  onSessionChanged: onSessionChanged,
+                  onLogout: onLogout,
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 
   void _open(BuildContext context, MineRoute route) {
+    if (route == MineRoute.mall) {
+      _openMall(context);
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => MineSubPage(
@@ -500,31 +533,43 @@ class _MineSubPageState extends State<MineSubPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: CartoonBackground(
-        child: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 4, 16, 8),
-                child: Row(
-                  children: [
-                    IconButton(
-                      onPressed: () => Navigator.maybePop(context),
-                      icon: const Icon(Icons.arrow_back_rounded),
-                    ),
-                    Text(
-                      _title,
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                    ),
-                  ],
-                ),
+    // 商城走独立页，避免再套 MineSubPage AppBar / 旧 Stack 壳导致双顶栏或内容区 0 高。
+    if (widget.route == MineRoute.mall) {
+      return PointsMallPage(
+        onOpenOrders: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => MineSubPage(
+                session: _session,
+                route: MineRoute.mallOrders,
+                onSessionChanged: _onSessionChanged,
+                onLogout: widget.onLogout,
               ),
-              Expanded(child: _body()),
-            ],
+            ),
+          );
+        },
+      );
+    }
+
+    // 说明：CartoonBackground 内部是 Stack。Mine 主页用 ListView 没问题，
+    // 但子页是 Column+Expanded，在部分机型/Flutter 版本上内容区会被收成 0 高（整页空白）。
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F4FF),
+      appBar: AppBar(
+        title: Text(
+          _title,
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: AppTheme.ink,
           ),
         ),
+        backgroundColor: const Color(0xFFF7F4FF),
+        foregroundColor: AppTheme.ink,
+        elevation: 0,
+        scrolledUnderElevation: 0,
       ),
+      body: SizedBox.expand(child: _body()),
     );
   }
 
@@ -532,20 +577,8 @@ class _MineSubPageState extends State<MineSubPage> {
     return switch (widget.route) {
       MineRoute.pointsLog =>
         _PointsLogBody(isTeacher: _session.role == UserRole.teacher),
-      MineRoute.mall => _MallBody(
-          onOpenOrders: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => MineSubPage(
-                  session: _session,
-                  route: MineRoute.mallOrders,
-                  onSessionChanged: _onSessionChanged,
-                  onLogout: widget.onLogout,
-                ),
-              ),
-            );
-          },
-        ),
+      // mall 在 build() 里已提前 return PointsMallPage，这里不应走到。
+      MineRoute.mall => const Center(child: Text('商城加载异常，请返回重试')),
       MineRoute.mallOrders => const _MallOrdersBody(),
       MineRoute.studyRecord => const _StudyRecordBody(),
       MineRoute.settings => _SettingsBody(
@@ -1136,17 +1169,20 @@ class _TeacherPointsAdjustBodyState extends State<_TeacherPointsAdjustBody> {
       hasMore: _hasMore,
       onLoadMore: () => _load(reset: false),
       emptyLabel: searching ? '没有匹配的调整记录' : '暂无调整记录',
-      header: Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          searching ? '搜索结果' : '调整记录',
-          style: const TextStyle(
-            fontWeight: FontWeight.w700,
-            color: AppTheme.muted,
-            fontSize: 13,
-          ),
-        ),
-      ),
+      // 同学习记录：无数据时不挂分组标题。
+      header: _records.isEmpty
+          ? null
+          : Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                searching ? '搜索结果' : '调整记录',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.muted,
+                  fontSize: 13,
+                ),
+              ),
+            ),
       itemBuilder: (context, item, _) {
         return CartoonCard(
           child: Row(
@@ -1188,442 +1224,8 @@ class _TeacherPointsAdjustBodyState extends State<_TeacherPointsAdjustBody> {
   }
 }
 
-class _MallBody extends StatefulWidget {
-  const _MallBody({required this.onOpenOrders});
+// 积分商城 UI 已迁至 points_mall_page.dart
 
-  final VoidCallback onOpenOrders;
-
-  @override
-  State<_MallBody> createState() => _MallBodyState();
-}
-
-class _MallBodyState extends State<_MallBody> {
-  final _searchCtrl = TextEditingController();
-  var _giftQuery = '';
-  Timer? _debounce;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _refreshGifts();
-    });
-  }
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    _searchCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _refreshGifts({bool force = false}) async {
-    final err = await PointsMallService.instance.refreshFromServer(
-      giftQuery: _giftQuery,
-      force: force,
-    );
-    if (err != null && mounted) {
-      AppToast.show(context, err);
-    }
-  }
-
-  void _onGiftQueryChanged(String value) {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 320), () {
-      final next = value.trim();
-      if (next == _giftQuery) return;
-      setState(() => _giftQuery = next);
-      _refreshGifts();
-    });
-  }
-
-  Future<void> _openGift(BuildContext context, MallGift gift, int index) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => _MallGiftSheet(
-        gift: gift,
-        colorIndex: index,
-        onRedeemed: () {
-          Navigator.pop(ctx);
-          widget.onOpenOrders();
-        },
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: PointsMallService.instance,
-      builder: (context, _) {
-        final service = PointsMallService.instance;
-        final gifts = service.gifts;
-        final searching = _giftQuery.isNotEmpty;
-        return Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: CartoonCard(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            '我的积分',
-                            style: TextStyle(
-                              color: AppTheme.muted,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 12,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${service.balance}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 28,
-                              color: AppTheme.accentOrange,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            '兑换后待发放，发放完成后可在「我的兑换」查看',
-                            style: TextStyle(
-                              color: AppTheme.muted,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    OutlinedButton(
-                      onPressed: widget.onOpenOrders,
-                      child: Text(
-                        service.pendingCount() > 0
-                            ? '我的兑换(${service.pendingCount()})'
-                            : '我的兑换',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: _RecordSearchField(
-                controller: _searchCtrl,
-                hintText: '搜索礼品',
-                onChanged: _onGiftQueryChanged,
-                onClear: () {
-                  _debounce?.cancel();
-                  _searchCtrl.clear();
-                  if (_giftQuery.isEmpty) return;
-                  setState(() => _giftQuery = '');
-                  _refreshGifts();
-                },
-              ),
-            ),
-            Expanded(
-              child: gifts.isEmpty && service.mallLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : gifts.isEmpty
-                      ? Center(
-                          child: Text(
-                            service.mallError ??
-                                (searching ? '没有匹配的礼品' : '暂无可兑换礼品'),
-                            style: const TextStyle(color: AppTheme.muted),
-                          ),
-                        )
-                      : GridView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: 12,
-                            crossAxisSpacing: 12,
-                            childAspectRatio: 0.78,
-                          ),
-                          itemCount: gifts.length,
-                          itemBuilder: (context, i) {
-                            final gift = gifts[i];
-                            final colors = i.isEven
-                                ? const [Color(0xFFF5C0D4), Color(0xFFF07A9F)]
-                                : const [Color(0xFFC4A8F0), Color(0xFF5B84EA)];
-                            return CartoonCard(
-                              onTap: () => _openGift(context, gift, i),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: _MallGiftIcon(
-                                      gift: gift,
-                                      colors: colors,
-                                      iconSize: 42,
-                                      borderRadius: 16,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Text(
-                                    gift.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '${gift.cost} 积分',
-                                    style: const TextStyle(
-                                      color: AppTheme.accentOrange,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  const Text(
-                                    '兑换后待发放',
-                                    style: TextStyle(
-                                      color: AppTheme.muted,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _MallGiftIcon extends StatelessWidget {
-  const _MallGiftIcon({
-    required this.gift,
-    required this.colors,
-    required this.iconSize,
-    required this.borderRadius,
-  });
-
-  final MallGift gift;
-  final List<Color> colors;
-  final double iconSize;
-  final double borderRadius;
-
-  Widget _fallback() {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(borderRadius),
-        gradient: LinearGradient(colors: colors),
-      ),
-      child: Center(
-        child: Icon(
-          gift.icon,
-          color: Colors.white,
-          size: iconSize,
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final url = gift.iconUrl?.trim();
-    final hasRemote = url != null && url.isNotEmpty;
-    if (!hasRemote) return _fallback();
-
-    // 限制解码尺寸，避免进商城时多张 OSS 图同步撑爆主线程（ANR）。
-    final dpr = MediaQuery.devicePixelRatioOf(context);
-    final cacheSide = (180 * dpr).round().clamp(120, 512);
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(borderRadius),
-      child: Image.network(
-        url,
-        fit: BoxFit.cover,
-        width: double.infinity,
-        height: double.infinity,
-        cacheWidth: cacheSide,
-        cacheHeight: cacheSide,
-        filterQuality: FilterQuality.medium,
-        gaplessPlayback: true,
-        errorBuilder: (context, error, stackTrace) => _fallback(),
-        loadingBuilder: (context, child, progress) {
-          if (progress == null) return child;
-          return _fallback();
-        },
-      ),
-    );
-  }
-}
-
-class _MallGiftSheet extends StatelessWidget {
-  const _MallGiftSheet({
-    required this.gift,
-    required this.colorIndex,
-    required this.onRedeemed,
-  });
-
-  final MallGift gift;
-  final int colorIndex;
-  final VoidCallback onRedeemed;
-
-  Future<void> _confirmRedeem(BuildContext context) async {
-    final service = PointsMallService.instance;
-    final enough = service.balance >= gift.cost;
-    if (!enough) {
-      AppToast.show(context, '积分不足');
-      return;
-    }
-
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => _MallActionDialog(
-        title: '确认兑换',
-        message:
-            '将花费 ${gift.cost} 积分兑换「${gift.title}」。\n'
-            '兑换后进入「待发放」，由老师/运营发放后状态会更新。\n'
-            '兑换后不可撤销。',
-        actionLabel: '确认兑换',
-        onAction: () => Navigator.pop(ctx, true),
-      ),
-    );
-    if (ok != true || !context.mounted) return;
-
-    final error = await service.redeem(gift.id);
-    if (error != null) {
-      if (context.mounted) AppToast.show(context, error);
-      return;
-    }
-
-    if (!context.mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => _MallActionDialog(
-        title: '兑换成功',
-        message: '「${gift.title}」已提交，当前状态：待发放。\n发放完成后可在「我的兑换」查看。',
-        actionLabel: '好的',
-        onAction: () => Navigator.pop(ctx),
-      ),
-    );
-    onRedeemed();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = colorIndex.isEven
-        ? const [Color(0xFFF5C0D4), Color(0xFFF07A9F)]
-        : const [Color(0xFFC4A8F0), Color(0xFF5B84EA)];
-    final balance = PointsMallService.instance.balance;
-    final enough = balance >= gift.cost;
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                SizedBox(
-                  width: 56,
-                  height: 56,
-                  child: _MallGiftIcon(
-                    gift: gift,
-                    colors: colors,
-                    iconSize: 28,
-                    borderRadius: 16,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        gift.title,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 18,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        '兑换后待发放，由老师/运营发放',
-                        style: TextStyle(
-                          color: AppTheme.muted,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Text(
-              gift.description,
-              style: const TextStyle(color: AppTheme.muted, height: 1.45),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Text(
-                  '${gift.cost} 积分',
-                  style: const TextStyle(
-                    color: AppTheme.accentOrange,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 20,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  '余额 $balance',
-                  style: TextStyle(
-                    color: enough
-                        ? AppTheme.muted
-                        : const Color(0xFFF07A9F),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => _confirmRedeem(context),
-                child: Text(enough ? '立即兑换' : '积分不足'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 统一确认框：右上角关闭，底部仅一个主按钮（无取消）
 class _ClearCacheConfirmDialog extends StatelessWidget {
   const _ClearCacheConfirmDialog();
 
@@ -2648,17 +2250,20 @@ class _StudyRecordBodyState extends State<_StudyRecordBody> {
       hasMore: _hasMore,
       onLoadMore: () => _load(reset: false),
       emptyLabel: searching ? '没有匹配的学习记录' : '暂无学习记录',
-      header: Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          searching ? '搜索结果' : '最近学习',
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: AppTheme.muted,
-          ),
-        ),
-      ),
+      // 无数据时不显示分组标题，避免「最近学习」孤零零挂着。
+      header: _history.isEmpty
+          ? null
+          : Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                searching ? '搜索结果' : '最近学习',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.muted,
+                ),
+              ),
+            ),
       itemBuilder: (context, item, _) {
         return CartoonCard(
           child: Row(

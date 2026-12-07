@@ -277,22 +277,27 @@ class _CardStudyPageState extends State<CardStudyPage> {
                         '点按卡片查看释义',
                         style: TextStyle(color: AppTheme.muted),
                       ),
-                      secondChild: Column(
-                        children: [
-                          ZhMeaningRow(
-                            zh: w.zh,
-                            fontSize:
-                                w.kind == WordEntryKind.sentence ? 18 : 22,
-                          ),
-                          if (w.hasExample &&
-                              w.kind != WordEntryKind.sentence) ...[
-                            const SizedBox(height: 16),
-                            TappableExampleEn(
-                              text: w.exampleEn!,
-                              zh: w.exampleZh,
+                      // 拦住释义/例句区域的点击，避免点喇叭时触发整卡翻面收起。
+                      secondChild: GestureDetector(
+                        onTap: () {},
+                        behavior: HitTestBehavior.opaque,
+                        child: Column(
+                          children: [
+                            ZhMeaningRow(
+                              zh: w.zh,
+                              fontSize:
+                                  w.kind == WordEntryKind.sentence ? 18 : 22,
                             ),
+                            if (w.hasExample &&
+                                w.kind != WordEntryKind.sentence) ...[
+                              const SizedBox(height: 16),
+                              TappableExampleEn(
+                                text: w.exampleEn!,
+                                zh: w.exampleZh,
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                       crossFadeState: _flipped
                           ? CrossFadeState.showSecond

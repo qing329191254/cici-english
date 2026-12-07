@@ -688,8 +688,32 @@ class _GroupHeader extends StatelessWidget {
   final VoidCallback? onRename;
   final VoidCallback? onDelete;
 
+  Future<void> _openActions(BuildContext context) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _GroupActionSheet(
+        title: title,
+        showMembers: onManageMembers != null,
+        showRename: onRename != null,
+        showDelete: onDelete != null,
+      ),
+    );
+    if (!context.mounted || action == null) return;
+    switch (action) {
+      case 'members':
+        onManageMembers?.call();
+      case 'rename':
+        onRename?.call();
+      case 'delete':
+        onDelete?.call();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final hasMenu =
+        onManageMembers != null || onRename != null || onDelete != null;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8, top: 4),
       child: Row(
@@ -724,30 +748,217 @@ class _GroupHeader extends StatelessWidget {
           if (onSelectGroup != null)
             TextButton(
               onPressed: onSelectGroup,
+              style: TextButton.styleFrom(
+                foregroundColor: AppTheme.primary,
+                textStyle: const TextStyle(fontWeight: FontWeight.w800),
+              ),
               child: const Text('选本组'),
             ),
-          if (onManageMembers != null || onRename != null || onDelete != null)
-            PopupMenuButton<String>(
-              onSelected: (value) {
-                switch (value) {
-                  case 'members':
-                    onManageMembers?.call();
-                  case 'rename':
-                    onRename?.call();
-                  case 'delete':
-                    onDelete?.call();
-                }
-              },
-              itemBuilder: (context) => [
-                if (onManageMembers != null)
-                  const PopupMenuItem(value: 'members', child: Text('管理组员')),
-                if (onRename != null)
-                  const PopupMenuItem(value: 'rename', child: Text('重命名')),
-                if (onDelete != null)
-                  const PopupMenuItem(value: 'delete', child: Text('删除分组')),
-              ],
+          if (hasMenu)
+            Material(
+              color: const Color(0xFFF3F6FF),
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                onTap: () => _openActions(context),
+                borderRadius: BorderRadius.circular(12),
+                child: const SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: Icon(
+                    Icons.more_horiz_rounded,
+                    color: AppTheme.ink,
+                    size: 22,
+                  ),
+                ),
+              ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _GroupActionSheet extends StatelessWidget {
+  const _GroupActionSheet({
+    required this.title,
+    required this.showMembers,
+    required this.showRename,
+    required this.showDelete,
+  });
+
+  final String title;
+  final bool showMembers;
+  final bool showRename;
+  final bool showDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE6EAF5),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.ink,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                '分组操作',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.muted,
+                ),
+              ),
+              const SizedBox(height: 14),
+              if (showMembers)
+                _GroupActionTile(
+                  icon: Icons.group_rounded,
+                  iconColor: AppTheme.primary,
+                  iconBg: const Color(0xFFEAF2FF),
+                  label: '管理组员',
+                  subtitle: '添加或移除学生',
+                  onTap: () => Navigator.pop(context, 'members'),
+                ),
+              if (showRename) ...[
+                const SizedBox(height: 10),
+                _GroupActionTile(
+                  icon: Icons.edit_rounded,
+                  iconColor: AppTheme.accentOrange,
+                  iconBg: const Color(0xFFFFF3E8),
+                  label: '重命名',
+                  subtitle: '修改分组名称',
+                  onTap: () => Navigator.pop(context, 'rename'),
+                ),
+              ],
+              if (showDelete) ...[
+                const SizedBox(height: 10),
+                _GroupActionTile(
+                  icon: Icons.delete_outline_rounded,
+                  iconColor: AppTheme.accentPink,
+                  iconBg: const Color(0xFFFFEAF1),
+                  label: '删除分组',
+                  subtitle: '不会删除学生账号',
+                  danger: true,
+                  onTap: () => Navigator.pop(context, 'delete'),
+                ),
+              ],
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                height: 46,
+                child: TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppTheme.muted,
+                    textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  child: const Text('取消'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GroupActionTile extends StatelessWidget {
+  const _GroupActionTile({
+    required this.icon,
+    required this.iconColor,
+    required this.iconBg,
+    required this.label,
+    required this.subtitle,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final Color iconBg;
+  final String label;
+  final String subtitle;
+  final VoidCallback onTap;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFF7F9FF),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: iconColor, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                        color: danger ? AppTheme.accentPink : AppTheme.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: danger ? AppTheme.accentPink : const Color(0xFFC5CBDA),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1461,18 +1672,28 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
     ];
   }
 
+  void _toggle(String id) {
+    setState(() {
+      if (_selected.contains(id)) {
+        _selected.remove(id);
+      } else {
+        _selected.add(id);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final filtered = _filtered;
     return DraggableScrollableSheet(
-      initialChildSize: 0.75,
+      initialChildSize: 0.78,
       minChildSize: 0.45,
-      maxChildSize: 0.92,
+      maxChildSize: 0.94,
       builder: (context, scrollController) {
         return Container(
           decoration: const BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           ),
           child: Column(
             children: [
@@ -1481,79 +1702,162 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFD7DEEE),
+                  color: const Color(0xFFE6EAF5),
                   borderRadius: BorderRadius.circular(999),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        widget.title,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 17,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.title,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 17,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '已选 ${_selected.length} 人',
+                            style: const TextStyle(
+                              color: AppTheme.muted,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    TextButton(
-                      onPressed: () => Navigator.pop(context, _selected),
-                      child: Text('完成(${_selected.length})'),
+                    SizedBox(
+                      height: 40,
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(context, _selected),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 18),
+                        ),
+                        child: Text('完成(${_selected.length})'),
+                      ),
                     ),
                   ],
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: TextField(
                   controller: _searchCtrl,
                   decoration: InputDecoration(
-                    hintText: '搜索学生',
+                    hintText: '搜索昵称 / 手机号',
                     prefixIcon: const Icon(Icons.search_rounded),
                     filled: true,
                     fillColor: const Color(0xFFEAF2FF),
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
                       borderSide: BorderSide.none,
                     ),
                   ),
                   onChanged: (v) => setState(() => _query = v),
                 ),
               ),
-              const SizedBox(height: 8),
               Expanded(
-                child: ListView.builder(
-                  controller: scrollController,
-                  itemCount: filtered.length,
-                  itemBuilder: (context, index) {
-                    final s = filtered[index];
-                    final checked = _selected.contains(s.id);
-                    return CheckboxListTile(
-                      value: checked,
-                      secondary: ProfileAvatar(
-                        avatarId: s.avatarId,
-                        avatarUrl: s.avatarUrl,
-                        size: 40,
+                child: filtered.isEmpty
+                    ? const Center(
+                        child: Text(
+                          '没有匹配的学生',
+                          style: TextStyle(
+                            color: AppTheme.muted,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        controller: scrollController,
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final s = filtered[index];
+                          final checked = _selected.contains(s.id);
+                          return Material(
+                            color: checked
+                                ? const Color(0xFFEAF2FF)
+                                : const Color(0xFFF7F9FF),
+                            borderRadius: BorderRadius.circular(18),
+                            child: InkWell(
+                              onTap: () => _toggle(s.id),
+                              borderRadius: BorderRadius.circular(18),
+                              child: Container(
+                                padding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  12,
+                                  12,
+                                  12,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(
+                                    color: checked
+                                        ? AppTheme.primary
+                                        : const Color(0xFFE6EAF5),
+                                    width: checked ? 1.6 : 1,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    ProfileAvatar(
+                                      avatarId: s.avatarId,
+                                      avatarUrl: s.avatarUrl,
+                                      size: 44,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            s.displayName,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 15,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            '${s.points} 积分',
+                                            style: const TextStyle(
+                                              color: AppTheme.accentOrange,
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Icon(
+                                      checked
+                                          ? Icons.check_circle_rounded
+                                          : Icons.circle_outlined,
+                                      color: checked
+                                          ? AppTheme.primary
+                                          : const Color(0xFFD0D5E2),
+                                      size: 24,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                      title: Text(
-                        s.displayName,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      subtitle: Text('${s.points} 积分'),
-                      onChanged: (v) {
-                        setState(() {
-                          if (v == true) {
-                            _selected.add(s.id);
-                          } else {
-                            _selected.remove(s.id);
-                          }
-                        });
-                      },
-                    );
-                  },
-                ),
               ),
             ],
           ),

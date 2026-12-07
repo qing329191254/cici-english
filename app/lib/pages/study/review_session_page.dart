@@ -9,6 +9,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/favorite_star_button.dart';
 import 'study_audio.dart';
 import 'word_pronounce_bar.dart';
+import 'zh_meaning_row.dart';
 
 enum ReviewKind {
   meaningChoice,
@@ -357,12 +358,18 @@ class _ReviewSessionPageState extends State<ReviewSessionPage> {
       case ReviewKind.meaningChoice:
         return [
           _KindChip(kind: w.kind),
+          if (w.hasImage) ...[
+            const SizedBox(height: 10),
+            Center(child: WordFlashImage(url: w.imageUrl!, maxHeight: 140)),
+          ],
           const SizedBox(height: 10),
           Text(
             w.en,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: w.primaryEnFontSize,
+              fontSize: w.hasImage
+                  ? (w.kind == WordEntryKind.sentence ? 20 : 26)
+                  : w.primaryEnFontSize,
               fontWeight: FontWeight.w800,
               height: 1.25,
             ),
@@ -395,6 +402,10 @@ class _ReviewSessionPageState extends State<ReviewSessionPage> {
       case ReviewKind.spelling:
         return [
           _KindChip(kind: w.kind),
+          if (w.hasImage) ...[
+            const SizedBox(height: 10),
+            Center(child: WordFlashImage(url: w.imageUrl!, maxHeight: 140)),
+          ],
           const SizedBox(height: 10),
           Text(
             w.zh,
