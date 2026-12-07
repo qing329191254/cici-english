@@ -14,6 +14,8 @@ server/**/__pycache__/
 server/*.db
 server/data/
 server/.env
+server/.pytest_cache/
+server/tests/.tmp/
 *.pyc
 
 # Deploy artifacts
