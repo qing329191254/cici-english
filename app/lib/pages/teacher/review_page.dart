@@ -1,13 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../models/teacher_review.dart';
 import '../../services/teacher_review_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/count_format.dart';
+import '../../widgets/app_toast.dart';
 import '../../widgets/profile_avatar.dart';
 import 'review_batch_page.dart';
 
-enum _BatchTab { todo, history }
+enum TeacherReviewListKind { todo, history }
 
 class TeacherReviewPage extends StatefulWidget {
   const TeacherReviewPage({super.key});
@@ -17,15 +20,8 @@ class TeacherReviewPage extends StatefulWidget {
 }
 
 class _TeacherReviewPageState extends State<TeacherReviewPage> {
-  final _searchController = TextEditingController();
-  String _keyword = '';
-  _BatchTab _tab = _BatchTab.todo;
-
-  /// 近 30 天内已展示条数
-  var _recentLimit = TeacherReviewService.historyPageSize;
-
-  /// 已加载的「更早」条数（30 天以外）
-  var _olderLimit = 0;
+  static const _preview = TeacherReviewService.homePreviewCount;
+  var _tab = TeacherReviewListKind.todo;
 
   @override
   void initState() {
@@ -33,25 +29,12 @@ class _TeacherReviewPageState extends State<TeacherReviewPage> {
     TeacherReviewService.instance.ensureLoaded(force: true);
   }
 
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  void _resetHistoryPaging() {
-    _recentLimit = TeacherReviewService.historyPageSize;
-    _olderLimit = 0;
-  }
-
-  void _loadMoreHistory(TeacherReviewHistoryPage page) {
-    setState(() {
-      if (page.hasMoreRecent) {
-        _recentLimit += TeacherReviewService.historyPageSize;
-      } else if (page.hasMoreOlder) {
-        _olderLimit += TeacherReviewService.historyPageSize;
-      }
-    });
+  Future<void> _refresh({bool showError = true}) async {
+    await TeacherReviewService.instance.refresh();
+    final err = TeacherReviewService.instance.loadError;
+    if (err != null && showError && mounted) {
+      AppToast.show(context, err);
+    }
   }
 
   Future<void> _openBatch(TeacherReviewBatch batch) async {
@@ -60,6 +43,18 @@ class _TeacherReviewPageState extends State<TeacherReviewPage> {
         builder: (_) => TeacherReviewBatchPage(batchId: batch.id),
       ),
     );
+    if (!mounted) return;
+    await _refresh(showError: false);
+  }
+
+  Future<void> _openList(TeacherReviewListKind kind) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TeacherReviewListPage(kind: kind),
+      ),
+    );
+    if (!mounted) return;
+    await _refresh(showError: false);
   }
 
   @override
@@ -68,17 +63,30 @@ class _TeacherReviewPageState extends State<TeacherReviewPage> {
       listenable: TeacherReviewService.instance,
       builder: (context, _) {
         final service = TeacherReviewService.instance;
-        final todoBatches = service.batches(
-          onlyPending: true,
-          keyword: _keyword,
+        if (service.isLoading && service.items.isEmpty) {
+          return const CartoonBackground(
+            child: SafeArea(
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          );
+        }
+
+        final todoBatches = service.batches(onlyPending: true);
+        final historyMeta = service.historyPage(
+          recentLimit: 0,
+          olderLimit: 0,
         );
         final historyPage = service.historyPage(
-          keyword: _keyword,
-          recentLimit: _recentLimit,
-          olderLimit: _olderLimit,
+          recentLimit: _preview,
+          olderLimit: 0,
         );
-        final batches =
-            _tab == _BatchTab.todo ? todoBatches : historyPage.items;
+        final isTodo = _tab == TeacherReviewListKind.todo;
+        final previewBatches = isTodo
+            ? todoBatches.take(_preview).toList()
+            : historyPage.items.take(_preview).toList();
+        final truncated = isTodo
+            ? todoBatches.length > _preview
+            : (historyMeta.total > _preview || historyMeta.olderTotal > 0);
 
         return CartoonBackground(
           child: SafeArea(
@@ -87,171 +95,127 @@ class _TeacherReviewPageState extends State<TeacherReviewPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const PageLogoHeader('Review'),
+                if (service.loadError != null && service.items.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            service.loadError!,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.grey.shade700,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => _refresh(),
+                          child: const Text('重试'),
+                        ),
+                      ],
+                    ),
+                  ),
                 Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                    children: [
-                      _SummaryCard(
-                        pendingRecordings: service.pendingCount,
-                        pendingBatches: todoBatches.length,
-                        recentHistory: historyPage.recentTotal,
-                        olderHistory: historyPage.olderTotal,
-                      ),
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: _searchController,
-                        onChanged: (value) => setState(() {
-                          _keyword = value;
-                          _resetHistoryPaging();
-                        }),
-                        decoration: InputDecoration(
-                          hintText: '搜索作业批次',
-                          prefixIcon: const Icon(Icons.search_rounded),
-                          suffixIcon: _keyword.isEmpty
-                              ? null
-                              : IconButton(
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    setState(() {
-                                      _keyword = '';
-                                      _resetHistoryPaging();
-                                    });
-                                  },
-                                  icon: const Icon(Icons.close_rounded),
-                                ),
+                  child: RefreshIndicator(
+                    onRefresh: () => _refresh(),
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                      children: [
+                        _SummaryCard(
+                          pendingRecordings: service.pendingCount,
+                          pendingBatches: todoBatches.length,
+                          recentHistory: historyMeta.recentTotal,
+                          olderHistory: historyMeta.olderTotal,
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _TabChip(
-                              label: '待办 ${formatCount(todoBatches.length)}',
-                              selected: _tab == _BatchTab.todo,
-                              onTap: () =>
-                                  setState(() => _tab = _BatchTab.todo),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _TabChip(
-                              label: '历史 ${formatCount(historyPage.total)}',
-                              selected: _tab == _BatchTab.history,
-                              onTap: () => setState(() {
-                                _tab = _BatchTab.history;
-                                _resetHistoryPaging();
-                              }),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      if (_tab == _BatchTab.todo) ...[
-                        const Text(
-                          '有待听录音的作业批次',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 15,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        if (batches.isEmpty)
-                          const _EmptyState(forHistory: false)
-                        else
-                          for (final batch in batches) ...[
-                            _BatchCard(
-                              batch: batch,
-                              onTap: () => _openBatch(batch),
-                            ),
-                            const SizedBox(height: 10),
-                          ],
-                      ] else ...[
+                        const SizedBox(height: 14),
                         Row(
                           children: [
-                            const Text(
-                              '近 30 天历史',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15,
+                            Expanded(
+                              child: _TabChip(
+                                label:
+                                    '待办 ${formatCount(todoBatches.length)}',
+                                selected: isTodo,
+                                onTap: () => setState(
+                                  () => _tab = TeacherReviewListKind.todo,
+                                ),
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 10),
                             Expanded(
-                              child: Text(
-                                historyPage.olderTotal == 0
-                                    ? '共 ${formatCount(historyPage.total)} 批'
-                                    : '近30天 ${formatCount(historyPage.recentTotal)} · 更早 ${formatCount(historyPage.olderTotal)}',
-                                textAlign: TextAlign.right,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: AppTheme.muted,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 12,
+                              child: _TabChip(
+                                label:
+                                    '历史 ${formatCount(historyMeta.total)}',
+                                selected: !isTodo,
+                                onTap: () => setState(
+                                  () => _tab = TeacherReviewListKind.history,
                                 ),
                               ),
                             ),
                           ],
                         ),
+                        const SizedBox(height: 14),
+                        _SectionLabel(
+                          title: isTodo ? '待办批次' : '历史批次',
+                          hint: isTodo
+                              ? '有待听 · ${formatCount(todoBatches.length)}'
+                              : (historyMeta.olderTotal == 0
+                                  ? '近30天 ${formatCount(historyMeta.recentTotal)}'
+                                  : '近30天 ${formatCount(historyMeta.recentTotal)} · 更早 ${formatCount(historyMeta.olderTotal)}'),
+                        ),
                         const SizedBox(height: 8),
-                        if (batches.isEmpty && !historyPage.hasOlder)
-                          const _EmptyState(forHistory: true)
-                        else ...[
-                          if (batches.isEmpty)
-                            const Padding(
-                              padding: EdgeInsets.only(bottom: 12),
-                              child: Text(
-                                '近 30 天暂无批次，可加载更早记录',
-                                style: TextStyle(
-                                  color: AppTheme.muted,
-                                  fontSize: 13,
-                                ),
+                        if (isTodo) ...[
+                          if (todoBatches.isEmpty)
+                            const _EmptyState(forHistory: false)
+                          else
+                            for (final batch in previewBatches) ...[
+                              _BatchCard(
+                                batch: batch,
+                                onTap: () => _openBatch(batch),
                               ),
-                            ),
-                          for (var i = 0; i < batches.length; i++) ...[
-                            if (historyPage.olderShown > 0 &&
-                                i == historyPage.recentShown) ...[
-                              const Padding(
-                                padding: EdgeInsets.fromLTRB(2, 6, 2, 12),
-                                child: Text(
-                                  '更早记录',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 13,
-                                    color: AppTheme.muted,
-                                  ),
-                                ),
-                              ),
+                              const SizedBox(height: 10),
                             ],
-                            _BatchCard(
-                              batch: batches[i],
-                              onTap: () => _openBatch(batches[i]),
-                            ),
-                            const SizedBox(height: 10),
-                          ],
-                          if (historyPage.hasMore) ...[
-                            const SizedBox(height: 4),
-                            _LoadMoreButton(
-                              label: historyPage.hasMoreRecent
-                                  ? '加载更多'
-                                  : '加载更早 · 剩余 ${formatCount(historyPage.remainingOlder)}',
-                              onTap: () => _loadMoreHistory(historyPage),
-                            ),
-                          ] else if (historyPage.total > 0) ...[
-                            const SizedBox(height: 8),
-                            const Center(
+                        ] else ...[
+                          if (historyMeta.total == 0)
+                            const _EmptyState(forHistory: true)
+                          else if (previewBatches.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.only(bottom: 10),
                               child: Text(
-                                '已显示全部历史批次',
+                                '近 30 天暂无批次，可查看更早记录',
                                 style: TextStyle(
                                   color: AppTheme.muted,
-                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                  height: 1.4,
                                 ),
                               ),
-                            ),
-                          ],
+                            )
+                          else
+                            for (final batch in previewBatches) ...[
+                              _BatchCard(
+                                batch: batch,
+                                onTap: () => _openBatch(batch),
+                              ),
+                              const SizedBox(height: 10),
+                            ],
                         ],
+                        // 3 条预览后接大按钮，多数机型首屏可见。
+                        if (isTodo
+                            ? todoBatches.isNotEmpty || truncated
+                            : historyMeta.total > 0 ||
+                                historyMeta.olderTotal > 0 ||
+                                truncated)
+                          _OpenAllButton(
+                            label: isTodo
+                                ? (truncated ? '查看更多待办' : '查看全部待办')
+                                : (truncated ? '查看更多历史' : '查看全部历史'),
+                            onTap: () => _openList(_tab),
+                          ),
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ],
@@ -259,6 +223,410 @@ class _TeacherReviewPageState extends State<TeacherReviewPage> {
           ),
         );
       },
+    );
+  }
+}
+
+/// 待办 / 历史完整批次列表。
+class TeacherReviewListPage extends StatefulWidget {
+  const TeacherReviewListPage({super.key, required this.kind});
+
+  final TeacherReviewListKind kind;
+
+  @override
+  State<TeacherReviewListPage> createState() => _TeacherReviewListPageState();
+}
+
+class _TeacherReviewListPageState extends State<TeacherReviewListPage> {
+  final _searchCtrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
+  Timer? _searchDebounce;
+  var _keyword = '';
+  var _refreshing = false;
+  var _todoLimit = TeacherReviewService.historyPageSize;
+  var _recentLimit = TeacherReviewService.historyPageSize;
+  var _olderLimit = 0;
+
+  bool get _isTodo => widget.kind == TeacherReviewListKind.todo;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshing = true;
+    _scrollCtrl.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await TeacherReviewService.instance.ensureLoaded(force: true);
+      if (!mounted) return;
+      setState(() => _refreshing = false);
+      _scheduleFillViewport();
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _scrollCtrl.removeListener(_onScroll);
+    _scrollCtrl.dispose();
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollCtrl.hasClients) return;
+    final pos = _scrollCtrl.position;
+    if (pos.pixels >= pos.maxScrollExtent - 280) {
+      _loadMoreIfNeeded();
+    }
+  }
+
+  void _scheduleFillViewport() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollCtrl.hasClients) return;
+      if (_scrollCtrl.position.maxScrollExtent <= 24) {
+        _loadMoreIfNeeded();
+      }
+    });
+  }
+
+  void _resetPaging() {
+    _todoLimit = TeacherReviewService.historyPageSize;
+    _recentLimit = TeacherReviewService.historyPageSize;
+    _olderLimit = 0;
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() {});
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
+      setState(() {
+        _keyword = value.trim();
+        _resetPaging();
+      });
+      _scheduleFillViewport();
+    });
+  }
+
+  bool _loadMoreIfNeeded() {
+    final service = TeacherReviewService.instance;
+    var grew = false;
+    if (_isTodo) {
+      final all = service.batches(onlyPending: true, keyword: _keyword);
+      if (_todoLimit < all.length) {
+        setState(() {
+          _todoLimit =
+              (_todoLimit + TeacherReviewService.historyPageSize)
+                  .clamp(0, all.length);
+        });
+        grew = true;
+      }
+    } else {
+      final page = service.historyPage(
+        keyword: _keyword,
+        recentLimit: _recentLimit,
+        olderLimit: _olderLimit,
+      );
+      if (page.hasMoreRecent) {
+        setState(() {
+          _recentLimit += TeacherReviewService.historyPageSize;
+        });
+        grew = true;
+      } else if (page.hasMoreOlder) {
+        setState(() {
+          _olderLimit += TeacherReviewService.historyPageSize;
+        });
+        grew = true;
+      }
+    }
+    if (grew) _scheduleFillViewport();
+    return grew;
+  }
+
+  Future<void> _pullRefresh() async {
+    await TeacherReviewService.instance.refresh();
+    final err = TeacherReviewService.instance.loadError;
+    if (err != null && mounted) AppToast.show(context, err);
+    if (!mounted) return;
+    setState(_resetPaging);
+    _scheduleFillViewport();
+  }
+
+  Future<void> _openBatch(TeacherReviewBatch batch) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TeacherReviewBatchPage(batchId: batch.id),
+      ),
+    );
+    if (!mounted) return;
+    await TeacherReviewService.instance.refresh();
+  }
+
+  String get _title => _isTodo ? '全部待办' : '历史批次';
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: TeacherReviewService.instance,
+      builder: (context, _) {
+        final service = TeacherReviewService.instance;
+        final todoAll =
+            service.batches(onlyPending: true, keyword: _keyword);
+        final historyPage = service.historyPage(
+          keyword: _keyword,
+          recentLimit: _recentLimit,
+          olderLimit: _olderLimit,
+        );
+        final items = _isTodo
+            ? todoAll.take(_todoLimit).toList()
+            : historyPage.items;
+        final hasMore = _isTodo
+            ? _todoLimit < todoAll.length
+            : historyPage.hasMore;
+
+        return CartoonBackground(
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            appBar: AppBar(
+              title: Text(_title),
+              actions: [
+                if (_refreshing)
+                  const Padding(
+                    padding: EdgeInsets.only(right: 16),
+                    child: Center(
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            body: RefreshIndicator(
+              onRefresh: _pullRefresh,
+              child: ListView(
+                controller: _scrollCtrl,
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                children: [
+                  TextField(
+                    controller: _searchCtrl,
+                    onChanged: _onSearchChanged,
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: '搜索作业批次 / 学生',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      suffixIcon: _searchCtrl.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: '清除',
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                _onSearchChanged('');
+                              },
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    _isTodo
+                        ? '待办 ${formatCount(todoAll.length)} 批 · 已加载 ${formatCount(items.length)}'
+                        : (historyPage.olderTotal == 0
+                            ? '近30天 ${formatCount(historyPage.recentTotal)} · 已加载 ${formatCount(items.length)}'
+                            : '近30天 ${formatCount(historyPage.recentTotal)} · 更早 ${formatCount(historyPage.olderTotal)} · 已加载 ${formatCount(items.length)}'),
+                    style: const TextStyle(
+                      color: AppTheme.muted,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (items.isEmpty && !hasMore)
+                    _EmptyState(forHistory: !_isTodo)
+                  else if (items.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        '近 30 天暂无批次，上滑加载更早记录',
+                        style: TextStyle(
+                          color: AppTheme.muted,
+                          fontSize: 13,
+                        ),
+                      ),
+                    )
+                  else ...[
+                    for (var i = 0; i < items.length; i++) ...[
+                      if (!_isTodo &&
+                          historyPage.olderShown > 0 &&
+                          i == historyPage.recentShown) ...[
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(2, 6, 2, 12),
+                          child: Text(
+                            '更早记录',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                              color: AppTheme.muted,
+                            ),
+                          ),
+                        ),
+                      ],
+                      _BatchCard(
+                        batch: items[i],
+                        onTap: () => _openBatch(items[i]),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                  ],
+                  if (hasMore) ...[
+                    const SizedBox(height: 8),
+                    Center(
+                      child: Text(
+                        _isTodo || historyPage.hasMoreRecent
+                            ? '上滑加载更多'
+                            : '上滑加载更早记录',
+                        style: const TextStyle(
+                          color: AppTheme.muted,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ] else if (items.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    const Center(
+                      child: Text(
+                        '已显示全部',
+                        style: TextStyle(
+                          color: AppTheme.muted,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _TabChip extends StatelessWidget {
+  const _TabChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppTheme.button : Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          height: 42,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? AppTheme.button : const Color(0xFFE6EAF5),
+            ),
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: selected ? Colors.white : AppTheme.ink,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel({
+    required this.title,
+    required this.hint,
+  });
+
+  final String title;
+  final String hint;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            hint,
+            textAlign: TextAlign.right,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppTheme.muted,
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _OpenAllButton extends StatelessWidget {
+  const _OpenAllButton({
+    required this.label,
+    required this.onTap,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(48),
+        foregroundColor: AppTheme.button,
+        side: const BorderSide(color: Color(0xFFE6EAF5)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+        textStyle: const TextStyle(
+          fontWeight: FontWeight.w800,
+          fontSize: 14,
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(label),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right_rounded, size: 20),
+        ],
+      ),
     );
   }
 }
@@ -291,7 +659,7 @@ class _SummaryCard extends StatelessWidget {
           Text(
             pendingRecordings == 0
                 ? '当前没有待听录音；历史默认只看近 30 天'
-                : '先选批次再点评；历史默认近 30 天，更早按需加载',
+                : '先选批次再点评；点「更多」可搜索与加载全部',
             style: const TextStyle(
               color: AppTheme.muted,
               fontSize: 12,
@@ -381,71 +749,6 @@ class _MiniStat extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _TabChip extends StatelessWidget {
-  const _TabChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selected ? AppTheme.primary : Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          height: 42,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: selected ? AppTheme.primary : const Color(0xFFE6EAF5),
-            ),
-          ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: selected ? Colors.white : AppTheme.ink,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LoadMoreButton extends StatelessWidget {
-  const _LoadMoreButton({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return OutlinedButton(
-      onPressed: onTap,
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size.fromHeight(46),
-        foregroundColor: AppTheme.primary,
-        side: const BorderSide(color: Color(0xFFE6EAF5)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
-      child: Text(label),
     );
   }
 }
@@ -648,7 +951,7 @@ class _EmptyState extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             forHistory
-                ? '更早的批次可点下方「加载更早记录」查看'
+                ? '可点「更多」查看更早批次'
                 : '学生提交跟读后，对应作业批次会出现在待办',
             textAlign: TextAlign.center,
             style: const TextStyle(color: AppTheme.muted, height: 1.4),

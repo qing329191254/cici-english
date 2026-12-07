@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -127,10 +129,16 @@ async def create_speak_score(
 async def speech_report(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    days: int = Query(default=7, ge=1, le=90),
     word_set_id: int | None = Query(default=None),
-    low_threshold: float = Query(default=60.0, ge=0, le=100),
+    low_threshold: float = Query(default=85.0, ge=0, le=100),
 ):
-    stmt = select(SpeakScore).where(SpeakScore.user_id == user.id)
+    """按近 N 天汇总口语报告（维分/低分词/事件均落在同一时间窗）。"""
+    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+    stmt = select(SpeakScore).where(
+        SpeakScore.user_id == user.id,
+        SpeakScore.created_at >= cutoff,
+    )
     if word_set_id is not None:
         stmt = stmt.where(SpeakScore.word_set_id == word_set_id)
     rows = list((await db.execute(stmt)).scalars().all())
@@ -142,6 +150,7 @@ async def speech_report(
             integrity_avg=None,
             sample_count=0,
             dimension_sample_count=0,
+            period_days=days,
             low_score_words=[],
             wrong_words=[],
             recent_events=[],
@@ -163,7 +172,11 @@ async def speech_report(
         pronunciation_avg = overall_avg
     low = sorted({r.word for r in rows if r.score < low_threshold})
     wrong = sorted({r.word for r in rows if r.wrong_count > 0})
-    recent = sorted(rows, key=lambda r: r.id, reverse=True)[:100]
+    recent = sorted(
+        rows,
+        key=lambda r: (r.created_at, r.id),
+        reverse=True,
+    )[:100]
     recent_events = [
         SpeakScoreEventOut(
             id=r.id,
@@ -184,6 +197,7 @@ async def speech_report(
         integrity_avg=_dim_avg(integrity_vals),
         sample_count=len(rows),
         dimension_sample_count=dim_rows,
+        period_days=days,
         low_score_words=low,
         wrong_words=wrong,
         recent_events=recent_events,

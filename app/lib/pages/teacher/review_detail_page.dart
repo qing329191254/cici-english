@@ -9,9 +9,18 @@ import '../../widgets/profile_avatar.dart';
 import '../study/word_pronounce_bar.dart';
 
 class TeacherReviewDetailPage extends StatefulWidget {
-  const TeacherReviewDetailPage({super.key, required this.reviewId});
+  const TeacherReviewDetailPage({
+    super.key,
+    required this.reviewId,
+    this.includeIncompleteHomework = false,
+    this.advanceQueue = true,
+  });
 
   final String reviewId;
+  /// 与批次页「含进行中的零散录音」一致；队列下一条时沿用。
+  final bool includeIncompleteHomework;
+  /// 提交成功后是否自动进入同批次下一条待评。
+  final bool advanceQueue;
 
   @override
   State<TeacherReviewDetailPage> createState() =>
@@ -21,22 +30,27 @@ class TeacherReviewDetailPage extends StatefulWidget {
 class _TeacherReviewDetailPageState extends State<TeacherReviewDetailPage> {
   final _commentController = TextEditingController();
   final _player = AudioPlayer();
+  late String _reviewId;
   var _pointsDelta = 5;
   var _playingRecording = false;
   var _submitting = false;
 
   TeacherReviewItem? get _item =>
-      TeacherReviewService.instance.byId(widget.reviewId);
+      TeacherReviewService.instance.byId(_reviewId);
 
   @override
   void initState() {
     super.initState();
+    _reviewId = widget.reviewId;
+    _hydrateFromItem();
+  }
+
+  void _hydrateFromItem() {
     final item = _item;
-    if (item != null) {
-      _commentController.text = item.comment ?? '';
-      // 待点评默认 +5，已点评回看用当时发放值
-      _pointsDelta = item.pointsDelta ?? 5;
-    }
+    if (item == null) return;
+    _commentController.text = item.comment ?? '';
+    // 待点评默认 +5，已点评回看用当时发放值
+    _pointsDelta = item.pointsDelta ?? 5;
   }
 
   @override
@@ -106,8 +120,40 @@ class _TeacherReviewDetailPageState extends State<TeacherReviewDetailPage> {
     final pointsText = _pointsDelta == 0
         ? '未调整积分'
         : (_pointsDelta > 0 ? '已加 $_pointsDelta 积分' : '已扣 ${_pointsDelta.abs()} 积分');
-    AppToast.show(context, '点评已发回 ${item.studentName} · $pointsText');
-    Navigator.of(context).pop();
+
+    if (!widget.advanceQueue) {
+      AppToast.show(context, '已提交对 ${item.studentName} 的点评 · $pointsText');
+      Navigator.of(context).pop();
+      return;
+    }
+
+    final next = TeacherReviewService.instance.nextPendingInQueue(
+      batchId: item.batchId,
+      afterStudentId: item.studentId,
+      excludeId: item.id,
+      includeIncompleteHomework: widget.includeIncompleteHomework,
+    );
+    if (next == null) {
+      AppToast.show(
+        context,
+        '已提交对 ${item.studentName} 的点评 · $pointsText · 本批次待评已处理完',
+      );
+      Navigator.of(context).pop();
+      return;
+    }
+
+    await _player.stop();
+    if (!mounted) return;
+    AppToast.show(
+      context,
+      '已提交对 ${item.studentName} 的点评 · $pointsText · 下一条',
+    );
+    setState(() {
+      _reviewId = next.id;
+      _playingRecording = false;
+      _submitting = false;
+      _hydrateFromItem();
+    });
   }
 
   @override
@@ -203,7 +249,7 @@ class _TeacherReviewDetailPageState extends State<TeacherReviewDetailPage> {
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
-                            item.isPending ? '待点评' : '已发回',
+                            item.isPending ? '待点评' : '已点评',
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 12,
@@ -410,7 +456,7 @@ class _TeacherReviewDetailPageState extends State<TeacherReviewDetailPage> {
                         ),
                         const SizedBox(height: 4),
                         const Text(
-                          '发回点评时入账，默认 +5，可自行调整',
+                          '提交点评时入账，默认 +5，可自行调整',
                           style: TextStyle(
                             color: AppTheme.muted,
                             fontSize: 12,
@@ -492,7 +538,7 @@ class _TeacherReviewDetailPageState extends State<TeacherReviewDetailPage> {
                     const SizedBox(height: 20),
                     FilledButton(
                       onPressed: _submitting ? null : () => _submit(item),
-                      child: Text(_submitting ? '提交中…' : '发回学生'),
+                      child: Text(_submitting ? '提交中…' : '提交点评'),
                     ),
                   ],
                 ],

@@ -35,7 +35,8 @@ class TeacherHomeworkService extends ChangeNotifier {
 
   static const doneDefaultDays = 30;
   static const donePageSize = 20;
-  static const homePreviewCount = 2;
+  /// 首页单 Tab 预览条数：3 条 + 底部「查看全部」一般不用滚。
+  static const homePreviewCount = 3;
 
   bool get isLoading => _loading;
   bool get isLoadingMoreActive => _loadingMoreActive;

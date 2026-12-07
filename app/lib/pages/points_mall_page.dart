@@ -1,13 +1,11 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
-import '../config/api_config.dart';
-import '../services/api_http.dart';
 import '../services/auth_service.dart';
 import '../services/points_mall_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/signed_url_cache.dart';
 import '../widgets/app_toast.dart';
 
 /// 学生积分商城（独立页）。
@@ -70,7 +68,7 @@ class _PointsMallPageState extends State<PointsMallPage> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool force = false}) async {
     setState(() {
       // 已有列表时后台刷新，不要先清空再闪出来。
       if (_gifts.isEmpty) _loading = true;
@@ -91,63 +89,21 @@ class _PointsMallPageState extends State<PointsMallPage> {
       }
       _balance = session!.points;
 
-      final giftsUri = ApiConfig.uri('/mall/gifts').replace(
-        queryParameters: {
-          if (_query.trim().isNotEmpty) 'q': _query.trim(),
-        },
+      // 走服务层：短时内复用内存礼品（含签名 URL），避免每次进页换签名导致图片闪。
+      final err = await PointsMallService.instance.refreshFromServer(
+        giftQuery: _query,
+        force: force,
+        notify: false,
       );
-      final giftsRes = await apiGet(token, giftsUri);
-      if (giftsRes.statusCode < 200 || giftsRes.statusCode >= 300) {
-        throw ApiHttpException(
-          parseApiDetail(giftsRes),
-          statusCode: giftsRes.statusCode,
-        );
-      }
-
-      final raw = jsonDecode(giftsRes.body);
-      final parsed = <_GiftItem>[];
-      if (raw is List) {
-        for (final item in raw) {
-          if (item is! Map) continue;
-          final m = Map<String, dynamic>.from(item);
-          final id = (m['id'] as num?)?.toInt();
-          if (id == null) continue;
-          final iconUrl = '${m['icon_url'] ?? ''}'.trim();
-          parsed.add(
-            _GiftItem(
-              id: id,
-              title: '${m['title'] ?? '礼品'}'.trim(),
-              cost: (m['cost'] as num?)?.toInt() ?? 0,
-              description: '${m['description'] ?? ''}'.trim(),
-              slug: '${m['slug'] ?? ''}'.trim(),
-              iconUrl: iconUrl.isNotEmpty ? iconUrl : null,
-            ),
-          );
-        }
-      }
-
-      var pending = 0;
-      try {
-        final ordersRes = await apiGet(
-          token,
-          ApiConfig.uri('/mall/orders').replace(
-            queryParameters: const {'offset': '0', 'limit': '1'},
-          ),
-        );
-        if (ordersRes.statusCode >= 200 && ordersRes.statusCode < 300) {
-          final o = jsonDecode(ordersRes.body);
-          if (o is Map && o['pending_count'] is num) {
-            pending = (o['pending_count'] as num).toInt();
-          }
-        }
-      } catch (_) {}
-
       if (!mounted) return;
+
+      final nextGifts = _mapServiceGifts(PointsMallService.instance.gifts);
       setState(() {
         _loading = false;
-        _gifts = parsed;
-        _pending = pending;
-        _error = null;
+        // 失败时也尽量保留服务里已有列表，避免清空后图片全部重载。
+        if (nextGifts.isNotEmpty) _gifts = nextGifts;
+        _pending = PointsMallService.instance.pendingCount();
+        _error = err;
       });
       PointsMallService.instance.syncBalanceFromServer(_balance);
     } catch (e, st) {
@@ -156,7 +112,6 @@ class _PointsMallPageState extends State<PointsMallPage> {
       setState(() {
         _loading = false;
         _error = e.toString();
-        _gifts = const [];
       });
     }
   }
@@ -492,8 +447,9 @@ class _PointsMallPageState extends State<PointsMallPage> {
     }
 
     // GridView.builder 只构建可见卡，避免 Column 一次挂满导致卡顿。
+    // key 只跟搜索词走，勿绑 length，刷新列表时不要整表重建导致图片重解码。
     return GridView.builder(
-      key: ValueKey('mall-grid-${_gifts.length}-$_query'),
+      key: ValueKey('mall-grid-$_query'),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
@@ -505,6 +461,7 @@ class _PointsMallPageState extends State<PointsMallPage> {
       itemBuilder: (context, i) {
         final gift = _gifts[i];
         return _GiftCard(
+          key: ValueKey('gift-${gift.id}'),
           gift: gift,
           colorIndex: i,
           onTap: () => _openGift(gift, i),
@@ -566,7 +523,7 @@ class _GiftIconThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = iconUrl?.trim() ?? '';
+    final url = SignedUrlCache.stabilize(iconUrl) ?? '';
     final radius = BorderRadius.circular(borderRadius);
     return ClipRRect(
       borderRadius: radius,
@@ -585,7 +542,15 @@ class _GiftIconThumb extends StatelessWidget {
                 fit: BoxFit.cover,
                 width: expandWidth ? double.infinity : size,
                 height: size,
+                // 同图换签名 URL 时保留上一帧，避免空白闪一下。
+                gaplessPlayback: true,
+                filterQuality: FilterQuality.medium,
                 errorBuilder: (context, error, stackTrace) => _fallbackIcon(),
+                frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                  if (wasSynchronouslyLoaded || frame != null) return child;
+                  // 缓存未命中时先铺渐变底（外层已有），不要再叠一层占位闪动。
+                  return const SizedBox.expand();
+                },
               ),
       ),
     );
@@ -738,6 +703,7 @@ class _MallSearchField extends StatelessWidget {
 
 class _GiftCard extends StatelessWidget {
   const _GiftCard({
+    super.key,
     required this.gift,
     required this.colorIndex,
     required this.onTap,

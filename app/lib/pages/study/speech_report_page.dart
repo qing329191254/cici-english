@@ -105,6 +105,11 @@ class SpeechReportBody extends StatefulWidget {
     this.lowScoreWords = const [],
     this.wrongWords = const [],
     this.events = const [],
+    this.days = 7,
+    this.sampleCount,
+    this.periodAverage,
+    this.rangeLoading = false,
+    this.onDaysChanged,
     this.onHighlightTap,
   });
 
@@ -114,27 +119,50 @@ class SpeechReportBody extends StatefulWidget {
   final List<String> lowScoreWords;
   final List<String> wrongWords;
   final List<StudySpeakEvent> events;
+  /// 当前时间窗（服务端驱动时由父组件传入）。
+  final int days;
+  /// 服务端该窗内总跟读次数（可大于 events 条数上限）。
+  final int? sampleCount;
+  /// 服务端该窗内平均分。
+  final int? periodAverage;
+  final bool rangeLoading;
+  /// 非空时切 7/30 天交给父组件拉服务端；为空则本地按事件过滤。
+  final ValueChanged<int>? onDaysChanged;
   final VoidCallback? onHighlightTap;
+
+  bool get serverDriven => onDaysChanged != null;
 
   @override
   State<SpeechReportBody> createState() => _SpeechReportBodyState();
 }
 
 class _SpeechReportBodyState extends State<SpeechReportBody> {
-  int _days = 7;
+  int _localDays = 7;
+
+  int get _days => widget.serverDriven ? widget.days : _localDays;
+
+  void _setDays(int days) {
+    if (widget.onDaysChanged != null) {
+      widget.onDaysChanged!(days);
+      return;
+    }
+    setState(() => _localDays = days);
+  }
 
   List<StudySpeakEvent> get _filteredEvents {
     if (widget.events.isEmpty) return const [];
+    // 服务端已按 days 汇总并返回该窗内事件，不再本地截断。
+    if (widget.serverDriven) return widget.events;
     final cutoff = DateTime.now().subtract(Duration(days: _days));
     return widget.events.where((e) => e.createdAt.isAfter(cutoff)).toList();
   }
 
   Map<String, int> get _metrics {
-    // 有时间窗内本地事件时，用真实维分重算；否则用外部传入（多为服务端汇总）。
+    if (widget.serverDriven) return widget.metrics;
+    // 本地报告：有时间窗内事件时用真实维分重算。
     if (_filteredEvents.isEmpty) return widget.metrics;
     final fromEvents = metricsFromSpeakEvents(_filteredEvents);
     if (fromEvents.isEmpty) return widget.metrics;
-    // 本地事件若缺流利/完整，保留服务端同名维，避免切日期后假降维。
     return {
       ...widget.metrics,
       ...fromEvents,
@@ -142,20 +170,36 @@ class _SpeechReportBodyState extends State<SpeechReportBody> {
   }
 
   List<StudySpeakEvent> get _trendEvents {
-    final source = _filteredEvents.isEmpty ? widget.events : _filteredEvents;
+    final source = _filteredEvents;
     if (source.isEmpty) return const [];
-    return source.length <= 7 ? source : source.sublist(source.length - 7);
+    final chronological = [...source]
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    return chronological.length <= 7
+        ? chronological
+        : chronological.sublist(chronological.length - 7);
   }
 
   int? get _periodAverage {
+    if (widget.serverDriven) {
+      if (widget.sampleCount != null && widget.sampleCount! <= 0) return null;
+      return widget.periodAverage;
+    }
     if (_filteredEvents.isEmpty) return null;
     return (_filteredEvents.map((e) => e.score).reduce((a, b) => a + b) /
             _filteredEvents.length)
         .round();
   }
 
+  int get _periodSampleCount {
+    if (widget.serverDriven && widget.sampleCount != null) {
+      return widget.sampleCount!;
+    }
+    return _filteredEvents.length;
+  }
+
   int? get _averageDelta {
-    final events = _filteredEvents;
+    final events = [..._filteredEvents]
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     if (events.length < 4) return null;
     final mid = events.length ~/ 2;
     final earlier = events.sublist(0, mid);
@@ -168,6 +212,9 @@ class _SpeechReportBodyState extends State<SpeechReportBody> {
   }
 
   List<String> get _periodLowScoreWords {
+    if (widget.serverDriven) {
+      return widget.lowScoreWords.take(8).toList();
+    }
     if (_filteredEvents.isEmpty) return widget.lowScoreWords;
     final latest = <String, int>{};
     for (final event in _filteredEvents) {
@@ -288,7 +335,7 @@ class _SpeechReportBodyState extends State<SpeechReportBody> {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  '维度分来自口语评测真实结果，不再用总分估算',
+                  '跟读后由口语评测给出各维度分数，帮助你了解自己的发音情况。',
                   style: TextStyle(color: AppTheme.muted, height: 1.4),
                 ),
                 const SizedBox(height: 14),
@@ -302,7 +349,7 @@ class _SpeechReportBodyState extends State<SpeechReportBody> {
                 const _HelpItem(
                   title: '分数参考',
                   body:
-                      '85 分及以上为较好；75-84 分需要加强；低于 75 分建议进入薄弱词本重点练习。',
+                      '85 分及以上表现不错；75–84 分还可以再练；低于 75 分建议放进薄弱词本多练几遍。',
                 ),
               ],
             ),
@@ -377,14 +424,22 @@ class _SpeechReportBodyState extends State<SpeechReportBody> {
                   _RangeChip(
                     label: '最近 7 天',
                     selected: _days == 7,
-                    onTap: () => setState(() => _days = 7),
+                    onTap: widget.rangeLoading ? null : () => _setDays(7),
                   ),
                   const SizedBox(width: 8),
                   _RangeChip(
                     label: '最近 30 天',
                     selected: _days == 30,
-                    onTap: () => setState(() => _days = 30),
+                    onTap: widget.rangeLoading ? null : () => _setDays(30),
                   ),
+                  if (widget.rangeLoading) ...[
+                    const SizedBox(width: 12),
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ],
                 ],
               ),
               if (avg != null) ...[
@@ -404,7 +459,7 @@ class _SpeechReportBodyState extends State<SpeechReportBody> {
                     ],
                     const Spacer(),
                     Text(
-                      '共 ${_filteredEvents.length} 次跟读',
+                      '共 $_periodSampleCount 次跟读',
                       style: const TextStyle(
                         color: AppTheme.muted,
                         fontSize: 12,
@@ -416,12 +471,14 @@ class _SpeechReportBodyState extends State<SpeechReportBody> {
               ],
               const SizedBox(height: 20),
               if (entries.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
                   child: Center(
                     child: Text(
-                      '暂无评测维度数据',
-                      style: TextStyle(color: AppTheme.muted),
+                      widget.serverDriven
+                          ? '近 $_days 天还没有评分，去跟读几个词再来看'
+                          : '还没有评分，去跟读几个词再来看',
+                      style: const TextStyle(color: AppTheme.muted),
                     ),
                   ),
                 )
@@ -655,15 +712,15 @@ class _SpeechReportBodyState extends State<SpeechReportBody> {
 const _metricHelpItems = <(String, String)>[
   (
     '发音',
-    '来自口语评测的发音分（旧记录可能用综合分兜底）。',
+    '看单词读得准不准，比如音标、重音有没有读对。',
   ),
   (
     '流利度',
-    '来自口语评测的流利度；仅在有真实评测维分时显示。',
+    '看读得顺不顺、卡不卡顿。多跟读几次后才会出现这项分数。',
   ),
   (
     '完整度',
-    '来自口语评测的完整度；仅在有真实评测维分时显示。',
+    '看有没有把词读完整、有没有漏音。多跟读几次后才会出现这项分数。',
   ),
 ];
 
@@ -708,7 +765,7 @@ class _RangeChip extends StatelessWidget {
 
   final String label;
   final bool selected;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -717,7 +774,7 @@ class _RangeChip extends StatelessWidget {
     return FilterChip(
       label: Text(label),
       selected: selected,
-      onSelected: (_) => onTap(),
+      onSelected: onTap == null ? null : (_) => onTap!(),
       showCheckmark: false,
       selectedColor: const Color(0xFFEAF2FF),
       side: BorderSide(

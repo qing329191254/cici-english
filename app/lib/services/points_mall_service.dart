@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../config/api_config.dart';
+import '../utils/signed_url_cache.dart';
 import 'api_http.dart';
 import 'auth_service.dart';
 
@@ -148,10 +149,12 @@ class PointsMallService extends ChangeNotifier {
 
   int get balance => _balance;
 
-  /// 列表是否在 [maxAge] 内拉过（签名 URL 短期内可复用，避免反复解码大图）。
+  /// 列表是否在 [maxAge] 内拉过。
+  /// 只做极短去抖（避免连点/重建页狂刷）；后台改价改名会在下次进页很快看到。
+  /// 图片不闪靠 [_stableSignedUrl] 复用同路径签名，不靠拉长这个窗口。
   bool giftsFresh({
     String giftQuery = '',
-    Duration maxAge = const Duration(minutes: 2),
+    Duration maxAge = const Duration(seconds: 45),
   }) {
     if (_gifts.isEmpty || _lastGiftsFetchedAt == null) return false;
     if (_lastGiftQuery != giftQuery.trim()) return false;
@@ -330,12 +333,35 @@ class PointsMallService extends ChangeNotifier {
       _gifts = const [];
       return '礼品数据格式异常';
     }
+    // 旧签名 URL 按「去掉 query 后的路径」复用，避免每次刷新换签名导致 Image 缓存 miss 闪一下。
+    final previousById = <String, MallGift>{
+      for (final g in _gifts) g.id: g,
+    };
     final parsed = <MallGift>[];
     for (final item in raw) {
       // jsonDecode 有时是 Map<dynamic,dynamic>，不能用 is Map<String,dynamic> 直接滤掉。
       if (item is! Map) continue;
       try {
-        parsed.add(_giftFromJson(Map<String, dynamic>.from(item)));
+        final gift = _giftFromJson(Map<String, dynamic>.from(item));
+        final prev = previousById[gift.id];
+        parsed.add(
+          prev == null
+              ? gift
+              : MallGift(
+                  id: gift.id,
+                  slug: gift.slug,
+                  title: gift.title,
+                  cost: gift.cost,
+                  icon: gift.icon,
+                  kind: gift.kind,
+                  description: gift.description,
+                  stock: gift.stock,
+                  iconUrl: SignedUrlCache.preferStable(
+                    prev.iconUrl,
+                    gift.iconUrl,
+                  ),
+                ),
+        );
       } catch (_) {
         // 单条坏数据跳过，不让整页空白。
       }

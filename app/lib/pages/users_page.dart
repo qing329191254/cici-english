@@ -184,6 +184,32 @@ class _UsersPageState extends State<UsersPage> {
     return sections;
   }
 
+  /// 扁平行：分组头 / 空组提示 / 用户，便于 ListView.builder 按人回收。
+  List<_UserListRow> _buildListRows(List<_GroupSection> sections) {
+    final rows = <_UserListRow>[];
+    for (final section in sections) {
+      final group = section.group;
+      final keyId = group?.id ?? section.titleOverride ?? 'ungrouped';
+      final collapsed = _collapsedGroupIds.contains(keyId);
+      rows.add(
+        _UserListRow.header(
+          section: section,
+          keyId: keyId,
+          collapsed: collapsed,
+        ),
+      );
+      if (collapsed) continue;
+      if (section.users.isEmpty) {
+        rows.add(const _UserListRow.empty());
+        continue;
+      }
+      for (final user in section.users) {
+        rows.add(_UserListRow.user(user));
+      }
+    }
+    return rows;
+  }
+
   void _applyFilter(_StatusFilter next) {
     if (next == _filter) return;
     setState(() {
@@ -560,81 +586,84 @@ class _UsersPageState extends State<UsersPage> {
                         ),
                       ),
                     )
-                  : ListView.builder(
-                      padding: EdgeInsets.fromLTRB(
-                        16,
-                        4,
-                        16,
-                        hasSelection ? 100 : 24,
-                      ),
-                      itemCount: sections.length,
-                      itemBuilder: (context, index) {
-                        final section = sections[index];
-                        final group = section.group;
-                        final keyId = group?.id ?? section.titleOverride ?? 'ungrouped';
-                        final collapsed = _collapsedGroupIds.contains(keyId);
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _GroupHeader(
-                              title: section.title,
-                              count: section.users.length,
-                              collapsed: collapsed,
-                              onToggleCollapse: () {
-                                setState(() {
-                                  if (collapsed) {
-                                    _collapsedGroupIds.remove(keyId);
-                                  } else {
-                                    _collapsedGroupIds.add(keyId);
-                                  }
-                                });
-                              },
-                              onSelectGroup: group == null
-                                  ? (section.users.any((u) => u.isStudent)
-                                      ? () => _selectIds(
-                                            section.users
-                                                .where((u) => u.isStudent)
-                                                .map((u) => u.id),
-                                          )
-                                      : null)
-                                  : () => _selectGroup(group),
-                              onManageMembers:
-                                  group == null ? null : () => _editMembers(group),
-                              onRename:
-                                  group == null ? null : () => _renameGroup(group),
-                              onDelete:
-                                  group == null ? null : () => _deleteGroup(group),
-                            ),
-                            if (!collapsed) ...[
-                              if (section.users.isEmpty)
-                                const Padding(
-                                  padding: EdgeInsets.fromLTRB(4, 0, 4, 12),
-                                  child: Text(
-                                    '暂无成员',
-                                    style: TextStyle(
-                                      color: AppTheme.muted,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                )
-                              else
-                                ...section.users.map(
-                                  (user) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: _UserTile(
-                                      key: ValueKey(user.id),
-                                      user: user,
-                                      selected: _selectedIds.contains(user.id),
-                                      onTap: () => _toggle(user.id),
-                                      onAdjustPoints: user.isStudent
-                                          ? () => _adjustPoints(user)
-                                          : null,
-                                    ),
+                  : Builder(
+                      builder: (context) {
+                        final rows = _buildListRows(sections);
+                        return ListView.builder(
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            4,
+                            16,
+                            hasSelection ? 100 : 24,
+                          ),
+                          itemCount: rows.length,
+                          itemBuilder: (context, index) {
+                            final row = rows[index];
+                            final section = row.section;
+                            if (section != null) {
+                              final group = section.group;
+                              final keyId = row.keyId!;
+                              final collapsed = row.collapsed;
+                              return _GroupHeader(
+                                title: section.title,
+                                count: section.users.length,
+                                collapsed: collapsed,
+                                onToggleCollapse: () {
+                                  setState(() {
+                                    if (collapsed) {
+                                      _collapsedGroupIds.remove(keyId);
+                                    } else {
+                                      _collapsedGroupIds.add(keyId);
+                                    }
+                                  });
+                                },
+                                onSelectGroup: group == null
+                                    ? (section.users.any((u) => u.isStudent)
+                                        ? () => _selectIds(
+                                              section.users
+                                                  .where((u) => u.isStudent)
+                                                  .map((u) => u.id),
+                                            )
+                                        : null)
+                                    : () => _selectGroup(group),
+                                onManageMembers: group == null
+                                    ? null
+                                    : () => _editMembers(group),
+                                onRename: group == null
+                                    ? null
+                                    : () => _renameGroup(group),
+                                onDelete: group == null
+                                    ? null
+                                    : () => _deleteGroup(group),
+                              );
+                            }
+                            if (row.isEmptyHint) {
+                              return const Padding(
+                                padding: EdgeInsets.fromLTRB(4, 0, 4, 12),
+                                child: Text(
+                                  '暂无成员',
+                                  style: TextStyle(
+                                    color: AppTheme.muted,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                            ],
-                          ],
+                              );
+                            }
+                            final user = row.user!;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: _UserTile(
+                                key: ValueKey(user.id),
+                                user: user,
+                                selected: _selectedIds.contains(user.id),
+                                onTap: () => _toggle(user.id),
+                                onAdjustPoints: user.isStudent
+                                    ? () => _adjustPoints(user)
+                                    : null,
+                              ),
+                            );
+                          },
                         );
                       },
                     ),
@@ -665,6 +694,32 @@ class _GroupSection {
 
   String get title =>
       titleOverride ?? group?.name ?? '未分组';
+}
+
+class _UserListRow {
+  const _UserListRow._({
+    this.section,
+    this.keyId,
+    this.collapsed = false,
+    this.user,
+    this.isEmptyHint = false,
+  });
+
+  const _UserListRow.header({
+    required _GroupSection section,
+    required String keyId,
+    required bool collapsed,
+  }) : this._(section: section, keyId: keyId, collapsed: collapsed);
+
+  const _UserListRow.user(OnlineUser user) : this._(user: user);
+
+  const _UserListRow.empty() : this._(isEmptyHint: true);
+
+  final _GroupSection? section;
+  final String? keyId;
+  final bool collapsed;
+  final OnlineUser? user;
+  final bool isEmptyHint;
 }
 
 class _GroupHeader extends StatelessWidget {

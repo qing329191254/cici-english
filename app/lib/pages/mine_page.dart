@@ -624,12 +624,17 @@ class _SpeechReportLoader extends StatefulWidget {
 
 class _SpeechReportLoaderState extends State<_SpeechReportLoader> {
   var _loading = true;
+  var _rangeLoading = false;
+  var _days = 7;
+  var _serverOk = false;
   String? _error;
-  Map<String, int>? _metrics;
+  Map<String, int> _metrics = const {};
   List<String> _low = const [];
   List<String> _wrong = const [];
   List<StudySpeakEvent> _events = const [];
   String? _summary;
+  int _sampleCount = 0;
+  int? _periodAverage;
 
   @override
   void initState() {
@@ -652,36 +657,54 @@ class _SpeechReportLoaderState extends State<_SpeechReportLoader> {
     ];
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool rangeOnly = false, int? previousDays}) async {
     setState(() {
-      _loading = true;
+      if (rangeOnly) {
+        _rangeLoading = true;
+      } else {
+        _loading = true;
+      }
       _error = null;
     });
     try {
-      final report = await StudyApiService().fetchSpeechReport();
+      final report = await StudyApiService().fetchSpeechReport(days: _days);
       if (!mounted) return;
-      final metrics = report.toRadarMetrics();
+      final metrics = report.toDimensionMetrics();
       final hasDims = report.dimensionSampleCount > 0;
       final serverEvents = _mapServerEvents(report.recentEvents);
       setState(() {
+        _serverOk = true;
         _metrics = metrics;
         _low = report.lowScoreWords;
         _wrong = report.wrongWords;
-        _events = serverEvents.isNotEmpty ? serverEvents : widget.events;
+        _events = serverEvents;
+        _sampleCount = report.sampleCount;
+        _periodAverage =
+            report.sampleCount > 0 ? report.overallAvg.round() : null;
         _summary = report.sampleCount > 0
             ? (hasDims
-                ? '基于服务端 ${report.sampleCount} 条跟读记录（含评测维分）'
-                : '基于服务端 ${report.sampleCount} 条跟读记录；流利/完整需新跟读后才会出现')
-            : '暂无服务端跟读数据，以下为本地练习参考';
+                ? '近 $_days 天共跟读 ${report.sampleCount} 次'
+                : '近 $_days 天共跟读 ${report.sampleCount} 次，多练几次会出现流利度和完整度')
+            : '近 $_days 天还没有跟读记录';
         _loading = false;
+        _rangeLoading = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
+        if (previousDays != null) _days = previousDays;
         _error = e.toString();
         _loading = false;
+        _rangeLoading = false;
       });
     }
+  }
+
+  void _onDaysChanged(int days) {
+    if (days == _days || _rangeLoading || _loading) return;
+    final previous = _days;
+    setState(() => _days = days);
+    _load(rangeOnly: true, previousDays: previous);
   }
 
   @override
@@ -689,7 +712,7 @@ class _SpeechReportLoaderState extends State<_SpeechReportLoader> {
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (_error != null) {
+    if (_error != null && !_serverOk) {
       return ListView(
         padding: const EdgeInsets.all(24),
         children: [
@@ -699,21 +722,10 @@ class _SpeechReportLoaderState extends State<_SpeechReportLoader> {
         ],
       );
     }
-    final metrics = _metrics;
-    if (metrics == null) {
+    if (!_serverOk) {
       return SpeechReportBody(
         metrics: widget.fallbackMetrics,
-        summary: _summary,
-        lowScoreWords: _low,
-        wrongWords: _wrong,
-        events: _events.isNotEmpty ? _events : widget.events,
-        onHighlightTap: widget.onHighlightTap,
-      );
-    }
-    if (metrics.isEmpty && _low.isEmpty && _wrong.isEmpty) {
-      return SpeechReportBody(
-        metrics: widget.fallbackMetrics,
-        summary: '暂无服务端跟读记录，以下为本地练习参考',
+        summary: '还没有同步的跟读记录，先看看本机练习情况',
         lowScoreWords: widget.fallbackLowScoreWords,
         wrongWords: widget.fallbackWrongWords,
         events: widget.events,
@@ -721,11 +733,16 @@ class _SpeechReportLoaderState extends State<_SpeechReportLoader> {
       );
     }
     return SpeechReportBody(
-      metrics: metrics,
+      metrics: _metrics,
       summary: _summary,
       lowScoreWords: _low,
       wrongWords: _wrong,
       events: _events,
+      days: _days,
+      sampleCount: _sampleCount,
+      periodAverage: _periodAverage,
+      rangeLoading: _rangeLoading,
+      onDaysChanged: _onDaysChanged,
       onHighlightTap: widget.onHighlightTap,
     );
   }

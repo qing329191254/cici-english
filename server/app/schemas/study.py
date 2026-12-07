@@ -72,6 +72,7 @@ class SpeechReportOut(BaseModel):
     integrity_avg: float | None = None
     sample_count: int
     dimension_sample_count: int = 0
+    period_days: int = 7
     low_score_words: list[str]
     wrong_words: list[str]
     recent_events: list[SpeakScoreEventOut] = Field(default_factory=list)

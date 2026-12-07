@@ -10,6 +10,7 @@ import '../services/presence_service.dart';
 import '../services/study_catalog_service.dart';
 import '../services/study_progress_service.dart';
 import '../services/teacher_homework_service.dart';
+import '../services/teacher_review_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import 'games/game_lobby_page.dart';
@@ -77,6 +78,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         // 回前台同步老师作业等学习目录，避免会话内一直吃旧缓存。
         _refreshStudentCatalog();
         _refreshTeacherHomework();
+        _refreshTeacherReviews();
       case AppLifecycleState.inactive:
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
@@ -100,6 +102,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       await TeacherHomeworkService.instance.loadFromApi();
     } catch (_) {
       // 作业页 ListenableBuilder 会读 loadError；此处静默即可
+    }
+  }
+
+  Future<void> _refreshTeacherReviews() async {
+    if (widget.session.role != UserRole.teacher) return;
+    try {
+      await TeacherReviewService.instance.refresh();
+    } catch (_) {
+      // 点评页 ListenableBuilder 会读 loadError；此处静默即可
     }
   }
 
@@ -363,12 +374,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             _builtTabs.add(i);
             _index = i;
           });
-          // 从其它 Tab 切回学习/作业时强制刷新，新数据不用杀进程。
-          if (i == 0 && previous != 0) {
-            if (widget.session.role == UserRole.student) {
-              unawaited(_refreshStudentCatalog());
-            } else if (widget.session.role == UserRole.teacher) {
+          // 从其它 Tab 切回学习/作业/点评时强制刷新，新数据不用杀进程。
+          if (widget.session.role == UserRole.student &&
+              i == 0 &&
+              previous != 0) {
+            unawaited(_refreshStudentCatalog());
+          } else if (widget.session.role == UserRole.teacher) {
+            if (i == 0 && previous != 0) {
               unawaited(_refreshTeacherHomework());
+            } else if (i == 1 && previous != 1) {
+              unawaited(_refreshTeacherReviews());
             }
           }
         },

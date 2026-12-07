@@ -23,6 +23,9 @@ class TeacherHomeworkPage extends StatefulWidget {
 }
 
 class _TeacherHomeworkPageState extends State<TeacherHomeworkPage> {
+  static const _preview = TeacherHomeworkService.homePreviewCount;
+  var _tab = TeacherHomeworkListKind.active;
+
   @override
   void initState() {
     super.initState();
@@ -92,8 +95,18 @@ class _TeacherHomeworkPageState extends State<TeacherHomeworkPage> {
         }
         final active = service.activeBatches;
         final donePage = service.donePage;
-        const preview = TeacherHomeworkService.homePreviewCount;
-        final activePreview = active.take(preview).toList();
+        final doneTotal = donePage.recentTotal + donePage.olderTotal;
+        final isActive = _tab == TeacherHomeworkListKind.active;
+        final previewBatches = isActive
+            ? active.take(_preview).toList()
+            : donePage.items.take(_preview).toList();
+        final truncated = isActive
+            ? (active.length > _preview ||
+                service.activeHasMore ||
+                counts.active > previewBatches.length)
+            : (donePage.items.length > _preview ||
+                donePage.hasMore ||
+                doneTotal > previewBatches.length);
 
         return CartoonBackground(
           child: SafeArea(
@@ -111,8 +124,8 @@ class _TeacherHomeworkPageState extends State<TeacherHomeworkPage> {
                         icon: const Icon(Icons.add_rounded, size: 20),
                         label: const Text('布置'),
                         style: FilledButton.styleFrom(
-                          foregroundColor: const Color(0xFFF07A9F),
-                          backgroundColor: const Color(0xFFFFEDE0),
+                          foregroundColor: AppTheme.buttonPink,
+                          backgroundColor: const Color(0xFFF6E8EE),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
                             vertical: 10,
@@ -135,65 +148,93 @@ class _TeacherHomeworkPageState extends State<TeacherHomeworkPage> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                       children: [
-                        _SummaryRow(
+                        _SummaryCard(
                           activeCount: counts.active,
                           recentDone: counts.doneRecent,
                           olderDone: counts.doneOlder,
                           pendingReview: counts.pendingReview,
                         ),
-                        const SizedBox(height: 18),
-                        _SectionLabel(
-                          title: '进行中',
-                          hint: '未全部完成 · ${formatCount(counts.active)}',
-                          // 始终可进子页（搜索 / 分组筛选）。
-                          onMore: () =>
-                              _openList(TeacherHomeworkListKind.active),
-                        ),
-                        const SizedBox(height: 8),
-                        if (active.isEmpty)
-                          const _EmptyHint('暂无进行中的作业，点右上角布置一份吧')
-                        else
-                          for (final batch in activePreview) ...[
-                            _HomeworkBatchCard(
-                              batch: batch,
-                              onTap: () => _openDetail(batch.id),
-                            ),
-                            const SizedBox(height: 10),
-                          ],
-                        const SizedBox(height: 12),
-                        _SectionLabel(
-                          title: '已完成',
-                          hint: donePage.olderTotal == 0
-                              ? '近30天 ${formatCount(donePage.recentTotal)}'
-                              : '近30天 ${formatCount(donePage.recentTotal)} · 更早 ${formatCount(donePage.olderTotal)}',
-                          onMore: () =>
-                              _openList(TeacherHomeworkListKind.done),
-                        ),
-                        const SizedBox(height: 8),
-                        CartoonCard(
-                          onTap: () =>
-                              _openList(TeacherHomeworkListKind.done),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  donePage.total == 0 && !donePage.hasMore
-                                      ? '近 30 天还没有全部交齐的批次'
-                                      : '查看全部已完成作业',
-                                  style: const TextStyle(
-                                    color: AppTheme.muted,
-                                    fontWeight: FontWeight.w600,
-                                    height: 1.4,
-                                  ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _TabChip(
+                                label:
+                                    '进行中 ${formatCount(counts.active)}',
+                                selected: isActive,
+                                onTap: () => setState(
+                                  () =>
+                                      _tab = TeacherHomeworkListKind.active,
                                 ),
                               ),
-                              const Icon(
-                                Icons.chevron_right_rounded,
-                                color: AppTheme.muted,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _TabChip(
+                                label: '已完成 ${formatCount(doneTotal)}',
+                                selected: !isActive,
+                                onTap: () => setState(
+                                  () => _tab = TeacherHomeworkListKind.done,
+                                ),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
+                        const SizedBox(height: 14),
+                        _SectionLabel(
+                          title: isActive ? '进行中批次' : '已完成批次',
+                          hint: isActive
+                              ? '未全部完成 · ${formatCount(counts.active)}'
+                              : (donePage.olderTotal == 0
+                                  ? '近30天 ${formatCount(donePage.recentTotal)}'
+                                  : '近30天 ${formatCount(donePage.recentTotal)} · 更早 ${formatCount(donePage.olderTotal)}'),
+                        ),
+                        const SizedBox(height: 8),
+                        if (isActive) ...[
+                          if (active.isEmpty)
+                            const _EmptyHint('暂无进行中的作业，点右上角布置一份吧')
+                          else
+                            for (final batch in previewBatches) ...[
+                              _HomeworkBatchCard(
+                                batch: batch,
+                                onTap: () => _openDetail(batch.id),
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+                        ] else ...[
+                          if (doneTotal == 0)
+                            const _EmptyHint('近 30 天还没有全部交齐的批次')
+                          else if (previewBatches.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.only(bottom: 10),
+                              child: Text(
+                                '近 30 天暂无批次，可查看更早记录',
+                                style: TextStyle(
+                                  color: AppTheme.muted,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                  height: 1.4,
+                                ),
+                              ),
+                            )
+                          else
+                            for (final batch in previewBatches) ...[
+                              _HomeworkBatchCard(
+                                batch: batch,
+                                onTap: () => _openDetail(batch.id),
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+                        ],
+                        if (isActive
+                            ? active.isNotEmpty || truncated
+                            : doneTotal > 0 || truncated)
+                          _OpenAllButton(
+                            label: isActive
+                                ? (truncated ? '查看更多进行中' : '查看全部进行中')
+                                : (truncated ? '查看更多已完成' : '查看全部已完成'),
+                            onTap: () => _openList(_tab),
+                          ),
                       ],
                     ),
                   ),
@@ -207,8 +248,8 @@ class _TeacherHomeworkPageState extends State<TeacherHomeworkPage> {
   }
 }
 
-class _SummaryRow extends StatelessWidget {
-  const _SummaryRow({
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({
     required this.activeCount,
     required this.recentDone,
     required this.olderDone,
@@ -222,54 +263,98 @@ class _SummaryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _StatChip(
-            label: '进行中',
-            value: formatCount(activeCount),
-            colors: const [Color(0xFFF0B060), Color(0xFFF08A68)],
+    return CartoonCard(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '作业批次总览',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
           ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _StatChip(
-            label: olderDone > 0 ? '近30天完成' : '已完成',
-            value: formatCount(recentDone),
-            colors: const [Color(0xFF9EE4DC), Color(0xFF4EBEB2)],
+          const SizedBox(height: 4),
+          Text(
+            pendingReview == 0
+                ? '下方切换进行中 / 已完成；历史默认只看近 30 天'
+                : '有待点评录音时可去「点评」Tab 处理',
+            style: const TextStyle(
+              color: AppTheme.muted,
+              fontSize: 12,
+              height: 1.35,
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _StatChip(
-            label: '待点评',
-            value: formatCount(pendingReview),
-            colors: const [Color(0xFFF5C0D4), Color(0xFFF07A9F)],
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _MiniStat(
+                  value: formatCount(activeCount),
+                  label: '进行中',
+                  color: const Color(0xFFF08A68),
+                  bg: const Color(0xFFFFEDE0),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _MiniStat(
+                  value: formatCount(recentDone),
+                  label: olderDone > 0 ? '近30天' : '已完成',
+                  color: const Color(0xFF4EBEB2),
+                  bg: const Color(0xFFE8F8F0),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _MiniStat(
+                  value: formatCount(pendingReview),
+                  label: '待点评',
+                  color: const Color(0xFFF07A9F),
+                  bg: const Color(0xFFFFE8F2),
+                ),
+              ),
+            ],
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
-class _StatChip extends StatelessWidget {
-  const _StatChip({
-    required this.label,
+class _MiniStat extends StatelessWidget {
+  const _MiniStat({
     required this.value,
-    required this.colors,
+    required this.label,
+    required this.color,
+    required this.bg,
   });
 
-  final String label;
   final String value;
-  final List<Color> colors;
+  final String label;
+  final Color color;
+  final Color bg;
 
   @override
   Widget build(BuildContext context) {
-    return CartoonCard(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+          const SizedBox(height: 2),
           Text(
             label,
             maxLines: 1,
@@ -280,23 +365,87 @@ class _StatChip extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 4),
-          ShaderMask(
-            blendMode: BlendMode.srcIn,
-            shaderCallback: (bounds) => LinearGradient(
-              colors: colors,
-            ).createShader(bounds),
-            child: Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-              ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TabChip extends StatelessWidget {
+  const _TabChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppTheme.button : Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          height: 42,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? AppTheme.button : const Color(0xFFE6EAF5),
             ),
           ),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: selected ? Colors.white : AppTheme.ink,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OpenAllButton extends StatelessWidget {
+  const _OpenAllButton({
+    required this.label,
+    required this.onTap,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(48),
+        foregroundColor: AppTheme.button,
+        side: const BorderSide(color: Color(0xFFE6EAF5)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+        textStyle: const TextStyle(
+          fontWeight: FontWeight.w800,
+          fontSize: 14,
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(label),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right_rounded, size: 20),
         ],
       ),
     );
@@ -309,12 +458,10 @@ class _SectionLabel extends StatelessWidget {
   const _SectionLabel({
     required this.title,
     required this.hint,
-    this.onMore,
   });
 
   final String title;
   final String hint;
-  final VoidCallback? onMore;
 
   @override
   Widget build(BuildContext context) {
@@ -324,8 +471,8 @@ class _SectionLabel extends StatelessWidget {
           title,
           style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
         ),
-        const Spacer(),
-        Flexible(
+        const SizedBox(width: 12),
+        Expanded(
           child: Text(
             hint,
             textAlign: TextAlign.right,
@@ -338,24 +485,6 @@ class _SectionLabel extends StatelessWidget {
             ),
           ),
         ),
-        if (onMore != null) ...[
-          const SizedBox(width: 10),
-          InkWell(
-            onTap: onMore,
-            borderRadius: BorderRadius.circular(999),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              child: Text(
-                '更多',
-                style: TextStyle(
-                  color: AppTheme.primary,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12,
-                ),
-              ),
-            ),
-          ),
-        ],
       ],
     );
   }
@@ -391,6 +520,7 @@ class TeacherHomeworkListPage extends StatefulWidget {
 
 class _TeacherHomeworkListPageState extends State<TeacherHomeworkListPage> {
   final _searchCtrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
   Timer? _searchDebounce;
   var _refreshing = false;
   List<OnlineUser> _students = const [];
@@ -404,6 +534,7 @@ class _TeacherHomeworkListPageState extends State<TeacherHomeworkListPage> {
     final service = TeacherHomeworkService.instance;
     _searchCtrl.text = service.query;
     _refreshing = true;
+    _scrollCtrl.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _loadFilterOptions();
       await _refreshLatest();
@@ -413,8 +544,43 @@ class _TeacherHomeworkListPageState extends State<TeacherHomeworkListPage> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    _scrollCtrl.removeListener(_onScroll);
+    _scrollCtrl.dispose();
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollCtrl.hasClients) return;
+    final pos = _scrollCtrl.position;
+    if (pos.pixels >= pos.maxScrollExtent - 280) {
+      unawaited(_maybeLoadMore());
+    }
+  }
+
+  bool get _canLoadMore {
+    final service = TeacherHomeworkService.instance;
+    if (service.isLoading) return false;
+    if (widget.kind == TeacherHomeworkListKind.active) {
+      return service.activeHasMore && !service.isLoadingMoreActive;
+    }
+    return service.donePage.hasMore && !service.isLoadingMoreDone;
+  }
+
+  Future<void> _maybeLoadMore() async {
+    if (!_canLoadMore) return;
+    await _loadMore();
+    _scheduleFillViewport();
+  }
+
+  /// 首屏内容不够一屏但仍有下一页时，继续自动补页。
+  void _scheduleFillViewport() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollCtrl.hasClients) return;
+      if (_scrollCtrl.position.maxScrollExtent <= 24) {
+        unawaited(_maybeLoadMore());
+      }
+    });
   }
 
   Future<void> _loadFilterOptions() async {
@@ -465,11 +631,13 @@ class _TeacherHomeworkListPageState extends State<TeacherHomeworkListPage> {
     if (!mounted) return;
     setState(() => _refreshing = false);
     if (err != null) AppToast.show(context, err);
+    _scheduleFillViewport();
   }
 
   Future<void> _pullRefresh() async {
     final err = await TeacherHomeworkService.instance.loadFromApi();
     if (err != null && mounted) AppToast.show(context, err);
+    if (mounted) _scheduleFillViewport();
   }
 
   void _onSearchChanged(String value) {
@@ -480,6 +648,7 @@ class _TeacherHomeworkListPageState extends State<TeacherHomeworkListPage> {
         query: value,
       );
       if (err != null && mounted) AppToast.show(context, err);
+      if (mounted) _scheduleFillViewport();
     });
   }
 
@@ -516,6 +685,7 @@ class _TeacherHomeworkListPageState extends State<TeacherHomeworkListPage> {
       );
     }
     if (err != null && mounted) AppToast.show(context, err);
+    if (mounted) _scheduleFillViewport();
   }
 
   Future<void> _clearAllFilters() async {
@@ -526,6 +696,7 @@ class _TeacherHomeworkListPageState extends State<TeacherHomeworkListPage> {
     });
     final err = await TeacherHomeworkService.instance.clearFilters();
     if (err != null && mounted) AppToast.show(context, err);
+    if (mounted) _scheduleFillViewport();
   }
 
   Future<void> _openScopeFilter() async {
@@ -617,6 +788,7 @@ class _TeacherHomeworkListPageState extends State<TeacherHomeworkListPage> {
             body: RefreshIndicator(
               onRefresh: _pullRefresh,
               child: ListView(
+                controller: _scrollCtrl,
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
@@ -657,7 +829,7 @@ class _TeacherHomeworkListPageState extends State<TeacherHomeworkListPage> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: AppTheme.primary,
+                            foregroundColor: AppTheme.button,
                             side: const BorderSide(color: Color(0xFFD9D4CE)),
                             minimumSize: const Size.fromHeight(44),
                             shape: RoundedRectangleBorder(
@@ -703,7 +875,11 @@ class _TeacherHomeworkListPageState extends State<TeacherHomeworkListPage> {
                               : '近 30 天还没有全部交齐的批次'),
                     )
                   else if (items.isEmpty)
-                    const _EmptyHint('近 30 天暂无已完成批次，可加载更早记录')
+                    _EmptyHint(
+                      loadingMore
+                          ? '正在加载更早记录…'
+                          : '近 30 天暂无已完成批次，下滑可加载更早记录',
+                    )
                   else ...[
                     for (var i = 0; i < items.length; i++) ...[
                       if (!isActive &&
@@ -728,28 +904,31 @@ class _TeacherHomeworkListPageState extends State<TeacherHomeworkListPage> {
                       const SizedBox(height: 10),
                     ],
                   ],
-                  if (hasMore) ...[
-                    const SizedBox(height: 4),
-                    OutlinedButton(
-                      onPressed: loadingMore ? null : _loadMore,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(46),
-                        foregroundColor: AppTheme.primary,
-                        side: const BorderSide(color: Color(0xFFE6EAF5)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                  if (loadingMore) ...[
+                    const SizedBox(height: 8),
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.4),
                         ),
                       ),
+                    ),
+                  ] else if (hasMore && items.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Center(
                       child: Text(
-                        loadingMore
-                            ? '加载中…'
-                            : isActive
-                                ? '加载更多'
-                                : donePage.hasMoreRecent
-                                    ? '加载更多'
-                                    : '加载更早 · 剩余 ${formatCount(donePage.remainingOlder)}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        isActive
+                            ? '上滑加载更多'
+                            : donePage.hasMoreRecent
+                                ? '上滑加载更多'
+                                : '上滑加载更早记录',
+                        style: const TextStyle(
+                          color: AppTheme.muted,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ] else if (items.isNotEmpty) ...[
@@ -1730,7 +1909,7 @@ class _StudentModesSheetState extends State<_StudentModesSheet> {
                       Set<HomeworkMode>.from(_selected),
                     ),
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.primary,
+                      backgroundColor: AppTheme.button,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(999),
                       ),
@@ -2284,29 +2463,59 @@ class _HomeworkScopeFilterSheet extends StatefulWidget {
 
 class _HomeworkScopeFilterSheetState extends State<_HomeworkScopeFilterSheet> {
   final _queryCtrl = TextEditingController();
+  var _keyword = '';
+  Timer? _filterDebounce;
 
   @override
   void dispose() {
+    _filterDebounce?.cancel();
     _queryCtrl.dispose();
     super.dispose();
   }
 
+  void _onQueryChanged(String value) {
+    _filterDebounce?.cancel();
+    // 人多时避免每个按键都全量过滤 + rebuild。
+    _filterDebounce = Timer(const Duration(milliseconds: 160), () {
+      if (!mounted) return;
+      setState(() => _keyword = value.trim().toLowerCase());
+    });
+  }
+
   List<TeacherGroup> get _filteredGroups {
-    final q = _queryCtrl.text.trim().toLowerCase();
-    if (q.isEmpty) return widget.groups;
+    if (_keyword.isEmpty) return widget.groups;
     return [
       for (final g in widget.groups)
-        if (g.name.toLowerCase().contains(q)) g,
+        if (g.name.toLowerCase().contains(_keyword)) g,
     ];
   }
 
   List<OnlineUser> get _filteredStudents {
-    final q = _queryCtrl.text.trim().toLowerCase();
-    if (q.isEmpty) return widget.students;
+    if (_keyword.isEmpty) return widget.students;
     return [
       for (final s in widget.students)
-        if (s.displayName.toLowerCase().contains(q)) s,
+        if (s.displayName.toLowerCase().contains(_keyword)) s,
     ];
+  }
+
+  List<_ScopeFilterRow> _buildRows(
+    List<TeacherGroup> groups,
+    List<OnlineUser> students,
+  ) {
+    final rows = <_ScopeFilterRow>[];
+    if (groups.isNotEmpty) {
+      rows.add(const _ScopeFilterRow.header('分组'));
+      for (final g in groups) {
+        rows.add(_ScopeFilterRow.group(g));
+      }
+    }
+    if (students.isNotEmpty) {
+      rows.add(const _ScopeFilterRow.header('学生'));
+      for (final s in students) {
+        rows.add(_ScopeFilterRow.student(s));
+      }
+    }
+    return rows;
   }
 
   @override
@@ -2314,6 +2523,7 @@ class _HomeworkScopeFilterSheetState extends State<_HomeworkScopeFilterSheet> {
     final media = MediaQuery.of(context);
     final groups = _filteredGroups;
     final students = _filteredStudents;
+    final rows = _buildRows(groups, students);
     return Container(
       height: media.size.height * 0.72,
       decoration: const BoxDecoration(
@@ -2365,7 +2575,7 @@ class _HomeworkScopeFilterSheetState extends State<_HomeworkScopeFilterSheet> {
               const SizedBox(height: 12),
               TextField(
                 controller: _queryCtrl,
-                onChanged: (_) => setState(() {}),
+                onChanged: _onQueryChanged,
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   hintText: '搜索分组或学生',
@@ -2375,8 +2585,9 @@ class _HomeworkScopeFilterSheetState extends State<_HomeworkScopeFilterSheet> {
                       : IconButton(
                           tooltip: '清除',
                           onPressed: () {
+                            _filterDebounce?.cancel();
                             _queryCtrl.clear();
-                            setState(() {});
+                            setState(() => _keyword = '');
                           },
                           icon: const Icon(Icons.close_rounded),
                         ),
@@ -2391,32 +2602,47 @@ class _HomeworkScopeFilterSheetState extends State<_HomeworkScopeFilterSheet> {
                           style: TextStyle(color: AppTheme.muted),
                         ),
                       )
-                    : groups.isEmpty && students.isEmpty
+                    : rows.isEmpty
                         ? const Center(
                             child: Text(
                               '没有匹配结果',
                               style: TextStyle(color: AppTheme.muted),
                             ),
                           )
-                        : ListView(
-                            children: [
-                              if (groups.isNotEmpty) ...[
-                                const Padding(
-                                  padding: EdgeInsets.fromLTRB(2, 4, 2, 8),
+                        : ListView.builder(
+                            itemCount: rows.length,
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
+                            itemBuilder: (context, index) {
+                              final row = rows[index];
+                              final header = row.header;
+                              if (header != null) {
+                                return Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    2,
+                                    index == 0 ? 4 : 10,
+                                    2,
+                                    8,
+                                  ),
                                   child: Text(
-                                    '分组',
-                                    style: TextStyle(
+                                    header,
+                                    style: const TextStyle(
                                       fontWeight: FontWeight.w800,
                                       fontSize: 13,
                                       color: AppTheme.muted,
                                     ),
                                   ),
-                                ),
-                                for (final group in groups) ...[
-                                  _ScopeFilterTile(
+                                );
+                              }
+                              final group = row.group;
+                              if (group != null) {
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: _ScopeFilterTile(
                                     title: group.name,
                                     subtitle: '${group.memberIds.length} 人',
-                                    selected: group.id == widget.selectedGroupId,
+                                    selected:
+                                        group.id == widget.selectedGroupId,
                                     leading: const SizedBox(
                                       width: 40,
                                       height: 40,
@@ -2430,47 +2656,29 @@ class _HomeworkScopeFilterSheetState extends State<_HomeworkScopeFilterSheet> {
                                       _HomeworkScopeFilterResult(group: group),
                                     ),
                                   ),
-                                  const SizedBox(height: 8),
-                                ],
-                              ],
-                              if (students.isNotEmpty) ...[
-                                Padding(
-                                  padding: EdgeInsets.fromLTRB(
-                                    2,
-                                    groups.isEmpty ? 4 : 10,
-                                    2,
-                                    8,
+                                );
+                              }
+                              final student = row.student!;
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: _ScopeFilterTile(
+                                  title: student.displayName,
+                                  selected:
+                                      student.id == widget.selectedStudentId,
+                                  leading: ProfileAvatar(
+                                    avatarId: student.avatarId,
+                                    avatarUrl: student.avatarUrl,
+                                    size: 40,
                                   ),
-                                  child: const Text(
-                                    '学生',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 13,
-                                      color: AppTheme.muted,
+                                  onTap: () => Navigator.pop(
+                                    context,
+                                    _HomeworkScopeFilterResult(
+                                      student: student,
                                     ),
                                   ),
                                 ),
-                                for (final student in students) ...[
-                                  _ScopeFilterTile(
-                                    title: student.displayName,
-                                    selected:
-                                        student.id == widget.selectedStudentId,
-                                    leading: ProfileAvatar(
-                                      avatarId: student.avatarId,
-                                      avatarUrl: student.avatarUrl,
-                                      size: 40,
-                                    ),
-                                    onTap: () => Navigator.pop(
-                                      context,
-                                      _HomeworkScopeFilterResult(
-                                        student: student,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                ],
-                              ],
-                            ],
+                              );
+                            },
                           ),
               ),
             ],
@@ -2479,6 +2687,23 @@ class _HomeworkScopeFilterSheetState extends State<_HomeworkScopeFilterSheet> {
       ),
     );
   }
+}
+
+class _ScopeFilterRow {
+  const _ScopeFilterRow._({this.header, this.group, this.student});
+
+  const _ScopeFilterRow.header(String title)
+      : this._(header: title);
+
+  const _ScopeFilterRow.group(TeacherGroup value)
+      : this._(group: value);
+
+  const _ScopeFilterRow.student(OnlineUser value)
+      : this._(student: value);
+
+  final String? header;
+  final TeacherGroup? group;
+  final OnlineUser? student;
 }
 
 class _ScopeFilterTile extends StatelessWidget {

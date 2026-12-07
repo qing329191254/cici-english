@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../config/api_config.dart';
 import '../models/teacher_review.dart';
+import '../utils/signed_url_cache.dart';
 import 'api_http.dart';
 import 'auth_service.dart';
 
@@ -14,6 +15,8 @@ class TeacherReviewService extends ChangeNotifier {
   static final TeacherReviewService instance = TeacherReviewService._();
   static const historyPageSize = 8;
   static const historyRecentDays = 30;
+  /// 首页单 Tab 预览条数：3 条 + 底部「查看全部」一般不用滚。
+  static const homePreviewCount = 3;
 
   final _auth = AuthService();
   List<TeacherReviewItem> _items = const [];
@@ -30,10 +33,43 @@ class TeacherReviewService extends ChangeNotifier {
   int get doneCount =>
       _items.where((e) => e.status == TeacherReviewStatus.done).length;
 
+  void resetLocalState() {
+    _items = const [];
+    _loading = false;
+    _loadError = null;
+    notifyListeners();
+  }
+
   Future<void> ensureLoaded({bool force = false}) async {
     if (_loading) return;
     if (_items.isNotEmpty && !force && _loadError == null) return;
     await refresh();
+  }
+
+  /// 点评提交后队列下一条：同学生优先，再同批次其他学生。
+  TeacherReviewItem? nextPendingInQueue({
+    required String batchId,
+    required String afterStudentId,
+    String? excludeId,
+    bool includeIncompleteHomework = false,
+  }) {
+    final pending = itemsInBatch(
+      batchId,
+      status: TeacherReviewStatus.pending,
+      includeIncompleteHomework: includeIncompleteHomework,
+    );
+    TeacherReviewItem? pick(Iterable<TeacherReviewItem> source) {
+      for (final item in source) {
+        if (excludeId != null && item.id == excludeId) continue;
+        return item;
+      }
+      return null;
+    }
+
+    return pick(
+          pending.where((e) => e.studentId == afterStudentId),
+        ) ??
+        pick(pending.where((e) => e.studentId != afterStudentId));
   }
 
   Future<void> refresh() async {
@@ -54,9 +90,17 @@ class TeacherReviewService extends ChangeNotifier {
       if (raw is! List) {
         _items = const [];
       } else {
+        // 同学生头像路径不变时复用旧签名，避免刷新列表头像闪一下。
+        final prevAvatarByStudent = <String, String?>{
+          for (final item in _items) item.studentId: item.studentAvatarUrl,
+        };
         _items = [
           for (final item in raw)
-            if (item is Map<String, dynamic>) _itemFromJson(item),
+            if (item is Map<String, dynamic>)
+              _itemFromJson(
+                item,
+                previousAvatarUrl: prevAvatarByStudent['${item['student_id']}'],
+              ),
         ];
       }
       _loadError = null;
@@ -228,7 +272,11 @@ class TeacherReviewService extends ChangeNotifier {
       }
       final data = jsonDecode(response.body);
       if (data is Map<String, dynamic>) {
-        final updated = _itemFromJson(data);
+        final previous = byId(id);
+        final updated = _itemFromJson(
+          data,
+          previousAvatarUrl: previous?.studentAvatarUrl,
+        );
         _items = [
           for (final item in _items)
             if (item.id == id) updated else item,
@@ -295,7 +343,10 @@ class TeacherReviewService extends ChangeNotifier {
     );
   }
 
-  static TeacherReviewItem _itemFromJson(Map<String, dynamic> json) {
+  static TeacherReviewItem _itemFromJson(
+    Map<String, dynamic> json, {
+    String? previousAvatarUrl,
+  }) {
     final statusRaw = (json['status'] as String?)?.trim() ?? 'pending';
     final status = statusRaw == 'done'
         ? TeacherReviewStatus.done
@@ -303,6 +354,7 @@ class TeacherReviewService extends ChangeNotifier {
     final submitted = DateTime.tryParse(json['submitted_at'] as String? ?? '') ??
         DateTime.now();
     final reviewed = DateTime.tryParse(json['reviewed_at'] as String? ?? '');
+    final nextAvatarUrl = (json['student_avatar_url'] as String?)?.trim();
     return TeacherReviewItem(
       id: '${json['id']}',
       batchId: (json['batch_id'] as String?)?.trim().isNotEmpty == true
@@ -319,7 +371,10 @@ class TeacherReviewService extends ChangeNotifier {
           (json['student_avatar_id'] as String?)?.trim().isNotEmpty == true
               ? (json['student_avatar_id'] as String).trim()
               : 'face_blue',
-      studentAvatarUrl: (json['student_avatar_url'] as String?)?.trim(),
+      studentAvatarUrl: SignedUrlCache.preferStable(
+        previousAvatarUrl,
+        nextAvatarUrl,
+      ),
       word: (json['word'] as String?)?.trim() ?? '',
       wordZh: (json['word_zh'] as String?)?.trim() ?? '',
       aiScore: (json['ai_score'] as num?)?.round() ?? 0,

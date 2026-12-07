@@ -68,6 +68,7 @@ class SpeechReportData {
     this.fluencyAvg,
     this.integrityAvg,
     this.dimensionSampleCount = 0,
+    this.periodDays = 7,
     this.recentEvents = const [],
   });
 
@@ -77,12 +78,13 @@ class SpeechReportData {
   final double? integrityAvg;
   final int sampleCount;
   final int dimensionSampleCount;
+  final int periodDays;
   final List<String> lowScoreWords;
   final List<String> wrongWords;
   final List<SpeakScoreEventData> recentEvents;
 
-  /// 报告雷达用的真实维分（无假推算）。缺维则省略。
-  Map<String, int> toRadarMetrics() {
+  /// 报告用的真实维分（无假推算）。缺维则省略。
+  Map<String, int> toDimensionMetrics() {
     final out = <String, int>{};
     final pronunciation = pronunciationAvg ?? overallAvg;
     if (sampleCount > 0) {
@@ -222,13 +224,20 @@ class StudyApiService {
     }
   }
 
-  Future<SpeechReportData> fetchSpeechReport() async {
+  Future<SpeechReportData> fetchSpeechReport({int days = 7}) async {
     final session = await _auth.restoreSession();
     final token = session?.token;
     if (token == null || token.isEmpty) {
       throw ApiHttpException('请先登录');
     }
-    final response = await apiGet(token, ApiConfig.uri('/study/speech-report'));
+    final period = days.clamp(1, 90);
+    final uri = ApiConfig.uri('/study/speech-report').replace(
+      queryParameters: {
+        'days': '$period',
+        'low_threshold': '85',
+      },
+    );
+    final response = await apiGet(token, uri);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiHttpException(parseApiDetail(response));
     }
@@ -284,6 +293,7 @@ class StudyApiService {
       sampleCount: (data['sample_count'] as num?)?.toInt() ?? 0,
       dimensionSampleCount:
           (data['dimension_sample_count'] as num?)?.toInt() ?? 0,
+      periodDays: (data['period_days'] as num?)?.toInt() ?? period,
       lowScoreWords: words(data['low_score_words']),
       wrongWords: words(data['wrong_words']),
       recentEvents: recentEvents,
