@@ -4,7 +4,7 @@ Supported formats:
 - word_list: 鲁科「单词正序答案（单词表）」`1.hello /h…/  1. 你好`
 - lesson_dialog: 鲁科「课文翻译」`Name: EN` + `Name：ZH`
 - csv: existing admin CSV rows
-- flashcard_xlsx: 闪卡 Excel（嵌入图片 + 英文；页码列忽略；中文可后补）
+- flashcard_xlsx: 闪卡 Excel（嵌入图片 + 英文；可选「单元」列拆分；页码列忽略；中文可后补）
 """
 
 from __future__ import annotations
@@ -266,12 +266,27 @@ def _to_jpeg_bytes(raw: bytes, *, max_edge: int = 800) -> bytes | None:
         return None
 
 
+def _flashcard_unit_title(raw: str, *, default_unit_title: str) -> str:
+    """Normalize Excel unit cell: 'Unit 1' -> '第一单元'; blank -> default."""
+    text = re.sub(r"\s+", " ", (raw or "").replace("\xa0", " ")).strip()
+    if not text:
+        return default_unit_title
+    unit_m = _UNIT_RE.match(text)
+    if unit_m:
+        return format_unit_title(unit_m.group(1), unit_m.group(2) or "")
+    # Already Chinese-style or custom title from client.
+    cn_m = re.match(r"^第([一二三四五六七八九十\d]+)单元(.*)$", text)
+    if cn_m:
+        return format_unit_title(cn_m.group(1), (cn_m.group(2) or "").lstrip(" ··-—"))
+    return text[:128]
+
+
 def parse_flashcard_xlsx(
     data: bytes,
     *,
     default_unit_title: str = "导入内容",
 ) -> ParsedBookContent:
-    """Parse Kids Box style flashcard workbook: image | English | page(ignored)."""
+    """Parse Kids Box style flashcard workbook: image | English | page | unit."""
     try:
         from openpyxl import load_workbook
     except ImportError as exc:
@@ -290,12 +305,15 @@ def parse_flashcard_xlsx(
             header_map[col] = "zh"
         elif h in {"图片", "image", "img", "picture"}:
             header_map[col] = "image"
+        elif h in {"单元", "unit", "unitname", "单元名称"}:
+            header_map[col] = "unit"
         # 教材页码 / page → ignore
 
     en_col = next((c for c, k in header_map.items() if k == "en"), None)
     zh_col = next((c for c, k in header_map.items() if k == "zh"), None)
+    unit_col = next((c for c, k in header_map.items() if k == "unit"), None)
     if en_col is None:
-        # Fallback: common layout 图片|英文|页码
+        # Fallback: common layout 图片|英文|页码|单元
         en_col = 2
         zh_col = None
 
@@ -314,7 +332,19 @@ def parse_flashcard_xlsx(
         if jpeg:
             images_by_row[row] = jpeg
 
-    unit = ParsedUnit(title=default_unit_title)
+    units: list[ParsedUnit] = []
+    units_by_key: dict[str, ParsedUnit] = {}
+
+    def ensure_unit(title: str) -> ParsedUnit:
+        key = unit_match_key(title) or f"title:{title}"
+        existing = units_by_key.get(key)
+        if existing is not None:
+            return existing
+        unit = ParsedUnit(title=title)
+        units_by_key[key] = unit
+        units.append(unit)
+        return unit
+
     max_row = ws.max_row or 1
     for row in range(2, max_row + 1):
         en_raw = ws.cell(row, en_col).value
@@ -324,6 +354,11 @@ def parse_flashcard_xlsx(
         zh = ""
         if zh_col is not None:
             zh = str(ws.cell(row, zh_col).value or "").strip()
+        unit_raw = ""
+        if unit_col is not None:
+            unit_raw = str(ws.cell(row, unit_col).value or "")
+        title = _flashcard_unit_title(unit_raw, default_unit_title=default_unit_title)
+        unit = ensure_unit(title)
         unit.entries.append(
             ParsedEntry(
                 en=en[:256],
@@ -334,9 +369,10 @@ def parse_flashcard_xlsx(
             )
         )
 
+    dedupe_parsed_units(units)
     return ParsedBookContent(
         format=ImportFormat.flashcard_xlsx,
-        units=[unit] if unit.entries else [],
+        units=units,
     )
 
 
