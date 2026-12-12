@@ -22,6 +22,8 @@ server/tests/.tmp/
 deploy/dist/
 deploy/cici-english-server.tar.gz
 deploy/_payload.b64
+deploy/secrets.litessl.env
+**/.secrets.litessl.env
 
 # Node
 admin/node_modules/
@@ -33,6 +35,11 @@ admin/.env.*.local
 # Local junk
 dist/
 assets_tmp*
+tmp_*
+*_scratch.*
+*.bak
+*.log
+tmp_anr*
 
 # Flutter
 app/.dart_tool/
