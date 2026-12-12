@@ -1,11 +1,18 @@
 <template>
   <div class="login-page">
+    <div class="backdrop" aria-hidden="true">
+      <img class="photo" :src="heroUrl" alt="" />
+      <div class="veil"></div>
+    </div>
+
     <div class="panel">
       <div class="brand">
-        <img class="brand-logo" :src="logoUrl" alt="Cici" />
-        <span>Cici English</span>
+        <img class="brand-mark" :src="logoUrl" alt="Cici" />
+        <div>
+          <div class="name">Cici English</div>
+          <div class="sub">运营后台</div>
+        </div>
       </div>
-      <div class="sub">运营后台</div>
       <el-form class="form" @submit.prevent="onSubmit">
         <el-form-item>
           <el-input
@@ -52,6 +59,7 @@ import { useAuthStore } from '../stores/auth'
 const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
+const heroUrl = `${import.meta.env.BASE_URL}admin-hero-atmosphere.jpg`
 const logoUrl = `${import.meta.env.BASE_URL}app-icon.png`
 
 const username = ref('')
@@ -85,44 +93,69 @@ async function onSubmit() {
 
 <style scoped>
 .login-page {
+  position: relative;
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
+  overflow: hidden;
+}
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.9) contrast(1.05);
+  transform: scale(1.04);
+}
+.veil {
+  position: absolute;
+  inset: 0;
   background:
-    radial-gradient(1200px 600px at 10% -10%, #dbeafe 0%, transparent 55%),
-    radial-gradient(900px 500px at 100% 0%, #e0f2fe 0%, transparent 50%),
-    #f5f7fa;
+    linear-gradient(120deg, rgba(247, 241, 232, 0.9), rgba(247, 241, 232, 0.55) 45%, rgba(238, 244, 251, 0.78)),
+    radial-gradient(ellipse at 70% 30%, rgba(255, 255, 255, 0.35), transparent 55%);
 }
 .panel {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 400px;
-  background: #fff;
-  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px) saturate(1.1);
+  -webkit-backdrop-filter: blur(18px) saturate(1.1);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 18px;
   padding: 36px 32px 32px;
-  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 24px 60px rgba(40, 30, 10, 0.12);
 }
 .brand {
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 22px;
-  font-weight: 800;
-  color: #0f172a;
+  margin-bottom: 28px;
 }
-.brand-logo {
+.brand-mark {
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: 14px;
   object-fit: cover;
   flex-shrink: 0;
 }
+.name {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--cici-ink);
+}
 .sub {
-  margin-top: 6px;
-  margin-bottom: 28px;
-  color: #64748b;
-  font-size: 14px;
+  margin-top: 2px;
+  color: var(--cici-muted);
+  font-size: 13px;
 }
 .form :deep(.el-form-item) {
   margin-bottom: 16px;

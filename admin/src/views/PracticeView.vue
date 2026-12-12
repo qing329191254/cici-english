@@ -7,12 +7,9 @@
       </div>
     </template>
 
-    <el-tabs v-model="tab">
+    <div class="tabs-head">
+      <el-tabs v-model="tab" class="tabs">
       <el-tab-pane label="话题分类" name="categories">
-        <div class="row mb">
-          <span />
-          <el-button type="primary" @click="openCategory()">添加分类</el-button>
-        </div>
         <el-table :data="pagedCategories" stripe>
           <el-table-column prop="name" label="名称" min-width="140" />
           <el-table-column prop="sort_order" label="排序" width="90" />
@@ -43,7 +40,7 @@
       </el-tab-pane>
 
       <el-tab-pane label="话题" name="topics">
-        <div class="row mb">
+        <div class="filter-row">
           <el-select
             v-model="topicFilterCat"
             clearable
@@ -58,7 +55,6 @@
               :value="c.id"
             />
           </el-select>
-          <el-button type="primary" @click="openTopic()">添加话题</el-button>
         </div>
         <el-table :data="pagedTopics" stripe>
           <el-table-column prop="title" label="标题" min-width="120" />
@@ -92,10 +88,6 @@
       </el-tab-pane>
 
       <el-tab-pane label="场景" name="scenes">
-        <div class="row mb">
-          <span />
-          <el-button type="primary" @click="openScene()">添加场景</el-button>
-        </div>
         <el-table :data="pagedScenes" stripe>
           <el-table-column prop="title" label="标题" min-width="110" />
           <el-table-column prop="ai_role" label="AI 角色" width="100" />
@@ -126,7 +118,32 @@
           />
         </div>
       </el-tab-pane>
-    </el-tabs>
+      </el-tabs>
+      <el-button
+        v-if="tab === 'categories'"
+        type="primary"
+        class="tabs-action"
+        @click="openCategory()"
+      >
+        添加分类
+      </el-button>
+      <el-button
+        v-else-if="tab === 'topics'"
+        type="primary"
+        class="tabs-action"
+        @click="openTopic()"
+      >
+        添加话题
+      </el-button>
+      <el-button
+        v-else
+        type="primary"
+        class="tabs-action"
+        @click="openScene()"
+      >
+        添加场景
+      </el-button>
+    </div>
   </el-card>
 
   <el-dialog
@@ -484,8 +501,20 @@ onMounted(async () => {
   justify-content: space-between;
   gap: 12px;
 }
-.mb {
-  margin-bottom: 12px;
+.tabs-head {
+  position: relative;
+}
+.tabs :deep(.el-tabs__header) {
+  margin-bottom: 8px;
+  padding-right: 128px;
+}
+.tabs-action {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+.filter-row {
+  margin-bottom: 10px;
 }
 .pager {
   display: flex;

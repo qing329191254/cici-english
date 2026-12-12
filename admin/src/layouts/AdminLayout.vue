@@ -2,7 +2,7 @@
   <el-container class="layout">
     <el-aside width="220px" class="aside">
       <div class="brand">
-        <img class="brand-logo" :src="logoUrl" alt="Cici" />
+        <img class="brand-mark" :src="logoUrl" alt="Cici" />
         <span>Cici English</span>
       </div>
       <el-menu
@@ -52,15 +52,15 @@
         </el-sub-menu>
       </el-menu>
     </el-aside>
-    <el-container>
-      <el-header class="header">
-        <span>{{ title }}</span>
+    <el-container class="main-wrap">
+      <el-header class="header" height="64px">
+        <span class="title">{{ title }}</span>
         <div class="header-right">
           <span class="user">{{ displayName }}</span>
-          <el-button link type="primary" @click="onLogout">退出登录</el-button>
+          <el-button link @click="onLogout">退出登录</el-button>
         </div>
       </el-header>
-      <el-main>
+      <el-main class="main">
         <router-view />
       </el-main>
     </el-container>
@@ -105,41 +105,60 @@ async function onLogout() {
 <style scoped>
 .layout {
   min-height: 100vh;
+  background: var(--cici-bg);
 }
 .aside {
-  border-right: 1px solid #ebeef5;
-  background: #fff;
+  border-right: 1px solid var(--cici-line);
+  background: rgba(255, 250, 244, 0.65);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding-top: 8px;
 }
 .brand {
-  height: 56px;
+  height: 64px;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 0 20px;
-  font-weight: 700;
-  font-size: 16px;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  color: var(--cici-ink);
 }
-.brand-logo {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   object-fit: cover;
   flex-shrink: 0;
+}
+.main-wrap {
+  min-width: 0;
 }
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid #ebeef5;
-  background: #fff;
+  border-bottom: 1px solid var(--cici-line);
+  background: transparent;
+  padding: 0 28px;
+}
+.title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 .header-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
 .user {
-  color: #64748b;
+  color: var(--cici-muted);
   font-size: 13px;
+  margin-right: 4px;
+}
+.main {
+  padding: 24px 28px 40px;
 }
 </style>
