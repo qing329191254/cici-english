@@ -2974,7 +2974,7 @@ class _RoleChip extends StatelessWidget {
 }
 
 class _MessageBubble extends StatefulWidget {
-  _MessageBubble({
+  const _MessageBubble({
     required this.message,
     required this.session,
     this.coachLabel,

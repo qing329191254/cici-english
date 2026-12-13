@@ -649,9 +649,8 @@ async function onRemoveUnit() {
     activeUnitId.value = book?.units[0]?.id ?? ''
     ElMessage.success('已删除单元')
   } catch (e) {
-    if (e instanceof Error && e.message !== 'cancel' && e !== 'cancel') {
-      ElMessage.error(e.message)
-    }
+    if (e === 'cancel' || e === 'close') return
+    ElMessage.error(e instanceof Error ? e.message : '删除失败')
   }
 }
 

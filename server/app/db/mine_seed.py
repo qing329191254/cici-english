@@ -299,6 +299,20 @@ async def ensure_mall_seed(session: AsyncSession) -> None:
 
 
 _DEMO_CLASS = "七年级1班"
+_DEMO_LEDGER: tuple[tuple[int, str], ...] = (
+    (500, "新用户奖励"),
+    (80, "完成单元练习"),
+    (-50, "兑换小礼品"),
+)
+_DEMO_POINTS = sum(delta for delta, _ in _DEMO_LEDGER)
+
+
+def _is_demo_seed_ledger(rows: list[PointsLedger]) -> bool:
+    if len(rows) != len(_DEMO_LEDGER):
+        return False
+    actual = sorted((int(row.delta), row.title) for row in rows)
+    expected = sorted(_DEMO_LEDGER)
+    return actual == expected
 
 
 async def ensure_demo_user_extras(session: AsyncSession) -> None:
@@ -309,11 +323,32 @@ async def ensure_demo_user_extras(session: AsyncSession) -> None:
         return
     if not student.class_name:
         student.class_name = _DEMO_CLASS
-    if student.points == 0:
-        student.points = 500
-        session.add(PointsLedger(user_id=student.id, delta=500, title="新用户奖励", actor_user_id=None))
-        session.add(PointsLedger(user_id=student.id, delta=80, title="完成单元练习", actor_user_id=None))
-        session.add(PointsLedger(user_id=student.id, delta=-50, title="兑换小礼品", actor_user_id=None))
+
+    ledger_rows = list(
+        (
+            await session.execute(
+                select(PointsLedger).where(PointsLedger.user_id == student.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if not ledger_rows and int(student.points or 0) == 0:
+        student.points = _DEMO_POINTS
+        for delta, title in _DEMO_LEDGER:
+            session.add(
+                PointsLedger(
+                    user_id=student.id,
+                    delta=delta,
+                    title=title,
+                    actor_user_id=None,
+                )
+            )
+        return
+
+    # 旧种子把余额写成 500，但流水合计是 530。只修这一组已知演示流水。
+    if int(student.points or 0) == 500 and _is_demo_seed_ledger(ledger_rows):
+        student.points = _DEMO_POINTS
 
 
 _SEED_HOMEWORK_SPECS: tuple[tuple[str, str, tuple[str, ...]], ...] = (

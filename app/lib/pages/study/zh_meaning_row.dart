@@ -92,7 +92,7 @@ class WordFlashImage extends StatelessWidget {
               height: maxHeight,
               fit: BoxFit.contain,
               alignment: Alignment.center,
-              errorBuilder: (_, __, ___) => SizedBox(
+              errorBuilder: (_, _, _) => SizedBox(
                 height: maxHeight,
                 width: 120,
                 child: const Center(

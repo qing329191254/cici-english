@@ -29,7 +29,6 @@ class ProfileAvatar extends StatelessWidget {
     final path = avatarPath?.trim();
     final hasFile =
         !hasNetwork && path != null && path.isNotEmpty && File(path).existsSync();
-    final hasImage = hasNetwork || hasFile;
     final radius = size * 0.34;
 
     final Widget child;

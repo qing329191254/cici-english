@@ -17,13 +17,13 @@ Map<String, int> metricsFromSpeakEvents(List<StudySpeakEvent> events) {
   final integrity = _avgDim(events.map((e) => e.integrity));
   return {
     '发音': pronunciation ?? overall,
-    if (fluency != null) '流利度': fluency,
-    if (integrity != null) '完整度': integrity,
+    '流利度': ?fluency,
+    '完整度': ?integrity,
   };
 }
 
 int? _avgDim(Iterable<int?> values) {
-  final nums = [for (final v in values) if (v != null) v];
+  final nums = [for (final v in values) ?v];
   if (nums.isEmpty) return null;
   return (nums.reduce((a, b) => a + b) / nums.length).round().clamp(0, 100);
 }

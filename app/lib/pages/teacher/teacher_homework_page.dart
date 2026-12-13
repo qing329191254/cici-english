@@ -1149,7 +1149,6 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
   final _titleCtrl = TextEditingController();
   late Set<String> _selectedStudentIds;
   List<OnlineUser> _students = const [];
-  List<TeacherGroup> _groups = const [];
   List<(String, List<OnlineUser>)> _studentSections = const [];
   var _loadingStudents = true;
   String? _studentLoadError;
@@ -1196,7 +1195,6 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
       if (!mounted) return;
       setState(() {
         _students = students;
-        _groups = groups;
         _studentSections = _buildStudentSections(students, groups);
         _loadingStudents = false;
         _selectedStudentIds.removeWhere(
@@ -1216,7 +1214,6 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
       if (!mounted) return;
       setState(() {
         _students = const [];
-        _groups = const [];
         _studentSections = const [];
         _loadingStudents = false;
         _studentLoadError = e.toString();

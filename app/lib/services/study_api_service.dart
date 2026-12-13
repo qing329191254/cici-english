@@ -211,7 +211,7 @@ class StudyApiService {
       body: {
         'word': word.trim(),
         'score': score.clamp(0, 100),
-        if (wordSetId != null) 'word_set_id': wordSetId,
+        'word_set_id': ?wordSetId,
         'wrong_count': wrongCount < 0 ? 0 : wrongCount,
         if (pronunciation != null) 'pronunciation': pronunciation.clamp(0, 100),
         if (fluency != null) 'fluency': fluency.clamp(0, 100),

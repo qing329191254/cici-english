@@ -212,7 +212,7 @@ class AiChatService {
                 'system_prompt': systemPrompt.trim(),
               if (focusWord != null && focusWord.trim().isNotEmpty)
                 'focus_word': focusWord.trim(),
-              if (temperature != null) 'temperature': temperature,
+              'temperature': ?temperature,
             }),
           )
           .timeout(const Duration(seconds: 45));
