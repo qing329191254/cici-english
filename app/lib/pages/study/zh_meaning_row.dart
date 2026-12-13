@@ -64,7 +64,7 @@ class ZhMeaningRow extends StatelessWidget {
   }
 }
 
-/// 闪卡插图：有 URL 才显示。
+/// 闪卡插图：有 URL 才显示。固定高度占位，避免加载完成后把下面内容顶抖。
 class WordFlashImage extends StatelessWidget {
   const WordFlashImage({
     super.key,
@@ -79,34 +79,45 @@ class WordFlashImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final trimmed = url.trim();
     if (trimmed.isEmpty) return const SizedBox.shrink();
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight, maxWidth: 220),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Image.network(
-          trimmed,
-          fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => Container(
-            height: 88,
-            width: 120,
-            alignment: Alignment.center,
-            color: const Color(0xFFF2F5FA),
-            child: const Icon(Icons.broken_image_outlined, color: AppTheme.muted),
-          ),
-          loadingBuilder: (context, child, progress) {
-            if (progress == null) return child;
-            return Container(
-              height: 88,
-              width: 120,
+    // 只锁高度、不铺灰底：竖图左右透明，不会再露出“阴影条”。
+    return SizedBox(
+      height: maxHeight,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight, maxWidth: 220),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Image.network(
+              trimmed,
+              height: maxHeight,
+              fit: BoxFit.contain,
               alignment: Alignment.center,
-              color: const Color(0xFFF2F5FA),
-              child: const SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2),
+              errorBuilder: (_, __, ___) => SizedBox(
+                height: maxHeight,
+                width: 120,
+                child: const Center(
+                  child: Icon(
+                    Icons.broken_image_outlined,
+                    color: AppTheme.muted,
+                  ),
+                ),
               ),
-            );
-          },
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) return child;
+                return SizedBox(
+                  height: maxHeight,
+                  width: 120,
+                  child: const Center(
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
         ),
       ),
     );
