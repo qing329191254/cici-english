@@ -1794,6 +1794,7 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
                         onPressed: () => Navigator.pop(context, _selected),
                         style: FilledButton.styleFrom(
                           backgroundColor: AppTheme.primary,
+                          minimumSize: const Size(96, 40),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(999),
                           ),

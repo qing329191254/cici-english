@@ -96,12 +96,9 @@ void main() {
     await tester.tap(find.text('开始学习'));
     await pumpUntil(tester, find.text('同意'));
     await tester.tap(find.text('同意'));
-    await pumpUntilAny(tester, [
-      find.text(seedHomeworkTitle),
-      find.text(seedHomeworkTitle2),
-      find.text('请完成跟读与拼写'),
-    ]);
-    expect(find.text('学习'), findsWidgets);
+    await pumpUntil(tester, find.text('学习'));
+    await pumpUntil(tester, find.text('老师作业'));
+    expect(find.text('课本 / 词库'), findsOneWidget);
   });
 
   testWidgets('学生账号不能进老师端', (tester) async {

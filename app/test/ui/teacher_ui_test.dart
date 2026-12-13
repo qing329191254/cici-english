@@ -47,15 +47,15 @@ void main() {
       await tester.tap(find.text('点此选择词集'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('选择词集'), findsWidgets);
       expect(
         hasFinder(find.text(seedTeacherWordSet)) ||
             hasFinder(find.text(seedBookTitle)) ||
-            hasFinder(find.text('搜索')) ||
-            hasFinder(find.byType(BottomSheet)),
+            hasFinder(find.text(seedHomeworkTitle)),
         isTrue,
       );
-      await tester.tapAt(const Offset(20, 20));
-      await tester.pump();
+      await dismissModal(tester);
+      await pumpUntilGone(tester, find.text('发词集即布置作业'));
     }
     await pumpUntil(tester, find.textContaining(studentNickname));
     await tapVisible(tester, find.text('全选'));
@@ -149,7 +149,7 @@ void main() {
     await tester.tap(find.text('取消'));
     await pumpUntilGone(tester, find.text('新建分组'));
 
-    await tester.tap(find.byTooltip('发放积分'));
+    await tapAdjustPointsForStudent(tester, studentNickname);
     await pumpUntil(tester, find.textContaining('发积分'));
     expect(find.text('确认发放'), findsOneWidget);
     await tester.tap(find.text('取消'));
@@ -176,41 +176,32 @@ void main() {
     expect(find.text('老师'), findsWidgets);
 
     await openMineMenu(tester, '词集管理');
-    await pumpUntil(
-      tester,
-      hasFinder(find.text(seedTeacherWordSet))
-          ? find.text(seedTeacherWordSet)
-          : find.text('新建词集'),
-    );
+    await pumpUntil(tester, find.text(seedTeacherWordSet));
     expect(find.text('新建词集'), findsOneWidget);
     await tapVisible(tester, find.text('新建词集'));
-    await pumpUntil(tester, find.text('词集名称'));
-    await tester.tapAt(const Offset(8, 8));
-    await tester.pump();
+    await pumpUntil(tester, find.text('新建词集'));
+    expect(find.text('词集名称'), findsOneWidget);
+    expect(find.text('确定'), findsOneWidget);
+    await dismissModal(tester);
     await pumpUntilGone(tester, find.text('词集名称'));
 
-    if (hasFinder(find.text(seedTeacherWordSet))) {
-      await tapVisible(tester, find.text(seedTeacherWordSet));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(
-        hasFinder(find.text('加词')) ||
-            hasFinder(find.textContaining('词 ·')) ||
-            hasFinder(find.text(seedTeacherWordSet)),
-        isTrue,
-      );
-      await tapVisible(tester, find.text('加词'));
-      await pumpUntil(tester, find.text('选择单词'));
-      await tester.tap(find.text('取消'));
-      await pumpUntilGone(tester, find.text('选择单词'));
-      await tester.tap(find.byType(PopupMenuButton<String>));
-      await pumpUntil(tester, find.text('重命名'));
-      await tester.tap(find.text('重命名'));
-      await pumpUntil(tester, find.text('修改词集名称'));
-      await tester.tapAt(const Offset(8, 8));
-      await pumpUntilGone(tester, find.text('修改词集名称'));
-      await goBack(tester);
-      await pumpUntil(tester, find.text('新建词集'));
-    }
+    await tapVisible(tester, find.text(seedTeacherWordSet));
+    await pumpUntil(tester, find.text('加词'));
+    expect(find.text(seedTeacherWordSet), findsWidgets);
+    expect(find.textContaining('词 ·'), findsWidgets);
+    await tapVisible(tester, find.text('加词'));
+    await pumpUntil(tester, find.text('选择单词'));
+    await tester.tap(find.text('取消'));
+    await pumpUntilGone(tester, find.text('选择单词'));
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await pumpUntil(tester, find.text('重命名'));
+    await tester.tap(find.text('重命名'));
+    await pumpUntil(tester, find.text('修改词集名称'));
+    expect(find.text('确定'), findsOneWidget);
+    await dismissModal(tester);
+    await pumpUntilGone(tester, find.text('修改词集名称'));
+    await goBack(tester);
+    await pumpUntil(tester, find.text('新建词集'));
     await goBack(tester);
     await pumpUntil(tester, find.text('词集管理'));
 

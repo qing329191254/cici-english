@@ -328,16 +328,25 @@ test('积分商城可上架再删除一次性礼品', async ({ page }) => {
   await expect(page.getByText(`${disposableGift}-改`)).toHaveCount(0)
 })
 
-test('意见反馈页可展示列表或空状态', async ({ page }) => {
+test('意见反馈能看到学生刚提交的内容', async ({ page, request }) => {
+  const content = uniqueLabel('UI自动化反馈')
+  const login = await request.post('http://127.0.0.1:8000/api/v1/auth/login', {
+    data: { username: '1001', password: '123456' },
+  })
+  expect(login.ok()).toBeTruthy()
+  const token = (await login.json()).access_token as string
+  const created = await request.post('http://127.0.0.1:8000/api/v1/feedback', {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { content },
+  })
+  expect(created.status()).toBe(201)
+
   await openMenu(page, '意见反馈')
   await expect(page.getByRole('main').getByText('意见反馈')).toBeVisible()
-  const empty = page.getByText('暂无反馈')
-  const table = page.getByRole('main').locator('.el-table')
-  await expect(empty.or(table).first()).toBeVisible()
-  const submitted = page.getByText('UI自动化反馈请忽略')
-  if (await submitted.count()) {
-    await expect(submitted.first()).toBeVisible()
-  }
+  const row = page.locator('.el-table__row', { hasText: content })
+  await expect(row).toBeVisible()
+  await expect(row.getByText('测试学生 (1001)')).toBeVisible()
+  await expect(page.getByText('暂无反馈')).toHaveCount(0)
 })
 
 test('AI 对话可切换分类、话题、场景并打开添加和编辑弹窗', async ({ page }) => {

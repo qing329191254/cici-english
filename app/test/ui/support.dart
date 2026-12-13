@@ -1,9 +1,17 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cici_english_app/config/api_config.dart';
+import 'package:http/http.dart' as http;
 import 'package:cici_english_app/main.dart';
+import 'package:cici_english_app/services/favorite_words_service.dart';
 import 'package:cici_english_app/services/game_socket_service.dart';
+import 'package:cici_english_app/services/points_mall_service.dart';
 import 'package:cici_english_app/services/presence_service.dart';
+import 'package:cici_english_app/services/study_catalog_service.dart';
+import 'package:cici_english_app/services/teacher_homework_service.dart';
+import 'package:cici_english_app/services/teacher_review_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +31,10 @@ const seedTeacherWordSet = '日常口语小词本';
 const seedGiftTitle = '文具套装';
 const studentNickname = '测试学生';
 const teacherNickname = '测试老师';
+const seedDemoPoints = 530;
+const seedLedgerReward = '新用户奖励';
+const seedLedgerPractice = '完成单元练习';
+const seedLedgerRedeem = '兑换小礼品';
 
 class UiE2eBinding extends LiveTestWidgetsFlutterBinding {
   @override
@@ -63,6 +75,10 @@ Future<dynamic> _pluginOk(MethodCall call) async {
 void mockDesktopPlugins() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    if (call.method.startsWith('HapticFeedback')) return null;
+    return null;
+  });
   messenger.setMockMethodCallHandler(
     const MethodChannel('plugins.flutter.io/path_provider'),
     (call) async => Directory.systemTemp.path,
@@ -293,7 +309,15 @@ Future<void> pumpUntilGone(
 Future<void> launchLoggedOutApp(WidgetTester tester) async {
   assertUsingLocalApi();
   await resetLocalSession();
+  StudyCatalogService.instance.resetLocalState();
+  FavoriteWordsService.instance.resetLocalState();
+  PointsMallService.instance.resetLocalState();
+  TeacherHomeworkService.instance.resetLocalState();
+  TeacherReviewService.instance.resetLocalState();
   await configurePhoneSurface(tester);
+  // 冷启动：先卸掉上一棵树，否则 AuthGate 状态会复用，启动检查不会再跑。
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pump();
   await tester.pumpWidget(const CiciEnglishApp());
   drainPluginExceptions(tester);
   await pumpUntil(tester, find.text('开始学习'));
@@ -315,18 +339,25 @@ Future<void> agreeAndLogin(
 }
 
 Future<void> loginAsStudent(WidgetTester tester) async {
-  await launchLoggedOutApp(tester);
-  await agreeAndLogin(tester, username: studentUser, password: demoPassword);
-  await pumpUntil(tester, find.text('学习'));
+  await loginAsStudentAccount(
+    tester,
+    username: studentUser,
+    password: demoPassword,
+  );
   await pumpUntil(tester, find.text('老师作业'));
+  await pumpUntil(tester, find.text('课本 / 词库'));
+}
+
+Future<void> loginAsStudentAccount(
+  WidgetTester tester, {
+  required String username,
+  required String password,
+}) async {
+  await launchLoggedOutApp(tester);
+  await agreeAndLogin(tester, username: username, password: password);
+  await pumpUntil(tester, find.text('学习'));
+  await pumpUntil(tester, find.text('我的'));
   await pumpUntilGone(tester, find.text('加载中'));
-  await pumpUntilAny(tester, [
-    find.text(seedHomeworkTitle),
-    find.text(seedHomeworkTitle2),
-    find.text('请完成跟读与拼写'),
-    find.text('趣味练习'),
-    find.textContaining('未交作业'),
-  ]);
 }
 
 Future<void> loginAsTeacher(WidgetTester tester) async {
@@ -334,11 +365,7 @@ Future<void> loginAsTeacher(WidgetTester tester) async {
   await agreeAndLogin(tester, username: teacherUser, password: demoPassword);
   await pumpUntil(tester, find.text('作业'));
   await pumpUntil(tester, find.textContaining('进行中'));
-  await pumpUntilAny(tester, [
-    find.text(seedHomeworkTitle),
-    find.text(seedHomeworkTitle2),
-    find.textContaining('暂无进行中的作业'),
-  ]);
+  await pumpUntil(tester, find.text('布置'));
 }
 
 Finder currentScrollable() {
@@ -370,6 +397,35 @@ Future<void> tapTextSpan(WidgetTester tester, String spanText) async {
   final local = boxes.first.toRect().center;
   await tester.tapAt(paragraph.localToGlobal(local));
   await tester.pump();
+}
+
+Finder adjustPointsForStudent(WidgetTester tester, String nickname) {
+  final names = find.text(nickname);
+  expect(names, findsWidgets, reason: '名册里找不到 $nickname');
+  final nameY = tester.getCenter(names.first).dy;
+  final buttons = find.byTooltip('发放积分');
+  expect(buttons, findsWidgets, reason: '名册里没有发放积分按钮');
+  var bestIndex = 0;
+  var best = double.infinity;
+  for (var i = 0; i < buttons.evaluate().length; i++) {
+    final dy = (tester.getCenter(buttons.at(i)).dy - nameY).abs();
+    if (dy < best) {
+      best = dy;
+      bestIndex = i;
+    }
+  }
+  expect(best, lessThan(36), reason: '找不到 $nickname 这一行的发放积分按钮');
+  return buttons.at(bestIndex);
+}
+
+Future<void> tapAdjustPointsForStudent(
+  WidgetTester tester,
+  String nickname,
+) async {
+  await pumpUntil(tester, find.text(nickname));
+  await scrollTo(tester, find.text(nickname));
+  final button = adjustPointsForStudent(tester, nickname);
+  await tapVisible(tester, button);
 }
 
 Future<void> tapVisible(WidgetTester tester, Finder finder) async {
@@ -420,16 +476,23 @@ Future<void> openSeedHomeworkHub(WidgetTester tester) async {
   ]);
 }
 
-Future<void> cancelOpenDialog(WidgetTester tester) async {
-  if (hasFinder(find.text('再想想'))) {
-    await tester.tap(find.text('再想想').last);
-  } else if (hasFinder(find.text('取消'))) {
-    await tester.tap(find.text('取消').last);
+Future<void> dismissModal(WidgetTester tester) async {
+  if (hasFinder(find.text('再想想').hitTestable())) {
+    await tester.tap(find.text('再想想').hitTestable().last);
+  } else if (hasFinder(find.text('取消').hitTestable())) {
+    await tester.tap(find.text('取消').hitTestable().last);
   } else {
-    await tester.tapAt(const Offset(8, 8));
+    final popped = await tester.binding.handlePopRoute();
+    if (!popped) {
+      fail('弹层没有取消/再想想，系统返回也关不掉。当前可见文字: ${visibleTexts()}');
+    }
   }
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
+}
+
+Future<void> cancelOpenDialog(WidgetTester tester) async {
+  await dismissModal(tester);
 }
 
 Future<void> openTab(WidgetTester tester, String label) async {
@@ -449,15 +512,147 @@ Future<void> goBack(WidgetTester tester) async {
   if (iconBack.evaluate().isNotEmpty) {
     await tester.tap(iconBack.last);
   } else {
-    final back = find.byTooltip('Back').hitTestable();
-    if (back.evaluate().isNotEmpty) {
-      await tester.tap(back.last);
+    final materialBack = find.byType(BackButton).hitTestable();
+    if (materialBack.evaluate().isNotEmpty) {
+      await tester.tap(materialBack.last);
     } else {
-      await tester.pageBack();
+      final back = find.byTooltip('Back').hitTestable();
+      if (back.evaluate().isNotEmpty) {
+        await tester.tap(back.last);
+      } else {
+        final popped = await tester.binding.handlePopRoute();
+        if (!popped) {
+          fail('当前页没有可点的返回控件。当前可见文字: ${visibleTexts()}');
+        }
+      }
     }
   }
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
+}
+
+Future<void> pickPlayableGameWordSet(
+  WidgetTester tester, {
+  String? search,
+  String? tileTitle,
+}) async {
+  final buttonFinder = find.widgetWithText(FilledButton, '去组队');
+  await pumpUntil(tester, buttonFinder);
+  final button = tester.widget<FilledButton>(buttonFinder.first);
+  if (button.onPressed != null) return;
+  await tapVisible(tester, find.text('更换'));
+  await pumpUntil(tester, find.text('搜索书名或单元'));
+  final isBlast = hasFinder(find.text('星词突击'));
+  final query = search ?? (isBlast ? '' : seedBookTitle);
+  final pick = tileTitle ?? (isBlast ? '' : 'Unit 2');
+  if (query.isEmpty || pick.isEmpty) {
+    fail('星词突击需要先准备带「单词表」且词数足够的词集。当前可见文字: ${visibleTexts()}');
+  }
+  final searchField = find.byType(TextField).hitTestable();
+  await tester.enterText(searchField.last, query);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tapVisible(tester, find.widgetWithText(ListTile, pick));
+  await pumpUntilGone(tester, find.text('搜索书名或单元'));
+  await waitForEnabledFilledButton(tester, '去组队');
+}
+
+Future<String> ensureBlastWordListBook() async {
+  final admin = await apiLogin('admin', password: 'admin123');
+  final token = admin['access_token'] as String;
+  final title = 'UI闭环单词表-${DateTime.now().millisecondsSinceEpoch % 100000}';
+  final book = await apiPost(
+    '/admin/books',
+    token,
+    {'title': title, 'series': 'UI', 'subtitle': '闭环星词突击词表'},
+    expectStatus: 201,
+  );
+  final bookId = book['id'] as int;
+  final unit = await apiPost(
+    '/admin/books/$bookId/units',
+    token,
+    {'title': '基础词汇'},
+    expectStatus: 201,
+  );
+  final unitId = unit['id'] as int;
+  const words = [
+    ['apple', '苹果'],
+    ['book', '书'],
+    ['cat', '猫'],
+    ['dog', '狗'],
+    ['school', '学校'],
+    ['water', '水'],
+    ['happy', '开心的'],
+    ['run', '跑'],
+    ['jump', '跳'],
+    ['music', '音乐'],
+  ];
+  for (final pair in words) {
+    await apiPost(
+      '/admin/books/$bookId/units/$unitId/entries',
+      token,
+      {'en': pair[0], 'zh': pair[1], 'kind': 'word'},
+      expectStatus: 201,
+    );
+  }
+  return title;
+}
+
+Future<void> openTeacherHomeworkByTitle(
+  WidgetTester tester,
+  String title,
+) async {
+  Future<void> tapHomeworkCard() async {
+    await tapVisible(
+      tester,
+      find.descendant(
+        of: find.byType(InkWell),
+        matching: find.text(title),
+      ),
+    );
+  }
+
+  if (hasFinder(find.text(title))) {
+    await tapHomeworkCard();
+    return;
+  }
+  final doneChip = find.textContaining('已完成 ');
+  if (doneChip.evaluate().isNotEmpty) {
+    await tapVisible(tester, doneChip);
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+  if (hasFinder(find.text(title))) {
+    await tapHomeworkCard();
+    return;
+  }
+  if (hasFinder(find.text('查看全部已完成'))) {
+    await tapVisible(tester, find.text('查看全部已完成'));
+  } else if (hasFinder(find.text('查看更多已完成'))) {
+    await tapVisible(tester, find.text('查看更多已完成'));
+  } else {
+    fail('老师首页找不到作业「$title」。当前可见文字: ${visibleTexts()}');
+  }
+  await pumpUntil(tester, find.text('搜索作业标题'));
+  await tester.enterText(find.byType(TextField).first, title);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tapHomeworkCard();
+}
+
+Future<void> waitForEnabledFilledButton(
+  WidgetTester tester,
+  String label, {
+  Duration timeout = const Duration(seconds: 20),
+}) async {
+  final steps = timeout.inMilliseconds ~/ 120;
+  for (var i = 0; i < steps; i++) {
+    await pumpCycle(tester);
+    final finder = find.widgetWithText(FilledButton, label);
+    if (finder.evaluate().isEmpty) continue;
+    final button = tester.widget<FilledButton>(finder.first);
+    if (button.onPressed != null) return;
+  }
+  fail('「$label」一直不可点。当前可见文字: ${visibleTexts()}');
 }
 
 Future<void> backUntil(
@@ -475,6 +670,7 @@ Future<void> backUntil(
 }
 
 Future<void> logoutFromMine(WidgetTester tester) async {
+  await backUntil(tester, find.text('我的'));
   await openMineMenu(tester, '设置');
   final logout = find.text('退出登录');
   await scrollTo(tester, logout);
@@ -493,5 +689,226 @@ void expectPluginSafePage(WidgetTester tester, String title) {
   drainPluginExceptions(tester);
   if (find.text(title).evaluate().isEmpty) {
     fail('未打开「$title」。当前可见文字: ${visibleTexts()}');
+  }
+}
+
+Future<Map<String, dynamic>> apiLogin(String username, {String password = demoPassword}) async {
+  assertUsingLocalApi();
+  final resp = await http.post(
+    ApiConfig.uri('/auth/login'),
+    headers: {'Content-Type': 'application/json'},
+    body: jsonEncode({'username': username, 'password': password}),
+  );
+  if (resp.statusCode != 200) {
+    fail('API 登录失败 ${resp.statusCode}: ${resp.body}');
+  }
+  return jsonDecode(resp.body) as Map<String, dynamic>;
+}
+
+Future<Map<String, dynamic>> apiGet(String path, String token) async {
+  final resp = await http.get(
+    ApiConfig.uri(path),
+    headers: {'Authorization': 'Bearer $token'},
+  );
+  if (resp.statusCode != 200) {
+    fail('GET $path 失败 ${resp.statusCode}: ${resp.body}');
+  }
+  return jsonDecode(resp.body) as Map<String, dynamic>;
+}
+
+Future<dynamic> apiGetJson(String path, String token) async {
+  final resp = await http.get(
+    ApiConfig.uri(path),
+    headers: {'Authorization': 'Bearer $token'},
+  );
+  if (resp.statusCode != 200) {
+    fail('GET $path 失败 ${resp.statusCode}: ${resp.body}');
+  }
+  return jsonDecode(resp.body);
+}
+
+Future<http.Response> apiGetRaw(String path, String token) async {
+  return http.get(
+    ApiConfig.uri(path),
+    headers: {'Authorization': 'Bearer $token'},
+  );
+}
+
+Future<Map<String, dynamic>> apiPut(
+  String path,
+  String token,
+  Map<String, dynamic> body, {
+  int expectStatus = 200,
+}) async {
+  final resp = await http.put(
+    ApiConfig.uri(path),
+    headers: {
+      'Authorization': 'Bearer $token',
+      'Content-Type': 'application/json',
+    },
+    body: jsonEncode(body),
+  );
+  if (resp.statusCode != expectStatus) {
+    fail('PUT $path 失败 ${resp.statusCode}: ${resp.body}');
+  }
+  if (resp.body.isEmpty) return {};
+  return jsonDecode(resp.body) as Map<String, dynamic>;
+}
+
+Future<Map<String, dynamic>> apiPost(
+  String path,
+  String token,
+  Map<String, dynamic> body, {
+  int expectStatus = 200,
+}) async {
+  final resp = await http.post(
+    ApiConfig.uri(path),
+    headers: {
+      'Authorization': 'Bearer $token',
+      'Content-Type': 'application/json',
+    },
+    body: jsonEncode(body),
+  );
+  if (resp.statusCode != expectStatus) {
+    fail('POST $path 失败 ${resp.statusCode}: ${resp.body}');
+  }
+  if (resp.body.isEmpty) return {};
+  return jsonDecode(resp.body) as Map<String, dynamic>;
+}
+
+Future<Map<String, String>> apiWordLexicon() async {
+  final session = await apiLogin(studentUser);
+  final books = await apiGetJson('/books', session['access_token'] as String) as List<dynamic>;
+  final map = <String, String>{};
+  for (final book in books) {
+    final units = (book as Map<String, dynamic>)['units'] as List<dynamic>? ?? [];
+    for (final unit in units) {
+      final entries = (unit as Map<String, dynamic>)['entries'] as List<dynamic>? ?? [];
+      for (final entry in entries) {
+        final row = entry as Map<String, dynamic>;
+        final en = (row['en'] as String? ?? '').trim();
+        final zh = (row['zh'] as String? ?? '').trim();
+        if (en.isNotEmpty && zh.isNotEmpty) {
+          map[en] = zh;
+        }
+      }
+    }
+  }
+  return map;
+}
+
+Future<Map<String, dynamic>> apiCreateStudent({
+  String password = demoPassword,
+  String? nickname,
+}) async {
+  final admin = await apiLogin('admin', password: 'admin123');
+  final stamp = DateTime.now().millisecondsSinceEpoch % 100000000;
+  final username = '1998$stamp';
+  final nick = nickname ?? 'UI学生$stamp';
+  final created = await apiPost(
+    '/admin/users',
+    admin['access_token'] as String,
+    {
+      'username': username,
+      'password': password,
+      'role': 'student',
+      'nickname': nick,
+    },
+    expectStatus: 201,
+  );
+  return {
+    'id': created['id'],
+    'username': username,
+    'password': password,
+    'nickname': nick,
+  };
+}
+
+Future<void> apiHeartbeatIdle(String token) async {
+  await apiPost('/presence/heartbeat', token, {'status': 'idle'});
+}
+
+Future<Map<String, dynamic>> apiUploadSpeak({
+  required String token,
+  required int homeworkId,
+  required String word,
+  required String wordZh,
+  required int aiScore,
+}) async {
+  final req = http.MultipartRequest(
+    'POST',
+    ApiConfig.uri('/homework/$homeworkId/speak-submissions'),
+  );
+  req.headers['Authorization'] = 'Bearer $token';
+  req.fields['word'] = word;
+  req.fields['ai_score'] = '$aiScore';
+  req.fields['word_zh'] = wordZh;
+  req.files.add(
+    http.MultipartFile.fromBytes(
+      'audio',
+      <int>[0x52, 0x49, 0x46, 0x46, ...List<int>.filled(64, 0)],
+      filename: 'audio.wav',
+    ),
+  );
+  final streamed = await req.send();
+  final resp = await http.Response.fromStream(streamed);
+  if (resp.statusCode != 201) {
+    fail('上传跟读录音失败 ${resp.statusCode}: ${resp.body}');
+  }
+  return jsonDecode(resp.body) as Map<String, dynamic>;
+}
+
+class GuestGameSocket {
+  GuestGameSocket();
+
+  WebSocket? _socket;
+  final messages = <Map<String, dynamic>>[];
+  StreamSubscription? _sub;
+
+  Future<void> connect(String token) async {
+    final httpUri = ApiConfig.uri('/ws/games');
+    final scheme = httpUri.scheme == 'https' ? 'wss' : 'ws';
+    final uri = httpUri.replace(
+      scheme: scheme,
+      queryParameters: {'token': token},
+    );
+    _socket = await WebSocket.connect(uri.toString());
+    _sub = _socket!.listen((raw) {
+      try {
+        final decoded = jsonDecode(raw as String);
+        if (decoded is Map<String, dynamic>) {
+          messages.add(decoded);
+        }
+      } catch (_) {}
+    });
+  }
+
+  void send(Map<String, dynamic> payload) {
+    final socket = _socket;
+    if (socket == null) {
+      fail('访客游戏通道未连接');
+    }
+    socket.add(jsonEncode(payload));
+  }
+
+  Future<Map<String, dynamic>> waitType(
+    WidgetTester tester,
+    String type, {
+    Duration timeout = const Duration(seconds: 20),
+  }) async {
+    final steps = timeout.inMilliseconds ~/ 120;
+    for (var i = 0; i < steps; i++) {
+      await pumpCycle(tester);
+      for (final msg in messages.reversed) {
+        if (msg['type'] == type) return msg;
+      }
+    }
+    fail('访客未收到 $type。已收到: $messages。当前可见文字: ${visibleTexts()}');
+  }
+
+  Future<void> close() async {
+    await _sub?.cancel();
+    await _socket?.close();
+    _socket = null;
   }
 }

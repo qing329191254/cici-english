@@ -31,7 +31,8 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `${python} ../server/scripts/run_ui_test_api.py`,
+      command: `${python} scripts/run_ui_test_api.py`,
+      cwd: '../server',
       url: `http://127.0.0.1:${apiPort}/api/v1/health`,
       reuseExistingServer: true,
       timeout: 120_000,

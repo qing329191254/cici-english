@@ -1,0 +1,141 @@
+import { expect, loginAsAdmin, openMenu, test, uniqueLabel } from './helpers'
+
+async function apiLogin(request: { post: Function }, username: string, password: string) {
+  const resp = await request.post('http://127.0.0.1:8000/api/v1/auth/login', {
+    data: { username, password },
+  })
+  expect(resp.ok()).toBeTruthy()
+  return (await resp.json()) as { access_token: string; user_id: number; points: number }
+}
+
+test('学生兑换后后台能看到待发放并标记已发放', async ({ page, request }) => {
+  const giftTitle = uniqueLabel('闭环礼品')
+  const admin = await apiLogin(request, 'admin', 'admin123')
+  const created = await request.post('http://127.0.0.1:8000/api/v1/admin/mall/gifts', {
+    headers: { Authorization: `Bearer ${admin.access_token}` },
+    data: { title: giftTitle, cost: 10, stock: 2, enabled: true },
+  })
+  expect(created.status()).toBe(201)
+  const gift = await created.json()
+
+  const student = await apiLogin(request, '1001', '123456')
+  const funded = await request.post('http://127.0.0.1:8000/api/v1/admin/points/adjust', {
+    headers: { Authorization: `Bearer ${admin.access_token}` },
+    data: { user_id: student.user_id, delta: 10, title: '闭环兑换垫资' },
+  })
+  expect(funded.ok()).toBeTruthy()
+
+  const redeem = await request.post('http://127.0.0.1:8000/api/v1/mall/redeem', {
+    headers: { Authorization: `Bearer ${student.access_token}` },
+    data: { gift_id: gift.id },
+  })
+  expect(redeem.status()).toBe(201)
+  const order = await redeem.json()
+
+  await loginAsAdmin(page)
+  await openMenu(page, '积分商城')
+  await page.getByRole('tab', { name: /兑换发放/ }).click()
+  const ordersPane = page.locator('.el-tab-pane').filter({
+    has: page.getByPlaceholder('礼品 / 账号 / 昵称'),
+  })
+  const row = ordersPane.locator('.el-table__row', { hasText: giftTitle })
+  await expect(row).toBeVisible()
+  await expect(row.getByText('待发放')).toBeVisible()
+  await row.getByRole('button', { name: '标记已发放' }).click()
+  await expect(page.getByText(`确认已向`)).toBeVisible()
+  await page.locator('.el-message-box').getByRole('button', { name: '确定' }).click()
+  await expect(page.getByText('已标记发放')).toBeVisible()
+  await expect(row.getByText('已发放')).toBeVisible()
+
+  const orders = await request.get('http://127.0.0.1:8000/api/v1/mall/orders', {
+    headers: { Authorization: `Bearer ${student.access_token}` },
+  })
+  expect(orders.ok()).toBeTruthy()
+  const body = await orders.json()
+  const mine = (body.items as Array<{ id: number; status: string }>).find((item) => item.id === order.id)
+  expect(mine?.status).toBe('verified')
+})
+
+test('后台导入教材后学生接口能读到，坏文件不会新建教材', async ({ page, request }) => {
+  const bookTitle = uniqueLabel('闭环导入教材')
+  await loginAsAdmin(page)
+  await openMenu(page, '教材词库')
+  await page.getByRole('button', { name: '导入' }).click()
+  await expect(page.getByRole('dialog').getByText('导入教材内容')).toBeVisible()
+  await page.getByRole('dialog').locator('.el-radio', { hasText: 'CSV' }).click()
+  await page.getByPlaceholder('默认使用原文件名').fill(bookTitle)
+  await page.locator('textarea').fill('en,zh\nclosedloopapple,闭环苹果\nclosedloopbook,闭环书')
+  await page.getByRole('button', { name: '预览' }).click()
+  await expect(page.getByText('预览：2 条')).toBeVisible()
+  await page.getByRole('button', { name: '确认导入' }).click()
+  await expect(page.getByText(`已导入到「${bookTitle}」`)).toBeVisible()
+  await expect(page.locator('.tree-label', { hasText: bookTitle })).toBeVisible()
+
+  const student = await apiLogin(request, '1001', '123456')
+  const books = await request.get('http://127.0.0.1:8000/api/v1/books', {
+    headers: { Authorization: `Bearer ${student.access_token}` },
+  })
+  expect(books.ok()).toBeTruthy()
+  const list = (await books.json()) as Array<{
+    title: string
+    units: Array<{ entries: Array<{ en: string }> }>
+  }>
+  const imported = list.find((row) => row.title === bookTitle)
+  expect(imported).toBeTruthy()
+  const ens = imported!.units.flatMap((unit) => unit.entries.map((entry) => entry.en))
+  expect(ens).toContain('closedloopapple')
+  expect(ens).toContain('closedloopbook')
+
+  const admin = await apiLogin(request, 'admin', 'admin123')
+  const before = await request.get('http://127.0.0.1:8000/api/v1/admin/books', {
+    headers: { Authorization: `Bearer ${admin.access_token}` },
+  })
+  const countBefore = ((await before.json()) as unknown[]).length
+  const bad = await request.post('http://127.0.0.1:8000/api/v1/admin/books/import/commit', {
+    headers: { Authorization: `Bearer ${admin.access_token}` },
+    multipart: {
+      format: 'csv',
+      destination: 'new_book',
+      book_title: uniqueLabel('坏文件教材'),
+      fill_examples: 'false',
+      file: {
+        name: 'bad.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from([0xff, 0xfe, 0x00, 0x01]),
+      },
+    },
+  })
+  expect(bad.status()).toBe(400)
+  const after = await request.get('http://127.0.0.1:8000/api/v1/admin/books', {
+    headers: { Authorization: `Bearer ${admin.access_token}` },
+  })
+  expect(((await after.json()) as unknown[]).length).toBe(countBefore)
+})
+
+test('禁用一次性账号后该账号不能再登录', async ({ page, request }) => {
+  const username = uniqueLabel('1990')
+  await loginAsAdmin(page)
+  await openMenu(page, '账号管理')
+  await page.getByRole('button', { name: '添加用户' }).click()
+  await page.getByPlaceholder('如 13800138000').fill(username)
+  await page.getByPlaceholder('显示名称').fill('闭环禁用学生')
+  await page.getByPlaceholder('发给用户的初始密码').fill('123456')
+  await page.getByRole('button', { name: '保存' }).click()
+  await expect(page.getByText(username)).toBeVisible()
+
+  await page.getByPlaceholder('搜索手机号 / 昵称 / 班级').fill(username)
+  const row = page.locator('.el-table__row', { hasText: username })
+  await row.getByRole('button', { name: '禁用' }).click()
+  await page.locator('.el-message-box').getByRole('button', { name: '确定' }).click()
+  await expect(row.getByRole('button', { name: '启用' })).toBeVisible()
+
+  const login = await request.post('http://127.0.0.1:8000/api/v1/auth/login', {
+    data: { username, password: '123456' },
+  })
+  expect(login.status()).toBe(403)
+  expect(await login.json()).toMatchObject({ detail: expect.stringContaining('禁用') })
+
+  await row.getByRole('button', { name: '删除' }).click()
+  await page.locator('.el-message-box').getByRole('button', { name: '确定' }).click()
+  await expect(page.getByText(username)).toHaveCount(0)
+})

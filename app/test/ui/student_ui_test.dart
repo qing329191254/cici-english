@@ -169,13 +169,11 @@ void main() {
     expect(find.text('跟读测评'), findsOneWidget);
     await scrollTo(tester, find.text('系统学习'));
     await tapVisible(tester, find.text('系统学习'));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(
-      hasFinder(find.textContaining(seedBookTitle)) ||
-          hasFinder(find.text('卡片学习')) ||
-          hasFinder(find.textContaining('开始')),
-      isTrue,
-    );
+    await pumpUntil(tester, find.text('本轮流程'));
+    await tapVisible(tester, find.widgetWithText(FilledButton, '开始学习'));
+    await pumpUntil(tester, find.text('不认识'));
+    expect(find.text('模糊'), findsWidgets);
+    expect(find.text('认识'), findsWidgets);
     await goBack(tester);
     await pumpUntil(tester, find.text('系统学习'));
     await backUntil(tester, find.text('薄弱词本'));
@@ -184,19 +182,10 @@ void main() {
     await scrollTo(tester, find.text('薄弱词本'));
     await tapVisible(tester, find.text('薄弱词本'));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(
-      hasFinder(find.text('暂无薄弱词')) ||
-          hasFinder(find.text('只看卡片')) ||
-          hasFinder(find.text('系统学习')),
-      isTrue,
-    );
+    expect(find.text('暂无薄弱词'), findsOneWidget);
     drainPluginExceptions(tester);
-    if (!hasFinder(find.text('薄弱词本')) ||
-        hasFinder(find.text('只看卡片')) ||
-        hasFinder(find.text('系统学习'))) {
-      await goBack(tester);
-    }
-    await pumpUntil(tester, find.text('薄弱词本'));
+    await pumpUntilGone(tester, find.text('暂无薄弱词'));
+    expect(find.text('薄弱词本'), findsWidgets);
 
     await scrollTo(tester, find.text('收藏词本'));
     await tapVisible(tester, find.text('收藏词本'));
@@ -229,17 +218,17 @@ void main() {
     await pumpUntil(tester, find.text('自由对话'));
 
     await tapVisible(tester, find.text('带着词集聊'));
-    await tester.pump(const Duration(milliseconds: 500));
+    await pumpUntil(tester, find.text('带着这组词自由聊，对话里会提醒你使用'));
+    expect(find.text('选择词集'), findsOneWidget);
     expect(
-      hasFinder(find.text('带着这组词自由聊，对话里会提醒你使用')) ||
-          hasFinder(find.textContaining('词集')) ||
-          hasFinder(find.text('暂无可用词集，请先同步课本或作业')),
+      hasFinder(find.text(seedHomeworkTitle)) ||
+          hasFinder(find.text(seedHomeworkTitle2)) ||
+          hasFinder(find.text(seedBookTitle)) ||
+          hasFinder(find.text(seedTeacherWordSet)),
       isTrue,
     );
-    if (hasFinder(find.text('带着这组词自由聊，对话里会提醒你使用'))) {
-      await tester.tapAt(const Offset(20, 20));
-      await tester.pump();
-    }
+    await dismissModal(tester);
+    await pumpUntilGone(tester, find.text('带着这组词自由聊，对话里会提醒你使用'));
     await pumpUntil(tester, find.text('带着词集聊'));
 
     await tapVisible(tester, find.text('按话题聊'));
@@ -270,15 +259,12 @@ void main() {
 
     await scrollTo(tester, find.text('最近练习'));
     await tapVisible(tester, find.text('最近练习'));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(
-      hasFinder(find.text('最近练习')) ||
-          hasFinder(find.textContaining('暂无')) ||
-          hasFinder(find.textContaining('对话')),
-      isTrue,
-    );
-    await tester.tapAt(const Offset(20, 20));
-    await tester.pump();
+    await pumpUntil(tester, find.textContaining('本地最多保留'));
+    expect(find.text('最近练习'), findsWidgets);
+    expect(find.textContaining('还没有练习记录'), findsOneWidget);
+    await dismissModal(tester);
+    await pumpUntilGone(tester, find.textContaining('本地最多保留'));
+    await pumpUntil(tester, find.text('自由对话'));
   });
 
   testWidgets('学生可打开游戏大厅、词集选择和组队房间', (tester) async {
@@ -319,6 +305,9 @@ void main() {
     await pumpUntil(tester, find.text(studentNickname));
     expect(find.text('学生'), findsWidgets);
     expect(find.text('去兑换'), findsOneWidget);
+    expect(find.text('$seedDemoPoints 积分'), findsOneWidget);
+    expect(find.text('我的积分'), findsOneWidget);
+    expect(find.text('$seedDemoPoints'), findsWidgets);
     await tapVisible(tester, find.text(studentNickname));
     await pumpUntil(tester, find.text('个人资料'));
     expect(find.text('更换头像'), findsOneWidget);
@@ -328,11 +317,13 @@ void main() {
     expect(find.text('班级'), findsOneWidget);
     await tapVisible(tester, find.text('昵称'));
     await pumpUntil(tester, find.text('修改昵称'));
-    await tester.tapAt(const Offset(8, 8));
+    expect(find.text('确定'), findsOneWidget);
+    await dismissModal(tester);
     await pumpUntilGone(tester, find.text('修改昵称'));
     await tapVisible(tester, find.text('班级'));
     await pumpUntil(tester, find.text('修改班级'));
-    await tester.tapAt(const Offset(8, 8));
+    expect(find.text('确定'), findsOneWidget);
+    await dismissModal(tester);
     await pumpUntilGone(tester, find.text('修改班级'));
     await goBack(tester);
     await pumpUntil(tester, find.text('去兑换'));
@@ -365,14 +356,22 @@ void main() {
     await pumpUntil(tester, find.text('去兑换'));
 
     await openMineMenu(tester, '积分明细');
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(
-      hasFinder(find.text('新用户奖励')) ||
-          hasFinder(find.text('暂无积分明细')) ||
-          hasFinder(find.text('完成单元练习')) ||
-          hasFinder(find.textContaining('积分')),
-      isTrue,
-    );
+    await pumpUntil(tester, find.text(seedLedgerReward));
+    expect(find.text(seedLedgerPractice), findsOneWidget);
+    expect(find.text(seedLedgerRedeem), findsOneWidget);
+    expect(find.text('+500'), findsOneWidget);
+    expect(find.text('+80'), findsOneWidget);
+    expect(find.text('-50'), findsOneWidget);
+    expect(find.text('暂无积分明细'), findsNothing);
+    await tester.enterText(find.byType(TextField), '没有这条明细xyz');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await pumpUntil(tester, find.text('没有匹配的积分明细'));
+    expect(find.text(seedLedgerReward), findsNothing);
+    await tester.enterText(find.byType(TextField), '新用户');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await pumpUntil(tester, find.text(seedLedgerReward));
     await goBack(tester);
     await pumpUntil(tester, find.text('去兑换'));
 
@@ -381,10 +380,8 @@ void main() {
     await tester.enterText(find.byType(TextField), '没有这条记录xyz');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 800));
-    await pumpUntilAny(tester, [
-      find.text('没有匹配的学习记录'),
-      find.text('暂无学习记录'),
-    ]);
+    await pumpUntil(tester, find.text('没有匹配的学习记录'));
+    expect(find.text('暂无学习记录'), findsNothing);
     await tester.enterText(find.byType(TextField), '');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -392,13 +389,8 @@ void main() {
     await pumpUntil(tester, find.text('去兑换'));
 
     await openMineMenu(tester, '口语评估报告');
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(
-      hasFinder(find.text('口语评估报告')) ||
-          hasFinder(find.textContaining('还没有')) ||
-          hasFinder(find.textContaining('跟读')),
-      isTrue,
-    );
+    await pumpUntil(tester, find.textContaining('还没有跟读记录'));
+    expect(find.textContaining('近 7 天还没有评分'), findsWidgets);
     await goBack(tester);
     await pumpUntil(tester, find.text('去兑换'));
 
@@ -407,8 +399,7 @@ void main() {
     expect(find.text('请输入内容'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'UI自动化反馈请忽略');
     await tester.tap(find.text('提交反馈'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 800));
+    await pumpUntil(tester, find.text('已提交，谢谢反馈'));
     await goBack(tester);
     await pumpUntil(tester, find.text('去兑换'));
   });
@@ -479,16 +470,12 @@ void main() {
 
     await tapVisible(tester, find.text(seedGiftTitle));
     await tester.pump(const Duration(milliseconds: 400));
-    expect(
-      hasFinder(find.text('立即兑换')) || hasFinder(find.text('积分不足')),
-      isTrue,
-    );
-    if (hasFinder(find.text('立即兑换'))) {
-      await tester.tap(find.text('立即兑换'));
-      await pumpUntil(tester, find.text('确认兑换'));
-      await tester.tap(find.text('再想想'));
-      await pumpUntilGone(tester, find.text('确认兑换'));
-    }
+    expect(find.text('立即兑换'), findsOneWidget);
+    expect(find.text('积分不足'), findsNothing);
+    await tester.tap(find.text('立即兑换'));
+    await pumpUntil(tester, find.text('确认兑换'));
+    await tester.tap(find.text('再想想'));
+    await pumpUntilGone(tester, find.text('确认兑换'));
     final closeGift = find.byIcon(Icons.close_rounded).hitTestable();
     if (closeGift.evaluate().isNotEmpty) {
       await tester.tap(closeGift.last);
@@ -498,11 +485,7 @@ void main() {
 
     await tester.tap(find.textContaining('我的兑换'));
     await pumpUntil(tester, find.text('我的兑换'));
-    expect(
-      hasFinder(find.text('暂无兑换记录')) ||
-          hasFinder(find.textContaining('兑换')),
-      isTrue,
-    );
+    expect(find.text('暂无兑换记录'), findsOneWidget);
     await goBack(tester);
     await pumpUntil(tester, find.text('积分商城'));
     await goBack(tester);

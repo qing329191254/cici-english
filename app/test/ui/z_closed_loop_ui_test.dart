@@ -1,0 +1,340 @@
+import 'package:cici_english_app/theme/app_theme.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support.dart';
+
+void main() {
+  ensureUiTestBinding();
+
+  testWidgets('学生交作业后老师侧完成人数增加', (tester) async {
+    final teacher = await apiLogin(teacherUser);
+    final student = await apiLogin(studentUser);
+    final title = 'UI闭环作业-${DateTime.now().millisecondsSinceEpoch % 100000}';
+    final created = await apiPost(
+      '/teacher/homework',
+      teacher['access_token'] as String,
+      {
+        'title': title,
+        'subtitle': 'closed-loop',
+        'words': [
+          {'en': 'cat', 'zh': '猫'},
+          {'en': 'dog', 'zh': '狗'},
+        ],
+        'recipients': [
+          {'student_id': student['user_id'], 'modes': ['cards']},
+        ],
+      },
+      expectStatus: 201,
+    );
+    final hwId = created['id'] as int;
+
+    await loginAsStudent(tester);
+    await pumpUntil(tester, find.text(title));
+    await tapVisible(tester, find.text(title));
+    await pumpUntil(tester, find.text('交作业'));
+    await tapVisible(tester, find.text('交作业'));
+    await pumpUntil(tester, find.text('确认交作业'));
+    await tester.tap(find.text('确认交作业'));
+    await pumpUntil(tester, find.textContaining('已交作业'));
+    expect(find.text('撤回交作业'), findsWidgets);
+
+    await backUntil(tester, find.text('我的'));
+    await logoutFromMine(tester);
+    final studentAfter = await apiLogin(studentUser);
+    final listed = await apiGetJson('/homework', studentAfter['access_token'] as String) as List<dynamic>;
+    final mine = listed.cast<Map<String, dynamic>>().firstWhere((row) => row['id'] == hwId);
+    expect(mine['done'], isTrue);
+
+    await loginAsTeacher(tester);
+    await openTeacherHomeworkByTitle(tester, title);
+    await pumpUntil(tester, find.text('学生进度'));
+    expect(find.text(studentNickname), findsWidgets);
+    expect(find.text('已完成'), findsWidgets);
+    expect(find.text('未完成'), findsNothing);
+
+    final teacherAfter = await apiLogin(teacherUser);
+    final detail = await apiGet(
+      '/teacher/homework/$hwId',
+      teacherAfter['access_token'] as String,
+    );
+    final recipients = detail['recipients'] as List<dynamic>;
+    expect(
+      recipients.cast<Map<String, dynamic>>().any(
+        (row) => row['student_id'] == student['user_id'] && row['done'] == true,
+      ),
+      isTrue,
+    );
+  });
+
+  testWidgets('学生兑换礼品后积分减少且我的兑换可见', (tester) async {
+    final admin = await apiLogin('admin', password: 'admin123');
+    final student = await apiLogin(studentUser);
+    final giftTitle = 'UI闭环礼品-${DateTime.now().millisecondsSinceEpoch % 100000}';
+    final gift = await apiPost(
+      '/admin/mall/gifts',
+      admin['access_token'] as String,
+      {
+        'title': giftTitle,
+        'cost': 10,
+        'stock': 2,
+        'enabled': true,
+        'description': 'closed-loop',
+      },
+      expectStatus: 201,
+    );
+    await apiPost(
+      '/admin/points/adjust',
+      admin['access_token'] as String,
+      {
+        'user_id': student['user_id'],
+        'delta': 10,
+        'title': 'UI闭环兑换垫资',
+      },
+    );
+    final before = await apiGet('/auth/me', student['access_token'] as String);
+    final pointsBefore = before['points'] as int;
+
+    await loginAsStudent(tester);
+    await openTab(tester, '我的');
+    await tester.tap(find.text('去兑换'));
+    await pumpUntil(tester, find.text('积分商城'));
+    await tester.enterText(find.byType(TextField), giftTitle);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    tester.testTextInput.hide();
+    await tester.pump();
+    final giftCard = find.ancestor(
+      of: find.text(giftTitle),
+      matching: find.byType(CartoonCard),
+    );
+    await pumpUntil(tester, giftCard);
+    await tester.tap(giftCard.hitTestable().first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await pumpUntil(tester, find.text('立即兑换'));
+    await tester.tap(find.text('立即兑换'));
+    await pumpUntil(tester, find.text('确认兑换'));
+    await tester.tap(find.widgetWithText(OutlinedButton, '确认兑换'));
+    await pumpUntil(tester, find.text('待发放'));
+    expect(find.text(giftTitle), findsWidgets);
+    expect(find.text('我的兑换'), findsWidgets);
+
+    await logoutFromMine(tester);
+    final studentAfter = await apiLogin(studentUser);
+    final after = await apiGet('/auth/me', studentAfter['access_token'] as String);
+    expect(after['points'], pointsBefore - 10);
+    final orders = await apiGet('/mall/orders', studentAfter['access_token'] as String);
+    final items = orders['items'] as List<dynamic>;
+    expect(
+      items.cast<Map<String, dynamic>>().any(
+        (row) => row['gift_title'] == giftTitle && row['status'] == 'pending',
+      ),
+      isTrue,
+    );
+    expect(gift['id'], isNotNull);
+  });
+
+  testWidgets('老师布置作业后学生首页能看到', (tester) async {
+    final title = 'UI老师布置-${DateTime.now().millisecondsSinceEpoch % 100000}';
+    await loginAsTeacher(tester);
+    await tapVisible(tester, find.text('布置'));
+    await pumpUntil(tester, find.text('布置作业'));
+    await pumpUntil(tester, find.text('点此选择词集'));
+    await tapVisible(tester, find.text('点此选择词集'));
+    await pumpUntil(tester, find.text('搜索书名或单元'));
+    await tester.enterText(find.byType(TextField).last, seedTeacherWordSet);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tapVisible(tester, find.widgetWithText(ListTile, seedTeacherWordSet));
+    await pumpUntil(tester, find.text('作业标题（可选）'));
+    await tester.enterText(find.byType(TextField).first, title);
+    await tester.pump();
+    await pumpUntil(tester, find.textContaining(studentNickname));
+    await tapVisible(tester, find.textContaining(studentNickname));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tapVisible(tester, find.widgetWithText(FilledButton, '布置作业'));
+    await pumpUntil(tester, find.textContaining('已布置'));
+    expect(find.textContaining(title), findsWidgets);
+
+    await logoutFromMine(tester);
+    await loginAsStudent(tester);
+    await pumpUntil(tester, find.text(title));
+    await logoutFromMine(tester);
+
+    final student = await apiLogin(studentUser);
+    final listed = await apiGetJson('/homework', student['access_token'] as String) as List<dynamic>;
+    expect(
+      listed.cast<Map<String, dynamic>>().any((row) => row['title'] == title && row['done'] == false),
+      isTrue,
+    );
+  });
+
+  testWidgets('老师发放积分后学生余额和流水同步', (tester) async {
+    final student = await apiLogin(studentUser);
+    final before = await apiGet('/auth/me', student['access_token'] as String);
+    final pointsBefore = before['points'] as int;
+    final reason = 'UI闭环调分-${DateTime.now().millisecondsSinceEpoch % 100000}';
+
+    await loginAsTeacher(tester);
+    await openTab(tester, '用户');
+    await pumpUntil(tester, find.text(studentNickname));
+    await tapAdjustPointsForStudent(tester, studentNickname);
+    await pumpUntil(tester, find.textContaining('发积分'));
+    final dialogFields = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(dialogFields.at(0), '3');
+    await tester.enterText(dialogFields.at(1), reason);
+    await tapVisible(tester, find.widgetWithText(OutlinedButton, '确认发放'));
+    await pumpUntil(tester, find.text('积分已调整'));
+
+    await logoutFromMine(tester);
+    final studentAfter = await apiLogin(studentUser);
+    final afterTeacher = await apiGet('/auth/me', studentAfter['access_token'] as String);
+    expect(afterTeacher['points'], pointsBefore + 3);
+
+    await loginAsStudent(tester);
+    await openTab(tester, '我的');
+    await pumpUntil(tester, find.text('${pointsBefore + 3} 积分'));
+    await openMineMenu(tester, '积分明细');
+    await pumpUntil(tester, find.text(reason));
+    expect(find.text('+3'), findsWidgets);
+  });
+
+  testWidgets('学生 Matchy 开局完成配对并看到结算', (tester) async {
+    final lexicon = await apiWordLexicon();
+    await loginAsStudent(tester);
+    await openTab(tester, '游戏');
+    await pumpUntil(tester, find.text('Matchy 对对碰'));
+    await tapVisible(tester, find.text('Matchy 对对碰'));
+    await pumpUntil(tester, find.text('去组队'));
+    await pickPlayableGameWordSet(tester);
+    await tapVisible(tester, find.text('去组队'));
+    await pumpUntil(tester, find.text('开始游戏'));
+    await tapVisible(tester, find.text('开始游戏'));
+    await pumpUntil(tester, find.text('Matchy'));
+    expect(find.textContaining('鲁科版七上'), findsWidgets);
+    // 开局后 room.start 可能按服务端 seed 重洗牌，等牌面稳定再配对。
+    await tester.pump(const Duration(seconds: 3));
+    tester.takeException();
+    await pumpUntilHit(tester, find.byType(GestureDetector));
+
+    Finder cardText(String text) => find.descendant(
+          of: find.byType(AnimatedScale),
+          matching: find.text(text),
+        );
+
+    final used = <String>{};
+    for (var i = 0; i < 6; i++) {
+      String? en;
+      String? zh;
+      for (final entry in lexicon.entries) {
+        if (used.contains(entry.key)) continue;
+        if (hasFinder(cardText(entry.key).hitTestable()) &&
+            hasFinder(cardText(entry.value).hitTestable())) {
+          en = entry.key;
+          zh = entry.value;
+          break;
+        }
+      }
+      if (en == null || zh == null) {
+        fail('Matchy 找不到可配对卡片。当前可见文字: ${visibleTexts()}');
+      }
+      used.add(en);
+      await pumpUntilHit(tester, cardText(en));
+      final enOnTap = tester
+          .widget<GestureDetector>(
+            find.ancestor(
+              of: cardText(en),
+              matching: find.byType(GestureDetector),
+            ).hitTestable().first,
+          )
+          .onTap;
+      try {
+        enOnTap!.call();
+      } catch (error) {
+        fail('点英文卡失败: $error');
+      }
+      var selected = false;
+      for (var wait = 0; wait < 10; wait++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        tester.takeException();
+        selected = tester
+            .widgetList<AnimatedScale>(find.byType(AnimatedScale))
+            .any((w) => w.scale > 1.01);
+        if (selected) break;
+      }
+      if (!selected) {
+        fail('Matchy 点「$en」后卡片未选中。当前可见文字: ${visibleTexts()}');
+      }
+      await pumpUntilHit(tester, cardText(zh));
+      final zhOnTap = tester
+          .widget<GestureDetector>(
+            find.ancestor(
+              of: cardText(zh),
+              matching: find.byType(GestureDetector),
+            ).hitTestable().first,
+          )
+          .onTap;
+      try {
+        zhOnTap!.call();
+      } catch (error) {
+        fail('点中文卡失败: $error');
+      }
+      await tester.pump();
+      tester.takeException();
+      var matched = false;
+      for (var wait = 0; wait < 12; wait++) {
+        await tester.pump(const Duration(milliseconds: 120));
+        tester.takeException();
+        if (!hasFinder(cardText(en).hitTestable()) &&
+            !hasFinder(cardText(zh).hitTestable())) {
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) {
+        fail('Matchy 配对「$en / $zh」后卡片仍可点。当前可见文字: ${visibleTexts()}');
+      }
+    }
+
+    await pumpUntil(tester, find.text('配对完成'));
+    expect(find.textContaining('用时'), findsWidgets);
+    await tester.tap(find.text('返回'));
+    await pumpUntilAny(tester, [
+      find.text('开始游戏'),
+      find.text('Matchy 对对碰'),
+    ]);
+  });
+
+  testWidgets(
+    '学生星词突击开局后等到时间到并看到分数',
+    (tester) async {
+      final blastBook = await ensureBlastWordListBook();
+      await loginAsStudent(tester);
+      await openTab(tester, '游戏');
+      await pumpUntil(tester, find.text('星词突击'));
+      await tapVisible(tester, find.text('星词突击'));
+      await pumpUntil(tester, find.text('去组队'));
+      await pickPlayableGameWordSet(
+        tester,
+        search: blastBook,
+        tileTitle: '基础词汇',
+      );
+      await tapVisible(tester, find.text('去组队'));
+      await pumpUntil(tester, find.text('开始游戏'));
+      await tapVisible(tester, find.text('开始游戏'));
+      await pumpUntil(tester, find.text('开始'));
+      await pumpUntil(
+        tester,
+        find.text('时间到'),
+        timeout: const Duration(seconds: 80),
+      );
+      expect(find.textContaining('分 · 打对'), findsOneWidget);
+      expect(find.textContaining('打错'), findsWidgets);
+    },
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+}
