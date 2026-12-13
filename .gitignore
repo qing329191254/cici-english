@@ -28,6 +28,10 @@ deploy/secrets.litessl.env
 # Node
 admin/node_modules/
 admin/dist/
+admin/test-results/
+admin/playwright-report/
+admin/blob-report/
+admin/playwright/.cache/
 admin/.env
 admin/.env.local
 admin/.env.*.local

@@ -198,7 +198,7 @@ class _BlastGamePageState extends State<BlastGamePage> {
   var _sfxPoolIndex = 0;
   AudioPlayer? _bgm;
   bool _sfxReady = false;
-  bool _bgmOn = true;
+  late bool _bgmOn;
   /// 退出/重建音频时递增，作废进行中的 play
   int _audioEpoch = 0;
 
@@ -229,11 +229,13 @@ class _BlastGamePageState extends State<BlastGamePage> {
   @override
   void initState() {
     super.initState();
+    _bgmOn = GameSoundSettings.instance.enabled;
     _secondsLeft = widget.roundSeconds;
     _scores = {
       for (final m in _players) m.id: _PlayerScore(member: m),
     };
     OrientationLock.toLandscape();
+    GameSoundSettings.instance.addListener(_onSoundSettingsChanged);
     if (widget.session != null) {
       widget.session!.addGameHandler(_onSessionEvent);
       final initial = widget.initialBlastState;
@@ -258,6 +260,17 @@ class _BlastGamePageState extends State<BlastGamePage> {
       _tryStartLoops();
       _initAudio();
     });
+  }
+
+  void _onSoundSettingsChanged() {
+    if (!GameSoundSettings.instance.enabled && _bgmOn) {
+      setState(() => _bgmOn = false);
+      () async {
+        try {
+          await _bgm?.pause();
+        } catch (_) {}
+      }();
+    }
   }
 
   void _onSessionEvent(Map<String, dynamic> msg) => _handleRoomMessage(msg);
@@ -536,7 +549,7 @@ class _BlastGamePageState extends State<BlastGamePage> {
         return;
       }
       _bgm = bgm;
-      if (_bgmOn) {
+      if (_bgmOn && GameSoundSettings.instance.enabled) {
         await bgm.play(AssetSource('sfx/blast_bgm.ogg'));
         if (!mounted || _exiting || epoch != _audioEpoch) {
           try {
@@ -554,7 +567,7 @@ class _BlastGamePageState extends State<BlastGamePage> {
   }
 
   void _playSfx(String file) {
-    if (!GameSoundSettings.instance.sfxEnabled) return;
+    if (!GameSoundSettings.instance.enabled) return;
     if (_exiting || !_sfxReady || _sfxPool.isEmpty) return;
     final epoch = _audioEpoch;
     // 找空闲槽；全忙就丢弃这一声，绝不往原生层堆队列
@@ -589,6 +602,7 @@ class _BlastGamePageState extends State<BlastGamePage> {
 
   Future<void> _toggleBgm() async {
     final next = !_bgmOn;
+    if (next && !GameSoundSettings.instance.enabled) return;
     setState(() => _bgmOn = next);
     final bgm = _bgm;
     if (bgm == null) return;
@@ -744,6 +758,7 @@ class _BlastGamePageState extends State<BlastGamePage> {
 
   @override
   void dispose() {
+    GameSoundSettings.instance.removeListener(_onSoundSettingsChanged);
     if (widget.session != null) {
       widget.session!.removeGameHandler(_onSessionEvent);
     } else if (widget.synced) {
@@ -1524,7 +1539,7 @@ class _BlastGamePageState extends State<BlastGamePage> {
       _prompt = null;
     });
     _startIntro();
-    if (_bgmOn) {
+    if (_bgmOn && GameSoundSettings.instance.enabled) {
       () async {
         try {
           final bgm = _bgm;

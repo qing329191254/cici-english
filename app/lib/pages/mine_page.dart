@@ -123,7 +123,7 @@ class MinePage extends StatelessWidget {
             ),
             _MineMenu(
               title: '设置',
-              subtitle: '音效、协议、缓存',
+              subtitle: '声音、协议、缓存',
               icon: Icons.settings_rounded,
               colors: [Color(0xFF9EE4DC), Color(0xFF4EBEB2)],
               route: MineRoute.settings,
@@ -3071,13 +3071,13 @@ class _SettingsBodyState extends State<_SettingsBody> {
                   builder: (context, _) {
                     final sound = GameSoundSettings.instance;
                     return SwitchListTile(
-                      value: sound.sfxEnabled,
-                      onChanged: (v) => sound.setSfxEnabled(v),
+                      value: sound.enabled,
+                      onChanged: (v) => sound.setEnabled(v),
                       title: const Text(
-                        '游戏音效',
+                        '游戏声音',
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      subtitle: const Text('消消乐、爆破等短音效'),
+                      subtitle: const Text('音效与背景音乐'),
                     );
                   },
                 ),

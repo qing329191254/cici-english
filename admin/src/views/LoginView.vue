@@ -40,7 +40,6 @@
           class="submit"
           :loading="loading"
           native-type="submit"
-          @click="onSubmit"
         >
           登录
         </el-button>

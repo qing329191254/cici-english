@@ -66,6 +66,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _socket.removeHandler(_onSocket);
     PresenceService.instance.stop();
+    unawaited(_socket.disconnect());
     super.dispose();
   }
 

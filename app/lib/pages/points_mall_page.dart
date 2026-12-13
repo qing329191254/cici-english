@@ -100,8 +100,10 @@ class _PointsMallPageState extends State<PointsMallPage> {
       final nextGifts = _mapServiceGifts(PointsMallService.instance.gifts);
       setState(() {
         _loading = false;
-        // 失败时也尽量保留服务里已有列表，避免清空后图片全部重载。
-        if (nextGifts.isNotEmpty) _gifts = nextGifts;
+        // 搜索无结果必须清空；未搜索时刷新失败才保留旧列表，避免图片闪空。
+        if (nextGifts.isNotEmpty || _query.isNotEmpty) {
+          _gifts = nextGifts;
+        }
         _pending = PointsMallService.instance.pendingCount();
         _error = err;
       });

@@ -79,7 +79,7 @@ class _MatchGamePageState extends State<MatchGamePage> with WidgetsBindingObserv
   AudioPlayer? _sfx;
   AudioPlayer? _bgm;
   bool _sfxReady = false;
-  bool _bgmOn = true;
+  late bool _bgmOn;
 
   List<Map<String, dynamic>> _serverResults = const [];
   var _reported = false;
@@ -98,9 +98,11 @@ class _MatchGamePageState extends State<MatchGamePage> with WidgetsBindingObserv
   @override
   void initState() {
     super.initState();
+    _bgmOn = GameSoundSettings.instance.enabled;
     _activeSeed = widget.seed;
     _cards = _buildCards(widget.words, seed: _activeSeed);
     WidgetsBinding.instance.addObserver(this);
+    GameSoundSettings.instance.addListener(_onSoundSettingsChanged);
     _startTimer();
     WidgetsBinding.instance.addPostFrameCallback((_) => _initAudio());
     if (widget.session != null) {
@@ -117,6 +119,7 @@ class _MatchGamePageState extends State<MatchGamePage> with WidgetsBindingObserv
     } else if (widget.synced) {
       GameSocketService.instance.removeHandler(_onSocket);
     }
+    GameSoundSettings.instance.removeListener(_onSoundSettingsChanged);
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     final sfx = _sfx;
@@ -126,6 +129,17 @@ class _MatchGamePageState extends State<MatchGamePage> with WidgetsBindingObserv
     sfx?.dispose();
     bgm?.dispose();
     super.dispose();
+  }
+
+  void _onSoundSettingsChanged() {
+    if (!GameSoundSettings.instance.enabled && _bgmOn) {
+      setState(() => _bgmOn = false);
+      () async {
+        try {
+          await _bgm?.pause();
+        } catch (_) {}
+      }();
+    }
   }
 
   void _onSessionEvent(Map<String, dynamic> msg) => _handleRoomMessage(msg);
@@ -209,7 +223,7 @@ class _MatchGamePageState extends State<MatchGamePage> with WidgetsBindingObserv
   }
 
   Future<void> _resumeBgmIfNeeded() async {
-    if (!_bgmOn || _finished) return;
+    if (!_bgmOn || _finished || !GameSoundSettings.instance.enabled) return;
     final bgm = _bgm;
     if (bgm == null) return;
     try {
@@ -257,7 +271,7 @@ class _MatchGamePageState extends State<MatchGamePage> with WidgetsBindingObserv
         return;
       }
       _bgm = bgm;
-      if (_bgmOn) {
+      if (_bgmOn && GameSoundSettings.instance.enabled) {
         await bgm.play(AssetSource('sfx/bgm.mp3'));
       }
     } catch (_) {
@@ -266,7 +280,7 @@ class _MatchGamePageState extends State<MatchGamePage> with WidgetsBindingObserv
   }
 
   void _playSfx(String file) {
-    if (!GameSoundSettings.instance.sfxEnabled) return;
+    if (!GameSoundSettings.instance.enabled) return;
     final player = _sfx;
     if (!_sfxReady || player == null) return;
     // 独立播放短音效，不 stop/pause BGM
@@ -283,6 +297,8 @@ class _MatchGamePageState extends State<MatchGamePage> with WidgetsBindingObserv
 
   Future<void> _toggleBgm() async {
     final next = !_bgmOn;
+    // 设置里关了声音时，局内也不能单独把 BGM 打开
+    if (next && !GameSoundSettings.instance.enabled) return;
     setState(() => _bgmOn = next);
     final bgm = _bgm;
     if (bgm == null) return;

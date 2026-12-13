@@ -1,0 +1,76 @@
+# App / Admin UI 自动化。使用本地隔离库，不打生产。
+name: UI E2E
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "app/**"
+      - "admin/**"
+      - "server/**"
+      - "docs/UI_E2E.md"
+      - ".github/workflows/ui-e2e.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - "admin/**"
+      - "server/**"
+      - ".github/workflows/ui-e2e.yml"
+  workflow_dispatch:
+
+jobs:
+  admin-e2e:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
+      - name: Install API deps
+        working-directory: server
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r requirements.txt
+      - name: Install admin deps
+        run: npm ci
+      - name: Install Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Run admin e2e
+        run: npm run test:e2e
+
+  app-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Install API deps
+        working-directory: server
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r requirements.txt
+      - name: Start local UI test API
+        working-directory: server
+        run: |
+          .venv/bin/python scripts/run_ui_test_api.py &
+          for i in $(seq 1 40); do
+            curl -fsS http://127.0.0.1:8000/api/v1/health && break
+            sleep 1
+          done
+      - name: Flutter widget + integration tests
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter test test/widget_test.dart test/ui --concurrency=1 --dart-define=API_BASE_URL=http://127.0.0.1:8000
