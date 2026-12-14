@@ -53,10 +53,8 @@ void main() {
     await tapVisible(tester, find.text('跟读测评'));
     await tester.pump(const Duration(milliseconds: 400));
     expectPluginSafePage(tester, '跟读测评');
-    expect(
-      hasFinder(find.text('听示范后跟读')) || hasFinder(find.textContaining('/')),
-      isTrue,
-    );
+    await pumpUntil(tester, find.text('听示范后跟读'));
+    expect(find.text('听示范后跟读'), findsOneWidget);
     await goBack(tester);
     await pumpUntil(tester, find.text('跟读测评'));
 
@@ -192,7 +190,12 @@ void main() {
     await pumpUntil(tester, find.text('搜索英文 / 中文 / 来源'));
     await tester.enterText(find.byType(TextField).last, 'xyz-not-exist');
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await pumpUntil(
+      tester,
+      find.textContaining('还没有收藏'),
+      timeout: const Duration(seconds: 8),
+    );
+    expect(find.textContaining('还没有收藏'), findsOneWidget);
     await goBack(tester);
     await pumpUntil(tester, find.text('收藏词本'));
   });
@@ -210,10 +213,9 @@ void main() {
     await tapVisible(tester, find.text('自由对话'));
     await tester.pump(const Duration(milliseconds: 600));
     expectPluginSafePage(tester, '自由对话');
-    expect(
-      hasFinder(find.text('发送')) || hasFinder(find.text('用英文回复…')),
-      isTrue,
-    );
+    await pumpUntil(tester, find.text('发送'));
+    expect(find.text('发送'), findsOneWidget);
+    expect(find.text('用英文回复…'), findsOneWidget);
     await goBack(tester);
     await pumpUntil(tester, find.text('自由对话'));
 
@@ -234,20 +236,13 @@ void main() {
     await tapVisible(tester, find.text('按话题聊'));
     await pumpUntil(tester, find.text('选择话题'));
     expect(find.text('随机话题'), findsOneWidget);
-    if (hasFinder(find.text('兴趣爱好')) ||
-        find.byType(ListTile).evaluate().isNotEmpty) {
-      final topic = find.byType(ListTile);
-      if (topic.evaluate().isNotEmpty) {
-        await tester.tap(topic.first);
-        await tester.pump(const Duration(milliseconds: 500));
-        expect(
-          hasFinder(find.text('发送')) || hasFinder(find.text('用英文回复…')),
-          isTrue,
-        );
-        await goBack(tester);
-        await pumpUntil(tester, find.text('选择话题'));
-      }
-    }
+    expect(find.text('兴趣爱好'), findsWidgets);
+    await pumpUntil(tester, find.text('业余爱好'));
+    await tapVisible(tester, find.text('业余爱好'));
+    await pumpUntil(tester, find.text('发送'));
+    expect(find.text('用英文回复…'), findsOneWidget);
+    await goBack(tester);
+    await pumpUntil(tester, find.text('选择话题'));
     await goBack(tester);
     await pumpUntil(tester, find.text('按话题聊'));
 
@@ -276,19 +271,13 @@ void main() {
     await tapVisible(tester, find.text('Matchy 对对碰'));
     await pumpUntil(tester, find.text('去组队'));
     expect(find.text('词集'), findsWidgets);
-    final startMatch = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, '去组队'),
-    );
-    if (startMatch.onPressed != null) {
-      await tapVisible(tester, find.text('去组队'));
-      await pumpUntilAny(tester, [
-        find.text('邀请同学'),
-        find.text('开始游戏'),
-        find.text('等待房主开始'),
-      ]);
-      await goBack(tester);
-      await pumpUntil(tester, find.text('去组队'));
-    }
+    await pickPlayableGameWordSet(tester);
+    await waitForEnabledFilledButton(tester, '去组队');
+    await tapVisible(tester, find.text('去组队'));
+    await pumpUntil(tester, find.text('开始游戏'));
+    expect(find.text('邀请同学'), findsWidgets);
+    await goBack(tester);
+    await pumpUntil(tester, find.text('去组队'));
     await goBack(tester);
     await pumpUntil(tester, find.text('Matchy 对对碰'));
 
@@ -318,11 +307,13 @@ void main() {
     await tapVisible(tester, find.text('昵称'));
     await pumpUntil(tester, find.text('修改昵称'));
     expect(find.text('确定'), findsOneWidget);
+    expect(find.text('取消'), findsNothing);
     await dismissModal(tester);
     await pumpUntilGone(tester, find.text('修改昵称'));
     await tapVisible(tester, find.text('班级'));
     await pumpUntil(tester, find.text('修改班级'));
     expect(find.text('确定'), findsOneWidget);
+    expect(find.text('取消'), findsNothing);
     await dismissModal(tester);
     await pumpUntilGone(tester, find.text('修改班级'));
     await goBack(tester);

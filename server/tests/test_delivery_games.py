@@ -44,6 +44,12 @@ def _create_student(tc: TestClient, nickname: str) -> dict[str, Any]:
     session = _login(tc, username)
     session["id"] = created.json()["id"]
     session["username"] = username
+    beat = tc.post(
+        f"{API}/presence/heartbeat",
+        headers=auth_headers(session["access_token"]),
+        json={"status": "idle"},
+    )
+    assert beat.status_code == 200, beat.text
     return session
 
 
@@ -519,6 +525,13 @@ def _http_create_student(base: str, nickname: str) -> dict[str, Any]:
     assert session.status_code == 200, session.text
     body = session.json()
     body["id"] = created.json()["id"]
+    beat = httpx.post(
+        f"{base}{API}/presence/heartbeat",
+        headers=auth_headers(body["access_token"]),
+        json={"status": "idle"},
+        timeout=10,
+    )
+    assert beat.status_code == 200, beat.text
     return body
 
 

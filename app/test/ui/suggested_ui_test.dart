@@ -234,6 +234,11 @@ void main() {
     await tapVisible(tester, find.text('提交点评'));
     await pumpUntil(tester, find.textContaining('已提交对 $studentNickname 的点评'));
     expect(find.textContaining('+5'), findsWidgets);
+    await pumpUntilGone(
+      tester,
+      find.textContaining('已提交对 $studentNickname 的点评'),
+      timeout: const Duration(seconds: 6),
+    );
 
     await backUntil(tester, find.text('我的'));
     await logoutFromMine(tester);
@@ -581,6 +586,17 @@ void main() {
     } else {
       expect(find.text('发音服务未配置'), findsNothing);
       expect(find.text('「music」暂无法播放'), findsNothing);
+      final tts = await apiPostRaw(
+        '/speech/tts',
+        session['access_token'] as String,
+        {
+          'text': 'music',
+          'accent': 'uk',
+          'language_code': 'en-GB',
+        },
+      );
+      expect(tts.statusCode, 200, reason: tts.body);
+      expect(tts.bodyBytes, isNotEmpty);
     }
     expect(find.text('/ˈmjuːzɪk/'), findsOneWidget);
   });

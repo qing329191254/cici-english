@@ -3957,14 +3957,14 @@ class _PickWordsSheetState extends State<_PickWordsSheet> {
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     return Padding(
       padding: EdgeInsets.only(bottom: bottom),
-      child: Container(
-        height: MediaQuery.sizeOf(context).height * 0.78,
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: Column(
-          children: [
+      child: Material(
+        color: Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.78,
+          child: Column(
+            children: [
             const SizedBox(height: 10),
             Container(
               width: 40,
@@ -4045,6 +4045,7 @@ class _PickWordsSheetState extends State<_PickWordsSheet> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

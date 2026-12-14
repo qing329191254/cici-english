@@ -47,6 +47,12 @@ logger = logging.getLogger(__name__)
 
 UNDO_WINDOW = timedelta(minutes=30)
 
+
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
 router = APIRouter(tags=["textbooks"])
 admin_router = APIRouter(prefix="/admin/books", tags=["admin-textbooks"])
 
@@ -935,10 +941,11 @@ async def list_recent_import_batches(
     out: list[BookImportBatchOut] = []
     for r in rows:
         entry_ids = json.loads(r.entry_ids_json or "[]")
+        undo_until = _as_utc(r.undo_until) if r.undo_until is not None else None
         can_undo = (
             r.undone_at is None
-            and r.undo_until is not None
-            and r.undo_until >= now
+            and undo_until is not None
+            and undo_until >= now
             and bool(entry_ids or json.loads(r.removed_entries_json or "[]") or r.created_book)
         )
         out.append(
@@ -977,7 +984,8 @@ async def undo_import_batch(
     if batch.undone_at is not None:
         raise HTTPException(status_code=400, detail="该批次已撤销")
     now = datetime.now(timezone.utc)
-    if batch.undo_until is None or batch.undo_until < now:
+    undo_until = _as_utc(batch.undo_until) if batch.undo_until is not None else None
+    if undo_until is None or undo_until < now:
         raise HTTPException(status_code=400, detail="已超过可撤销时限（30 分钟）")
 
     entry_ids = json.loads(batch.entry_ids_json or "[]")

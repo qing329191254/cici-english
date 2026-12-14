@@ -60,7 +60,7 @@ test('后台导入教材后学生接口能读到，坏文件不会新建教材',
   const bookTitle = uniqueLabel('闭环导入教材')
   await loginAsAdmin(page)
   await openMenu(page, '教材词库')
-  await page.getByRole('button', { name: '导入' }).click()
+  await page.getByRole('button', { name: '导入', exact: true }).click()
   await expect(page.getByRole('dialog').getByText('导入教材内容')).toBeVisible()
   await page.getByRole('dialog').locator('.el-radio', { hasText: 'CSV' }).click()
   await page.getByPlaceholder('默认使用原文件名').fill(bookTitle)

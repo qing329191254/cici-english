@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import case, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.avatar_util import resolve_avatar_preset, signed_avatar_url
@@ -628,14 +628,26 @@ async def complete_homework(
     if prog is None:
         raise HTTPException(status_code=403, detail="该作业未布置给你")
     now = datetime.now(timezone.utc)
-    prog.done = True
-    prog.completed_at = now
-
     awarded = 0
-    if not bool(prog.submit_points_awarded):
+    award_result = await db.execute(
+        update(HomeworkProgress)
+        .where(
+            HomeworkProgress.id == prog.id,
+            HomeworkProgress.submit_points_awarded.is_(False),
+        )
+        .values(
+            done=True,
+            completed_at=now,
+            submit_points_awarded=True,
+        )
+    )
+    if award_result.rowcount == 1:
         awarded = HOMEWORK_SUBMIT_POINTS
-        user.points = int(user.points or 0) + awarded
-        prog.submit_points_awarded = True
+        await db.execute(
+            update(User)
+            .where(User.id == user.id)
+            .values(points=User.points + awarded)
+        )
         db.add(
             PointsLedger(
                 user_id=user.id,
@@ -644,6 +656,9 @@ async def complete_homework(
                 actor_user_id=None,
             )
         )
+    else:
+        prog.done = True
+        prog.completed_at = now
 
     await db.commit()
     await db.refresh(user)

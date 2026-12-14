@@ -237,7 +237,14 @@ async def test_games_practice_and_cloud_ai_fail_closed_when_unconfigured(
     catalog = await client.get(f"{API}/practice/catalog", headers=headers)
     assert catalog.status_code == 200, catalog.text
     body = catalog.json()
-    assert body.get("categories") or body.get("topics") or body.get("scenes") or body
+    assert isinstance(body.get("categories"), list), body
+    assert isinstance(body.get("topics"), list), body
+    assert isinstance(body.get("scenes"), list), body
+    assert body["categories"], "陪练目录分类不能为空"
+    assert body["topics"], "陪练话题不能为空"
+    assert body["scenes"], "陪练场景不能为空"
+    assert any(row.get("name") == "兴趣爱好" for row in body["categories"])
+    assert any(row.get("title") == "业余爱好" for row in body["topics"])
 
     ai_status = await client.get(f"{API}/ai/status", headers=headers)
     assert ai_status.status_code == 200, ai_status.text

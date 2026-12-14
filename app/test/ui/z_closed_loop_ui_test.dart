@@ -244,19 +244,7 @@ void main() {
       }
       used.add(en);
       await pumpUntilHit(tester, cardText(en));
-      final enOnTap = tester
-          .widget<GestureDetector>(
-            find.ancestor(
-              of: cardText(en),
-              matching: find.byType(GestureDetector),
-            ).hitTestable().first,
-          )
-          .onTap;
-      try {
-        enOnTap!.call();
-      } catch (error) {
-        fail('点英文卡失败: $error');
-      }
+      await tester.tap(cardText(en).hitTestable().first);
       var selected = false;
       for (var wait = 0; wait < 10; wait++) {
         await tester.pump(const Duration(milliseconds: 50));
@@ -270,19 +258,7 @@ void main() {
         fail('Matchy 点「$en」后卡片未选中。当前可见文字: ${visibleTexts()}');
       }
       await pumpUntilHit(tester, cardText(zh));
-      final zhOnTap = tester
-          .widget<GestureDetector>(
-            find.ancestor(
-              of: cardText(zh),
-              matching: find.byType(GestureDetector),
-            ).hitTestable().first,
-          )
-          .onTap;
-      try {
-        zhOnTap!.call();
-      } catch (error) {
-        fail('点中文卡失败: $error');
-      }
+      await tester.tap(cardText(zh).hitTestable().first);
       await tester.pump();
       tester.takeException();
       var matched = false;
@@ -327,12 +303,49 @@ void main() {
       await pumpUntil(tester, find.text('开始游戏'));
       await tapVisible(tester, find.text('开始游戏'));
       await pumpUntil(tester, find.text('开始'));
+      await pumpUntilGone(
+        tester,
+        find.text('准备…'),
+        timeout: const Duration(seconds: 8),
+      );
+      expect(find.text('准备…'), findsNothing);
+      final lexicon = await apiWordLexicon();
+      String? correctEn;
+      for (var wait = 0; wait < 40 && correctEn == null; wait++) {
+        await pumpCycle(tester);
+        String? promptZh;
+        for (final zh in lexicon.values.toSet()) {
+          if (hasFinder(find.text(zh))) {
+            promptZh = zh;
+            break;
+          }
+        }
+        if (promptZh == null) continue;
+        for (final entry in lexicon.entries) {
+          if (entry.value == promptZh &&
+              hasFinder(find.text(entry.key).hitTestable())) {
+            correctEn = entry.key;
+            break;
+          }
+        }
+      }
+      if (correctEn == null) {
+        fail('星词突击开局后找不到可射击的正确英文。当前可见文字: ${visibleTexts()}');
+      }
+      await tester.tap(find.text(correctEn).hitTestable().first);
+      await pumpUntil(
+        tester,
+        find.textContaining('积分 5'),
+        timeout: const Duration(seconds: 8),
+      );
+      expect(find.textContaining('积分 5'), findsWidgets);
       await pumpUntil(
         tester,
         find.text('时间到'),
         timeout: const Duration(seconds: 80),
       );
       expect(find.textContaining('分 · 打对'), findsOneWidget);
+      expect(find.textContaining('打对 1'), findsWidgets);
       expect(find.textContaining('打错'), findsWidgets);
     },
     timeout: const Timeout(Duration(minutes: 3)),

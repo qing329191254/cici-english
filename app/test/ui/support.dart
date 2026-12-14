@@ -206,11 +206,43 @@ String visibleTexts() {
   }).where((t) => t.trim().isNotEmpty).take(80).join(' | ');
 }
 
+bool isKnownPluginNoise(Object error) {
+  if (error is MissingPluginException) return true;
+  final parts = <String>[error.toString()];
+  if (error is FlutterError) {
+    parts.add(error.message);
+    parts.add(error.toStringDeep());
+  }
+  final text = parts.join('\n');
+  if (text.contains('TestFailure')) return false;
+  const needles = [
+    'MissingPluginException',
+    'audioplayers',
+    'Cookie-Regular',
+    'Nunito-',
+    'google_fonts',
+    'GoogleFonts.config.allowRuntimeFetching',
+    'Failed to load font',
+    'Multiple exceptions',
+  ];
+  final known = needles.any(text.contains);
+  if (!known) return false;
+  if (text.contains('Multiple exceptions') &&
+      text.contains('were detected during the running of the current test')) {
+    // takeException 只给出汇总句，具体异常已在框架日志里逐条打出。
+    return true;
+  }
+  return true;
+}
+
 void drainPluginExceptions(WidgetTester tester) {
   while (true) {
     final error = tester.takeException();
     if (error == null) return;
     if (error is TestFailure) {
+      throw error;
+    }
+    if (!isKnownPluginNoise(error)) {
       throw error;
     }
   }
@@ -435,7 +467,7 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
   final target = hit.evaluate().isNotEmpty ? hit.first : finder.first;
   await tester.ensureVisible(target);
   await tester.pump();
-  await tester.tap(target, warnIfMissed: false);
+  await tester.tap(target);
   await tester.pump();
 }
 
@@ -481,11 +513,20 @@ Future<void> dismissModal(WidgetTester tester) async {
     await tester.tap(find.text('再想想').hitTestable().last);
   } else if (hasFinder(find.text('取消').hitTestable())) {
     await tester.tap(find.text('取消').hitTestable().last);
+  } else if (hasFinder(find.text('关闭').hitTestable())) {
+    await tester.tap(find.text('关闭').hitTestable().last);
+  } else if (hasFinder(find.byTooltip('关闭').hitTestable())) {
+    await tester.tap(find.byTooltip('关闭').hitTestable().last);
+  } else if (hasFinder(find.byType(Dialog))) {
+    // 改昵称等编辑弹窗只有「确定」，点弹窗外遮罩关闭。
+    final rect = tester.getRect(find.byType(Dialog).last);
+    final above = Offset(rect.center.dx, rect.top / 2);
+    await tester.tapAt(rect.top > 24 ? above : Offset(rect.left / 2, rect.center.dy));
+  } else if (find.byType(ModalBarrier).evaluate().isNotEmpty) {
+    // 词集/最近练习等底栏没有取消按钮，点遮罩关闭。
+    await tester.tapAt(const Offset(24, 24));
   } else {
-    final popped = await tester.binding.handlePopRoute();
-    if (!popped) {
-      fail('弹层没有取消/再想想，系统返回也关不掉。当前可见文字: ${visibleTexts()}');
-    }
+    fail('弹层没有可点的取消/再想想/关闭。当前可见文字: ${visibleTexts()}');
   }
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
@@ -508,27 +549,26 @@ Future<void> openMineMenu(WidgetTester tester, String title) async {
 }
 
 Future<void> goBack(WidgetTester tester) async {
-  final iconBack = find.byIcon(Icons.arrow_back_rounded).hitTestable();
-  if (iconBack.evaluate().isNotEmpty) {
-    await tester.tap(iconBack.last);
-  } else {
-    final materialBack = find.byType(BackButton).hitTestable();
-    if (materialBack.evaluate().isNotEmpty) {
-      await tester.tap(materialBack.last);
-    } else {
-      final back = find.byTooltip('Back').hitTestable();
-      if (back.evaluate().isNotEmpty) {
-        await tester.tap(back.last);
-      } else {
-        final popped = await tester.binding.handlePopRoute();
-        if (!popped) {
-          fail('当前页没有可点的返回控件。当前可见文字: ${visibleTexts()}');
-        }
+  final candidates = <Finder>[
+    find.byIcon(Icons.arrow_back_rounded),
+    find.byIcon(Icons.arrow_back),
+    find.byType(BackButton),
+    find.byTooltip('Back'),
+    find.byIcon(Icons.close_rounded),
+  ];
+  for (var attempt = 0; attempt < 20; attempt++) {
+    for (final finder in candidates) {
+      final hit = finder.hitTestable();
+      if (hit.evaluate().isNotEmpty) {
+        await tester.tap(hit.last);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        return;
       }
     }
+    await pumpCycle(tester);
   }
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 300));
+  fail('当前页没有可点的返回控件。当前可见文字: ${visibleTexts()}');
 }
 
 Future<void> pickPlayableGameWordSet(
@@ -734,6 +774,21 @@ Future<http.Response> apiGetRaw(String path, String token) async {
   );
 }
 
+Future<http.Response> apiPostRaw(
+  String path,
+  String token,
+  Map<String, dynamic> body,
+) async {
+  return http.post(
+    ApiConfig.uri(path),
+    headers: {
+      'Authorization': 'Bearer $token',
+      'Content-Type': 'application/json',
+    },
+    body: jsonEncode(body),
+  );
+}
+
 Future<Map<String, dynamic>> apiPut(
   String path,
   String token,
@@ -802,8 +857,10 @@ Future<Map<String, dynamic>> apiCreateStudent({
   String? nickname,
 }) async {
   final admin = await apiLogin('admin', password: 'admin123');
-  final stamp = DateTime.now().millisecondsSinceEpoch % 100000000;
-  final username = '1998$stamp';
+  // App 登录框只收 11 位手机号；4 位前缀后再取 7 位，避免被截成 12 位号。
+  final stamp = DateTime.now().microsecondsSinceEpoch % 10000000;
+  final username = '1998${stamp.toString().padLeft(7, '0')}';
+  expect(username.length, 11, reason: '一次性学生账号必须是 11 位，才能走 App 登录框');
   final nick = nickname ?? 'UI学生$stamp';
   final created = await apiPost(
     '/admin/users',

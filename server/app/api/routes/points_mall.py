@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import PurePosixPath
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql import ColumnElement
@@ -295,13 +295,32 @@ async def redeem_gift(
     ).scalar_one_or_none()
     if gift is None:
         raise HTTPException(status_code=404, detail="礼品不存在或已下架")
-    if gift.stock <= 0:
-        raise HTTPException(status_code=400, detail="库存不足")
-    if user.points < gift.cost:
+
+    cost = int(gift.cost)
+    points_result = await db.execute(
+        update(User)
+        .where(User.id == user.id, User.points >= cost)
+        .values(points=User.points - cost)
+    )
+    if points_result.rowcount != 1:
+        await db.rollback()
         raise HTTPException(status_code=400, detail="积分不足")
 
-    user.points -= gift.cost
-    gift.stock -= 1
+    stock_result = await db.execute(
+        update(MallGift)
+        .where(
+            MallGift.id == gift.id,
+            MallGift.enabled.is_(True),
+            MallGift.stock > 0,
+        )
+        .values(stock=MallGift.stock - 1)
+    )
+    if stock_result.rowcount != 1:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail="库存不足")
+
+    await db.refresh(user)
+    await db.refresh(gift)
     # 兼容旧字段；发放由运营后台决定，不再走核销码
     code = f"CICI-{secrets.token_hex(3).upper()}"
     order = MallOrder(

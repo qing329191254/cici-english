@@ -42,11 +42,11 @@ async def test_concurrent_redeem_does_not_oversell_stock(client: AsyncClient) ->
     responses = await asyncio.gather(*[redeem(b["access_token"]) for b in buyers])
     successes = [r for r in responses if r.status_code == 201]
     failures = [r for r in responses if r.status_code != 201]
-    assert len(successes) <= 1, [r.status_code for r in responses]
+    assert len(successes) == 1, [(r.status_code, r.text) for r in responses]
     assert len(successes) + len(failures) == 4
     for failed in failures:
         assert failed.status_code == 400, failed.text
-        assert "库存不足" in failed.json()["detail"] or "积分不足" in failed.json()["detail"]
+        assert "库存不足" in failed.json()["detail"]
 
     gifts = await client.get(
         f"{API}/admin/mall/gifts",
@@ -100,7 +100,11 @@ async def test_concurrent_redeem_same_user_cannot_go_negative(client: AsyncClien
 
     responses = await asyncio.gather(*[redeem() for _ in range(4)])
     successes = [r for r in responses if r.status_code == 201]
-    assert len(successes) <= 1, [r.status_code for r in responses]
+    failures = [r for r in responses if r.status_code != 201]
+    assert len(successes) == 1, [(r.status_code, r.text) for r in responses]
+    for failed in failures:
+        assert failed.status_code == 400, failed.text
+        assert "积分不足" in failed.json()["detail"]
     me = await client.get(
         f"{API}/auth/me", headers=auth_headers(student["access_token"])
     )

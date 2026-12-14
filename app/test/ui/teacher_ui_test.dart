@@ -69,13 +69,11 @@ void main() {
     await loginAsTeacher(tester);
     final title = visibleSeedHomework();
     await tapVisible(tester, find.textContaining('词 ·'));
-    await pumpUntilAny(tester, [
-      find.text('学生进度'),
-      find.text('完成率'),
-      find.text(title),
-    ]);
+    await pumpUntil(tester, find.text('学生进度'));
+    await pumpUntil(tester, find.text(title));
     expect(find.text(title), findsWidgets);
     expect(find.text('学生进度'), findsWidgets);
+    expect(find.text('完成率'), findsWidgets);
     expect(find.text(studentNickname), findsWidgets);
     expect(find.textContaining('全部模式'), findsWidgets);
     await tester.tap(find.byTooltip('删除'));
@@ -182,6 +180,7 @@ void main() {
     await pumpUntil(tester, find.text('新建词集'));
     expect(find.text('词集名称'), findsOneWidget);
     expect(find.text('确定'), findsOneWidget);
+    expect(find.text('取消'), findsNothing);
     await dismissModal(tester);
     await pumpUntilGone(tester, find.text('词集名称'));
 
@@ -198,6 +197,7 @@ void main() {
     await tester.tap(find.text('重命名'));
     await pumpUntil(tester, find.text('修改词集名称'));
     expect(find.text('确定'), findsOneWidget);
+    expect(find.text('取消'), findsNothing);
     await dismissModal(tester);
     await pumpUntilGone(tester, find.text('修改词集名称'));
     await goBack(tester);

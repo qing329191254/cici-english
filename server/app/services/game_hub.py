@@ -10,6 +10,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from fastapi import WebSocket
+from sqlalchemy import select
+
+from app.api.routes.presence import effective_status
+from app.db.models import PresenceStatus, User
+from app.db.session import AsyncSessionLocal
 
 MAX_MEMBERS = 4
 BLAST_FIELD_SIZE = 4
@@ -323,6 +328,23 @@ class GameHub:
             return
         if target.room_id:
             await self.send(user_id, {"type": "error", "detail": "对方正在游戏中"})
+            return
+        async with AsyncSessionLocal() as db:
+            target_user = (
+                await db.execute(select(User).where(User.id == target_id))
+            ).scalar_one_or_none()
+        if target_user is None:
+            await self.send(user_id, {"type": "error", "detail": "对方不在线"})
+            return
+        presence = effective_status(target_user)
+        if presence == PresenceStatus.studying:
+            await self.send(user_id, {"type": "error", "detail": "对方正在学习中"})
+            return
+        if presence == PresenceStatus.gaming:
+            await self.send(user_id, {"type": "error", "detail": "对方正在游戏中"})
+            return
+        if presence != PresenceStatus.idle:
+            await self.send(user_id, {"type": "error", "detail": "对方不在线"})
             return
         host = self._find_member(room, user_id)
         await self.send(
