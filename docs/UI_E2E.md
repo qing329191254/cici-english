@@ -10,7 +10,7 @@
 ## 准备
 
 1. 后端虚拟环境可用（生产约定 Python 3.11）。
-2. 启动本地测试 API（会重建 `server/tests/.tmp/ui_e2e.db`）：
+2. 启动本地测试 API（会重建 `server/tests/.tmp/ui_e2e.db`）。默认关闭 SQL 回显和逐条访问日志。排障时先设 `UI_E2E_DEBUG=true` 再启动：
 
 ```powershell
 cd server

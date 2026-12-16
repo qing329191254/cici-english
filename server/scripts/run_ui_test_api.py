@@ -21,8 +21,11 @@ if os.environ.get("UI_E2E_RESET_DB", "1") == "1" and DB_PATH.exists():
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{DB_PATH.as_posix()}"
 os.environ.setdefault("OSS_USE_INTERNAL", "false")
 os.environ.setdefault("SECRET_KEY", "ui-e2e-local-secret")
-os.environ.setdefault("DEBUG", "true")
 os.environ.setdefault("PUBLIC_BASE_URL", "http://127.0.0.1:8000")
+
+# 默认安静：不跟 DEBUG 打开 SQL / 逐条访问日志。排障时设 UI_E2E_DEBUG=true。
+_ui_debug = os.environ.get("UI_E2E_DEBUG", "").strip().lower() in {"1", "true", "yes"}
+os.environ["DEBUG"] = "true" if _ui_debug else "false"
 
 if str(SERVER_ROOT) not in sys.path:
     sys.path.insert(0, str(SERVER_ROOT))
@@ -30,4 +33,11 @@ if str(SERVER_ROOT) not in sys.path:
 import uvicorn  # noqa: E402
 
 if __name__ == "__main__":
-    uvicorn.run("app.main:app", host="127.0.0.1", port=8000, reload=False)
+    uvicorn.run(
+        "app.main:app",
+        host="127.0.0.1",
+        port=8000,
+        reload=False,
+        log_level="info" if _ui_debug else "warning",
+        access_log=_ui_debug,
+    )
