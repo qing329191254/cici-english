@@ -46,6 +46,7 @@ test('学生兑换后后台能看到待发放并标记已发放', async ({ page,
   await page.locator('.el-message-box').getByRole('button', { name: '确定' }).click()
   await expect(page.getByText('已标记发放')).toBeVisible()
   await expect(row.getByText('已发放')).toBeVisible()
+  await expect(row.getByRole('button', { name: '标记已发放' })).toHaveCount(0)
 
   const orders = await request.get('http://127.0.0.1:8000/api/v1/mall/orders', {
     headers: { Authorization: `Bearer ${student.access_token}` },

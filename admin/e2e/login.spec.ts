@@ -1,4 +1,4 @@
-import { expect, loginAsAdmin, test } from './helpers'
+import { expect, expectToast, loginAsAdmin, test } from './helpers'
 
 test('未登录访问业务页会回到登录页', async ({ page }) => {
   await page.goto('/users')
@@ -18,6 +18,7 @@ test('错误密码不能进入后台', async ({ page }) => {
   await page.getByPlaceholder('管理员账号').fill('admin')
   await page.getByPlaceholder('密码').fill('wrong-pass')
   await page.getByRole('button', { name: '登录' }).click()
+  await expectToast(page, '手机号或密码错误')
   await expect(page.getByText('运营后台')).toBeVisible()
   await expect(page).toHaveURL(/\/login/)
 })

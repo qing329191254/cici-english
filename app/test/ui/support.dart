@@ -11,12 +11,12 @@ import 'package:cici_english_app/services/points_mall_service.dart';
 import 'package:cici_english_app/services/presence_service.dart';
 import 'package:cici_english_app/services/study_catalog_service.dart';
 import 'package:cici_english_app/services/teacher_homework_service.dart';
+import 'package:cici_english_app/pages/study/word_set_hub_page.dart';
 import 'package:cici_english_app/services/teacher_review_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
@@ -35,6 +35,8 @@ const seedDemoPoints = 530;
 const seedLedgerReward = '新用户奖励';
 const seedLedgerPractice = '完成单元练习';
 const seedLedgerRedeem = '兑换小礼品';
+const legalAgreementSnippet = '使用本应用即表示你已阅读并同意本协议';
+const legalPrivacySnippet = '我们重视个人信息保护';
 
 class UiE2eBinding extends LiveTestWidgetsFlutterBinding {
   @override
@@ -53,6 +55,51 @@ class UiE2eBinding extends LiveTestWidgetsFlutterBinding {
   void initInstances() {
     super.initInstances();
     _instance = this;
+  }
+}
+
+Directory? _pluginStorageRoot;
+
+/// 应用存储必须落在本次测试专属目录下。
+/// 若直接返回系统临时目录根，清缓存会删掉 Flutter 测试进程自己的
+/// `flutter_test_listener`，用例断言已通过，整条命令仍以失败退出。
+Directory _pluginStorageRootDir() {
+  final current = _pluginStorageRoot;
+  if (current != null && current.existsSync()) return current;
+  final created = Directory.systemTemp.createTempSync('ui_test_storage.');
+  _pluginStorageRoot = created;
+  return created;
+}
+
+String _pluginStoragePath(String name) {
+  final dir = Directory(
+    '${_pluginStorageRootDir().path}${Platform.pathSeparator}$name',
+  );
+  if (!dir.existsSync()) dir.createSync(recursive: true);
+  return dir.path;
+}
+
+Future<dynamic> _pathProviderResult(MethodCall call) async {
+  switch (call.method) {
+    case 'getTemporaryDirectory':
+      return _pluginStoragePath('temporary');
+    case 'getApplicationCacheDirectory':
+      return _pluginStoragePath('cache');
+    case 'getApplicationSupportDirectory':
+      return _pluginStoragePath('support');
+    case 'getApplicationDocumentsDirectory':
+      return _pluginStoragePath('documents');
+    case 'getLibraryDirectory':
+      return _pluginStoragePath('library');
+    case 'getDownloadsDirectory':
+      return _pluginStoragePath('downloads');
+    case 'getStorageDirectory':
+      return _pluginStoragePath('external');
+    case 'getExternalCacheDirectories':
+    case 'getExternalStorageDirectories':
+      return <String>[_pluginStoragePath('external')];
+    default:
+      return _pluginStoragePath('other');
   }
 }
 
@@ -81,7 +128,7 @@ void mockDesktopPlugins() {
   });
   messenger.setMockMethodCallHandler(
     const MethodChannel('plugins.flutter.io/path_provider'),
-    (call) async => Directory.systemTemp.path,
+    _pathProviderResult,
   );
   for (final name in [
     'xyz.luan/audioplayers',
@@ -92,7 +139,19 @@ void mockDesktopPlugins() {
     'plugins.flutter.io/image_picker',
     'gal',
   ]) {
-    messenger.setMockMethodCallHandler(MethodChannel(name), _pluginOk);
+    messenger.setMockMethodCallHandler(MethodChannel(name), (call) async {
+      if (name == 'xyz.luan/audioplayers' && call.method == 'create') {
+        final args = call.arguments;
+        if (args is Map && args['playerId'] is String) {
+          messenger.setMockMessageHandler(
+            'xyz.luan/audioplayers/events/${args['playerId']}',
+            (message) async =>
+                const StandardMethodCodec().encodeSuccessEnvelope(null),
+          );
+        }
+      }
+      return _pluginOk(call);
+    });
   }
   for (final name in [
     'xyz.luan/audioplayers.global/events',
@@ -131,6 +190,9 @@ class _FakeWebViewPlatform extends WebViewPlatform {
 class _FakeWebViewController extends PlatformWebViewController {
   _FakeWebViewController(super.params) : super.implementation();
 
+  final document = ValueNotifier<String?>(null);
+  _FakeNavigationDelegate? _delegate;
+
   @override
   Future<void> setBackgroundColor(Color color) async {}
 
@@ -140,14 +202,64 @@ class _FakeWebViewController extends PlatformWebViewController {
   @override
   Future<void> setPlatformNavigationDelegate(
     PlatformNavigationDelegate handler,
-  ) async {}
+  ) async {
+    _delegate = handler as _FakeNavigationDelegate;
+  }
 
   @override
-  Future<void> loadRequest(LoadRequestParams params) async {}
+  Future<void> loadRequest(LoadRequestParams params) async {
+    document.value = null;
+    final url = params.uri.toString();
+    _delegate?.onPageStarted?.call(url);
+    _delegate?.onProgress?.call(15);
+    try {
+      final response = await http.get(params.uri).timeout(const Duration(seconds: 10));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        _delegate?.onWebResourceError?.call(
+          WebResourceError(
+            errorCode: response.statusCode,
+            description: 'HTTP ${response.statusCode}',
+            isForMainFrame: true,
+            url: url,
+          ),
+        );
+        return;
+      }
+      final text = htmlToPlainText(response.body);
+      if (text.trim().isEmpty) {
+        _delegate?.onWebResourceError?.call(
+          WebResourceError(
+            errorCode: response.statusCode,
+            description: '协议页正文为空',
+            isForMainFrame: true,
+            url: url,
+          ),
+        );
+        return;
+      }
+      document.value = text;
+      _delegate?.onProgress?.call(100);
+      _delegate?.onPageFinished?.call(url);
+    } catch (error) {
+      _delegate?.onWebResourceError?.call(
+        WebResourceError(
+          errorCode: -1,
+          description: '$error',
+          isForMainFrame: true,
+          url: url,
+        ),
+      );
+    }
+  }
 }
 
 class _FakeNavigationDelegate extends PlatformNavigationDelegate {
   _FakeNavigationDelegate(super.params) : super.implementation();
+
+  PageEventCallback? onPageStarted;
+  PageEventCallback? onPageFinished;
+  ProgressCallback? onProgress;
+  WebResourceErrorCallback? onWebResourceError;
 
   @override
   Future<void> setOnNavigationRequest(
@@ -155,21 +267,29 @@ class _FakeNavigationDelegate extends PlatformNavigationDelegate {
   ) async {}
 
   @override
-  Future<void> setOnPageStarted(PageEventCallback onPageStarted) async {}
+  Future<void> setOnPageStarted(PageEventCallback onPageStarted) async {
+    this.onPageStarted = onPageStarted;
+  }
 
   @override
-  Future<void> setOnPageFinished(PageEventCallback onPageFinished) async {}
+  Future<void> setOnPageFinished(PageEventCallback onPageFinished) async {
+    this.onPageFinished = onPageFinished;
+  }
 
   @override
   Future<void> setOnHttpError(HttpResponseErrorCallback onHttpError) async {}
 
   @override
-  Future<void> setOnProgress(ProgressCallback onProgress) async {}
+  Future<void> setOnProgress(ProgressCallback onProgress) async {
+    this.onProgress = onProgress;
+  }
 
   @override
   Future<void> setOnWebResourceError(
     WebResourceErrorCallback onWebResourceError,
-  ) async {}
+  ) async {
+    this.onWebResourceError = onWebResourceError;
+  }
 
   @override
   Future<void> setOnUrlChange(UrlChangeCallback onUrlChange) async {}
@@ -187,14 +307,51 @@ class _FakeWebViewWidget extends PlatformWebViewWidget {
   _FakeWebViewWidget(super.params) : super.implementation();
 
   @override
-  Widget build(BuildContext context) => const SizedBox.expand();
+  Widget build(BuildContext context) {
+    final controller = params.controller;
+    if (controller is! _FakeWebViewController) {
+      return const SizedBox.shrink();
+    }
+    return ValueListenableBuilder<String?>(
+      valueListenable: controller.document,
+      builder: (context, text, _) {
+        if (text == null || text.trim().isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Text(text),
+        );
+      },
+    );
+  }
+}
+
+String htmlToPlainText(String html) {
+  var text = html.replaceAll(
+    RegExp(r'<script[\s\S]*?</script>', caseSensitive: false),
+    ' ',
+  );
+  text = text.replaceAll(
+    RegExp(r'<style[\s\S]*?</style>', caseSensitive: false),
+    ' ',
+  );
+  text = text.replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n');
+  text = text.replaceAll(RegExp(r'</(p|h1|h2|li|div|article)>', caseSensitive: false), '\n');
+  text = text.replaceAll(RegExp(r'<[^>]+>'), ' ');
+  text = text
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"');
+  return text.replaceAll(RegExp(r'[ \t]+'), ' ').replaceAll(RegExp(r'\n{2,}'), '\n').trim();
 }
 
 void ensureUiTestBinding() {
   UiE2eBinding.ensureInitialized();
   mockDesktopPlugins();
   WebViewPlatform.instance = _FakeWebViewPlatform();
-  GoogleFonts.config.allowRuntimeFetching = false;
 }
 
 String visibleTexts() {
@@ -206,46 +363,10 @@ String visibleTexts() {
   }).where((t) => t.trim().isNotEmpty).take(80).join(' | ');
 }
 
-bool isKnownPluginNoise(Object error) {
-  if (error is MissingPluginException) return true;
-  final parts = <String>[error.toString()];
-  if (error is FlutterError) {
-    parts.add(error.message);
-    parts.add(error.toStringDeep());
-  }
-  final text = parts.join('\n');
-  if (text.contains('TestFailure')) return false;
-  const needles = [
-    'MissingPluginException',
-    'audioplayers',
-    'Cookie-Regular',
-    'Nunito-',
-    'google_fonts',
-    'GoogleFonts.config.allowRuntimeFetching',
-    'Failed to load font',
-    'Multiple exceptions',
-  ];
-  final known = needles.any(text.contains);
-  if (!known) return false;
-  if (text.contains('Multiple exceptions') &&
-      text.contains('were detected during the running of the current test')) {
-    // takeException 只给出汇总句，具体异常已在框架日志里逐条打出。
-    return true;
-  }
-  return true;
-}
-
 void drainPluginExceptions(WidgetTester tester) {
-  while (true) {
-    final error = tester.takeException();
-    if (error == null) return;
-    if (error is TestFailure) {
-      throw error;
-    }
-    if (!isKnownPluginNoise(error)) {
-      throw error;
-    }
-  }
+  final error = tester.takeException();
+  if (error == null) return;
+  throw error;
 }
 
 void assertUsingLocalApi() {
@@ -412,23 +533,23 @@ Finder currentScrollable() {
 
 bool hasFinder(Finder finder) => finder.evaluate().isNotEmpty;
 
-Future<void> tapTextSpan(WidgetTester tester, String spanText) async {
-  final rich = find.byWidgetPredicate((widget) {
-    return widget is RichText && widget.text.toPlainText().contains(spanText);
-  });
-  await pumpUntil(tester, rich);
-  final paragraph = tester.renderObject<RenderParagraph>(rich.first);
-  final plain = paragraph.text.toPlainText();
-  final start = plain.indexOf(spanText);
-  final boxes = paragraph.getBoxesForSelection(
-    TextSelection(baseOffset: start, extentOffset: start + spanText.length),
-  );
-  if (boxes.isEmpty) {
-    fail('找不到文字片段: $spanText。当前可见文字: ${visibleTexts()}');
+Future<void> tapLinkedText(WidgetTester tester, String label) async {
+  final handle = tester.ensureSemantics();
+  try {
+    await tester.pump();
+    final link = find.semantics.byLabel(label);
+    final matches = link.evaluate();
+    if (matches.isEmpty) {
+      fail('找不到可点的「$label」。当前可见文字: ${visibleTexts()}');
+    }
+    if (matches.length != 1) {
+      fail('「$label」有 ${matches.length} 处，无法确定要点哪一个。');
+    }
+    tester.semantics.tap(link);
+    await tester.pump();
+  } finally {
+    handle.dispose();
   }
-  final local = boxes.first.toRect().center;
-  await tester.tapAt(paragraph.localToGlobal(local));
-  await tester.pump();
 }
 
 Finder adjustPointsForStudent(WidgetTester tester, String nickname) {
@@ -498,38 +619,167 @@ String visibleSeedHomework() {
   fail('首页没有种子作业。当前可见文字: ${visibleTexts()}');
 }
 
-Future<void> openSeedHomeworkHub(WidgetTester tester) async {
-  final title = visibleSeedHomework();
-  await tapVisible(tester, find.text(title));
+Future<String> openSeedHomeworkHub(WidgetTester tester) async {
+  const title = seedHomeworkTitle;
+  final tile = find.byWidgetPredicate(
+    (widget) => widget is Text && widget.data == title,
+  );
+  if (tile.hitTestable().evaluate().isEmpty) {
+    final more = find.text('更多').hitTestable();
+    expect(more, findsWidgets, reason: '首页没有「$title」，也没有「更多」可以进去找');
+    await tapVisible(tester, more.first);
+    await pumpUntil(tester, find.text('搜索词集名称'));
+    await tester.enterText(find.byType(TextField).hitTestable().last, title);
+    await tester.pump();
+    await pumpUntilHit(tester, tile);
+  }
+  await tapVisible(tester, tile);
   await pumpUntilAny(tester, [
     find.text('只看卡片'),
     find.text('跟读测评'),
     find.text('内容预览'),
   ]);
+  return title;
 }
 
 Future<void> dismissModal(WidgetTester tester) async {
-  if (hasFinder(find.text('再想想').hitTestable())) {
-    await tester.tap(find.text('再想想').hitTestable().last);
-  } else if (hasFinder(find.text('取消').hitTestable())) {
-    await tester.tap(find.text('取消').hitTestable().last);
-  } else if (hasFinder(find.text('关闭').hitTestable())) {
-    await tester.tap(find.text('关闭').hitTestable().last);
-  } else if (hasFinder(find.byTooltip('关闭').hitTestable())) {
-    await tester.tap(find.byTooltip('关闭').hitTestable().last);
-  } else if (hasFinder(find.byType(Dialog))) {
-    // 改昵称等编辑弹窗只有「确定」，点弹窗外遮罩关闭。
-    final rect = tester.getRect(find.byType(Dialog).last);
-    final above = Offset(rect.center.dx, rect.top / 2);
-    await tester.tapAt(rect.top > 24 ? above : Offset(rect.left / 2, rect.center.dy));
-  } else if (find.byType(ModalBarrier).evaluate().isNotEmpty) {
-    // 词集/最近练习等底栏没有取消按钮，点遮罩关闭。
-    await tester.tapAt(const Offset(24, 24));
-  } else {
-    fail('弹层没有可点的取消/再想想/关闭。当前可见文字: ${visibleTexts()}');
+  if (!await _tapModalCloseControl(tester)) {
+    await _tapExposedBarrier(tester);
   }
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
+}
+
+Future<bool> _tapModalCloseControl(WidgetTester tester) async {
+  for (final label in ['再想想', '取消', '关闭']) {
+    final hit = find.text(label).hitTestable();
+    if (hit.evaluate().isNotEmpty) {
+      await tester.tap(hit.last);
+      return true;
+    }
+  }
+  final tooltip = find.byTooltip('关闭').hitTestable();
+  if (tooltip.evaluate().isNotEmpty) {
+    await tester.tap(tooltip.last);
+    return true;
+  }
+  final icon = find.byIcon(Icons.close_rounded).hitTestable();
+  if (icon.evaluate().isNotEmpty) {
+    await tester.tap(icon.last);
+    return true;
+  }
+  return false;
+}
+
+Future<void> _tapExposedBarrier(WidgetTester tester) async {
+  final barriers = find.byWidgetPredicate(
+    (widget) => widget is ModalBarrier && widget.dismissible,
+  );
+  if (barriers.evaluate().isEmpty) {
+    fail('弹层没有可点的取消、关闭或遮罩。当前可见文字: ${visibleTexts()}');
+  }
+  final barrierRect = tester.getRect(barriers.last);
+  final content = _topModalContentRect(tester);
+  final spot = _exposedBarrierPoint(tester, barrierRect, content);
+  if (spot == null) {
+    fail('遮罩没有露在弹层外面的可点区域。当前可见文字: ${visibleTexts()}');
+  }
+  await tester.tapAt(spot);
+}
+
+Rect? _topModalContentRect(WidgetTester tester) {
+  final dialogs = find.byType(Dialog);
+  if (dialogs.evaluate().isNotEmpty) {
+    return _dialogCardRect(tester, dialogs.last);
+  }
+  final sheets = find.byType(BottomSheet);
+  if (sheets.evaluate().isNotEmpty) return tester.getRect(sheets.last);
+  return null;
+}
+
+/// [Dialog] 自己的渲染盒铺满路由，真正的白卡片是里面更小的那块 [Material]。
+Rect _dialogCardRect(WidgetTester tester, Finder dialog) {
+  final outer = tester.getRect(dialog);
+  final materials = find.descendant(
+    of: dialog,
+    matching: find.byType(Material),
+  );
+  Rect? card;
+  final count = materials.evaluate().length;
+  for (var i = 0; i < count; i++) {
+    final rect = tester.getRect(materials.at(i));
+    final smaller = rect.width < outer.width - 1 || rect.height < outer.height - 1;
+    if (!smaller) continue;
+    if (card == null || rect.width * rect.height > card.width * card.height) {
+      card = rect;
+    }
+  }
+  return card ?? outer;
+}
+
+Offset? _exposedBarrierPoint(
+  WidgetTester tester,
+  Rect barrier,
+  Rect? content,
+) {
+  final candidates = <Offset>[
+    if (content != null) ...[
+      Offset(content.center.dx, (barrier.top + content.top) / 2),
+      Offset((barrier.left + content.left) / 2, content.center.dy),
+      Offset((content.right + barrier.right) / 2, content.center.dy),
+      Offset(content.center.dx, (content.bottom + barrier.bottom) / 2),
+    ],
+  ];
+  for (final point in candidates) {
+    if (!_barrierContains(barrier, point)) continue;
+    if (content != null && content.contains(point)) continue;
+    if (_pointHitsDismissibleBarrier(tester, point)) return point;
+  }
+  return null;
+}
+
+bool _barrierContains(Rect barrier, Offset point) {
+  return point.dx > barrier.left + 8 &&
+      point.dx < barrier.right - 8 &&
+      point.dy > barrier.top + 8 &&
+      point.dy < barrier.bottom - 8;
+}
+
+bool _pointHitsDismissibleBarrier(WidgetTester tester, Offset global) {
+  final result = HitTestResult();
+  tester.binding.hitTestInView(result, global, tester.view.viewId);
+  for (final entry in result.path) {
+    final target = entry.target;
+    if (target is! RenderObject) continue;
+    final creator = target.debugCreator;
+    final element = switch (creator) {
+      DebugCreator(:final element) => element,
+      Element() => creator,
+      _ => null,
+    };
+    if (element == null) continue;
+    if (_elementInDismissibleBarrier(element)) return true;
+  }
+  return false;
+}
+
+bool _elementInDismissibleBarrier(Element element) {
+  if (_isDismissibleBarrier(element.widget)) return true;
+  var found = false;
+  element.visitAncestorElements((ancestor) {
+    if (_isDismissibleBarrier(ancestor.widget)) {
+      found = true;
+      return false;
+    }
+    return true;
+  });
+  return found;
+}
+
+bool _isDismissibleBarrier(Widget widget) {
+  if (widget is ModalBarrier && widget.dismissible) return true;
+  if (widget is AnimatedModalBarrier && widget.dismissible) return true;
+  return false;
 }
 
 Future<void> cancelOpenDialog(WidgetTester tester) async {
@@ -732,6 +982,18 @@ void expectPluginSafePage(WidgetTester tester, String title) {
   }
 }
 
+Future<void> expectLegalDocument(
+  WidgetTester tester,
+  String title,
+  String snippet,
+) async {
+  drainPluginExceptions(tester);
+  await pumpUntil(tester, find.text(title));
+  await pumpUntil(tester, find.textContaining(snippet));
+  expect(find.text('页面加载失败，请检查网络后重试'), findsNothing);
+  expect(find.textContaining(snippet), findsWidgets);
+}
+
 Future<Map<String, dynamic>> apiLogin(String username, {String password = demoPassword}) async {
   assertUsingLocalApi();
   final resp = await http.post(
@@ -808,6 +1070,89 @@ Future<Map<String, dynamic>> apiPut(
   }
   if (resp.body.isEmpty) return {};
   return jsonDecode(resp.body) as Map<String, dynamic>;
+}
+
+Future<Map<String, dynamic>> apiPatch(
+  String path,
+  String token,
+  Map<String, dynamic> body, {
+  int expectStatus = 200,
+}) async {
+  final resp = await http.patch(
+    ApiConfig.uri(path),
+    headers: {
+      'Authorization': 'Bearer $token',
+      'Content-Type': 'application/json',
+    },
+    body: jsonEncode(body),
+  );
+  if (resp.statusCode != expectStatus) {
+    fail('PATCH $path 失败 ${resp.statusCode}: ${resp.body}');
+  }
+  if (resp.body.isEmpty) return {};
+  return jsonDecode(resp.body) as Map<String, dynamic>;
+}
+
+Future<int> adminFeedbackCount() async {
+  final admin = await apiLogin('admin', password: 'admin123');
+  final rows = await apiGetJson(
+    '/admin/feedback',
+    admin['access_token'] as String,
+  ) as List<dynamic>;
+  return rows.length;
+}
+
+/// 内容为空时只看到失败提示，反馈页还在，后台条数不变。
+Future<void> expectEmptyFeedbackRejected(WidgetTester tester) async {
+  final before = await adminFeedbackCount();
+  await tapVisible(tester, find.widgetWithText(FilledButton, '提交反馈'));
+  await pumpUntil(tester, find.text('请填写反馈内容'));
+  expect(find.text('已提交，谢谢反馈'), findsNothing);
+  expect(find.text('说说你的问题或建议'), findsOneWidget);
+  expect(
+    await adminFeedbackCount(),
+    before,
+    reason: '空反馈不应写入后台',
+  );
+  await pumpUntilGone(tester, find.text('请填写反馈内容'));
+}
+
+/// 词数为 0 时点薄弱词本，只看到提示，不进入词集页。
+Future<void> expectEmptyWeakBookStaysOnStudy(WidgetTester tester) async {
+  await scrollTo(tester, find.text('薄弱词本'));
+  await tapVisible(tester, find.text('薄弱词本'));
+  await pumpUntil(tester, find.text('暂无薄弱词'));
+  expect(
+    find.byType(WordSetHubPage),
+    findsNothing,
+    reason: '空薄弱词本不应进入词集页',
+  );
+  expect(
+    find.text('练过后仍模糊、常错或跟读偏低的词会汇总到这里'),
+    findsWidgets,
+    reason: '空薄弱词本提示后应留在学习页',
+  );
+  expect(find.text('我的 / 薄弱词'), findsWidgets);
+  await pumpUntilGone(tester, find.text('暂无薄弱词'));
+}
+
+Future<void> expectAdminFeedbackContains({
+  required String content,
+  required String username,
+}) async {
+  final admin = await apiLogin('admin', password: 'admin123');
+  final rows = (await apiGetJson(
+    '/admin/feedback',
+    admin['access_token'] as String,
+  ) as List<dynamic>)
+      .cast<Map<String, dynamic>>();
+  expect(
+    rows.any(
+      (row) => row['content'] == content && row['username'] == username,
+    ),
+    isTrue,
+    reason: '后台反馈列表没有这次界面提交的原文「$content」',
+  );
 }
 
 Future<Map<String, dynamic>> apiPost(

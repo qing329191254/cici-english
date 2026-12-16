@@ -30,6 +30,22 @@ os.environ["DEBUG"] = "true" if _ui_debug else "false"
 if str(SERVER_ROOT) not in sys.path:
     sys.path.insert(0, str(SERVER_ROOT))
 
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+
+from app.main import app  # noqa: E402
+
+# 生产由 Nginx 提供 /legal/*.html。Widget 测试的协议页会按这个地址加载正文，
+# 隔离 API 补上同一目录，避免协议页只有标题、没有正文。
+_legal_dir = (SERVER_ROOT.parent / "website" / "legal").resolve()
+if not _legal_dir.is_dir():
+    raise SystemExit(f"协议静态目录不存在: {_legal_dir}")
+if not any(getattr(route, "name", None) == "ui-e2e-legal" for route in app.router.routes):
+    app.mount(
+        "/legal",
+        StaticFiles(directory=str(_legal_dir)),
+        name="ui-e2e-legal",
+    )
+
 import uvicorn  # noqa: E402
 
 if __name__ == "__main__":

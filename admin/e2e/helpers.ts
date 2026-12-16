@@ -92,3 +92,24 @@ export async function closeDialog(page: Page) {
 export function uniqueLabel(prefix: string) {
   return `${prefix}-${Date.now().toString().slice(-6)}`
 }
+
+export async function expectToast(page: Page, text: string) {
+  await expect(page.locator('.el-message').getByText(text).last()).toBeVisible()
+}
+
+export async function expectTableRow(page: Page, text: string) {
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const row = () => page.locator('.el-table__row', { hasText: text }).first()
+  const pager = page.locator('.el-pagination').filter({ visible: true }).last()
+  for (let i = 0; i < 20; i++) {
+    if (await row().isVisible().catch(() => false)) return row()
+    const next = pager.getByRole('button', { name: '下一页' })
+    if ((await next.count()) === 0 || (await next.isDisabled())) break
+    const active = pager.locator('.is-active')
+    const before = (await active.count()) ? await active.first().innerText() : ''
+    await next.click()
+    if (before) await expect(active.first()).not.toHaveText(before)
+  }
+  await expect(row()).toBeVisible()
+  return row()
+}

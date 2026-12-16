@@ -24,15 +24,13 @@ void main() {
     expect(find.byIcon(Icons.visibility_off_rounded), findsOneWidget);
     expect(find.text(demoPassword), findsWidgets);
 
-    await tapTextSpan(tester, '《用户协议》');
-    await tester.pump(const Duration(milliseconds: 400));
-    expectPluginSafePage(tester, '用户协议');
+    await tapLinkedText(tester, '《用户协议》');
+    await expectLegalDocument(tester, '用户协议', legalAgreementSnippet);
     await goBack(tester);
     await pumpUntilHit(tester, find.text('开始学习'));
 
-    await tapTextSpan(tester, '《隐私政策》');
-    await tester.pump(const Duration(milliseconds: 400));
-    expectPluginSafePage(tester, '隐私政策');
+    await tapLinkedText(tester, '《隐私政策》');
+    await expectLegalDocument(tester, '隐私政策', legalPrivacySnippet);
     await goBack(tester);
     await pumpUntilHit(tester, find.text('开始学习'));
   });

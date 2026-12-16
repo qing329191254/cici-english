@@ -28,6 +28,8 @@ void main() {
       expectStatus: 201,
     );
     final hwId = created['id'] as int;
+    final beforeMe = await apiGet('/auth/me', student['access_token'] as String);
+    final pointsBefore = beforeMe['points'] as int;
 
     await loginAsStudent(tester);
     await pumpUntil(tester, find.text(title));
@@ -36,15 +38,46 @@ void main() {
     await tapVisible(tester, find.text('交作业'));
     await pumpUntil(tester, find.text('确认交作业'));
     await tester.tap(find.text('确认交作业'));
-    await pumpUntil(tester, find.textContaining('已交作业'));
+    await pumpUntil(tester, find.text('已交作业，+5 积分'));
     expect(find.text('撤回交作业'), findsWidgets);
+    await expectHomeworkAward(tester, title, pointsBefore);
 
-    await backUntil(tester, find.text('我的'));
+    await openTab(tester, '学习');
+    await pumpUntil(tester, find.text(title));
+    await tapVisible(tester, find.text(title));
+    await pumpUntil(tester, find.text('撤回交作业'));
+    await tapVisible(tester, find.text('撤回交作业'));
+    await pumpUntil(tester, find.text('确认撤回'));
+    await tester.tap(find.text('确认撤回'));
+    await pumpUntil(tester, find.text('已撤回交作业'));
+    await pumpUntil(tester, find.widgetWithText(FilledButton, '交作业'));
+    await tapVisible(tester, find.widgetWithText(FilledButton, '交作业'));
+    await pumpUntil(tester, find.text('确认交作业'));
+    await tester.tap(find.text('确认交作业'));
+    await pumpUntil(tester, find.text('已交作业'));
+    expect(find.text('已交作业，+5 积分'), findsNothing);
+    await expectHomeworkAward(tester, title, pointsBefore);
+
     await logoutFromMine(tester);
     final studentAfter = await apiLogin(studentUser);
     final listed = await apiGetJson('/homework', studentAfter['access_token'] as String) as List<dynamic>;
     final mine = listed.cast<Map<String, dynamic>>().firstWhere((row) => row['id'] == hwId);
     expect(mine['done'], isTrue);
+    final me = await apiGet('/auth/me', studentAfter['access_token'] as String);
+    expect(me['points'], pointsBefore + 5);
+    final ledger = await apiGetJson(
+      '/points/ledger',
+      studentAfter['access_token'] as String,
+    );
+    final ledgerRows = ledger is Map<String, dynamic>
+        ? (ledger['items'] as List<dynamic>? ?? [])
+        : ledger as List<dynamic>;
+    expect(
+      ledgerRows.cast<Map<String, dynamic>>().where(
+            (row) => row['title'] == '交作业 · $title' && row['delta'] == 5,
+          ).length,
+      1,
+    );
 
     await loginAsTeacher(tester);
     await openTeacherHomeworkByTitle(tester, title);
@@ -77,7 +110,7 @@ void main() {
       {
         'title': giftTitle,
         'cost': 10,
-        'stock': 2,
+        'stock': 1,
         'enabled': true,
         'description': 'closed-loop',
       },
@@ -120,17 +153,79 @@ void main() {
     expect(find.text(giftTitle), findsWidgets);
     expect(find.text('我的兑换'), findsWidgets);
 
+    await goBack(tester);
+    await pumpUntil(tester, find.text('积分商城'));
+    await tester.enterText(find.byType(TextField), giftTitle);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    tester.testTextInput.hide();
+    await tester.pump();
+    final againCard = find.ancestor(
+      of: find.text(giftTitle),
+      matching: find.byType(CartoonCard),
+    );
+    await pumpUntil(tester, againCard);
+    await tester.tap(againCard.hitTestable().first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await pumpUntil(tester, find.text('立即兑换'));
+    await tester.tap(find.text('立即兑换'));
+    await pumpUntil(tester, find.text('确认兑换'));
+    await tester.tap(find.widgetWithText(OutlinedButton, '确认兑换'));
+    await pumpUntil(tester, find.text('库存不足'));
+    expect(find.text('库存不足'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close_rounded).hitTestable().last);
+    await tester.pump();
+    await tapVisible(tester, find.textContaining('我的兑换'));
+    await pumpUntil(tester, find.text('待发放'));
+    final pendingCard = find.ancestor(
+      of: find.text(giftTitle),
+      matching: find.byType(CartoonCard),
+    );
+    expect(
+      find.descendant(of: pendingCard, matching: find.text('待发放')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: pendingCard, matching: find.text('已发放')),
+      findsNothing,
+    );
+
     await logoutFromMine(tester);
     final studentAfter = await apiLogin(studentUser);
     final after = await apiGet('/auth/me', studentAfter['access_token'] as String);
     expect(after['points'], pointsBefore - 10);
     final orders = await apiGet('/mall/orders', studentAfter['access_token'] as String);
     final items = orders['items'] as List<dynamic>;
+    final matched = items
+        .cast<Map<String, dynamic>>()
+        .where((row) => row['gift_title'] == giftTitle)
+        .toList();
+    expect(matched, hasLength(1));
+    expect(matched.single['status'], 'pending');
+    await apiPost(
+      '/admin/mall/orders/${matched.single['id']}/verify',
+      admin['access_token'] as String,
+      {},
+    );
+
+    await loginAsStudent(tester);
+    await openTab(tester, '我的');
+    await tester.tap(find.text('去兑换'));
+    await pumpUntil(tester, find.text('积分商城'));
+    await tapVisible(tester, find.textContaining('我的兑换'));
+    await pumpUntil(tester, find.text('已发放'));
+    final issuedCard = find.ancestor(
+      of: find.text(giftTitle),
+      matching: find.byType(CartoonCard),
+    );
     expect(
-      items.cast<Map<String, dynamic>>().any(
-        (row) => row['gift_title'] == giftTitle && row['status'] == 'pending',
-      ),
-      isTrue,
+      find.descendant(of: issuedCard, matching: find.text('已发放')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: issuedCard, matching: find.text('待发放')),
+      findsNothing,
     );
     expect(gift['id'], isNotNull);
   });
@@ -350,4 +445,27 @@ void main() {
     },
     timeout: const Timeout(Duration(minutes: 3)),
   );
+}
+
+Future<void> expectHomeworkAward(
+  WidgetTester tester,
+  String title,
+  int pointsBefore,
+) async {
+  await backUntil(tester, find.text('我的'));
+  await openTab(tester, '我的');
+  await pumpUntil(tester, find.text('${pointsBefore + 5} 积分'));
+  await openMineMenu(tester, '积分明细');
+  final ledgerTitle = '交作业 · $title';
+  final ledgerLine = find.byWidgetPredicate(
+    (widget) => widget is Text && widget.data == ledgerTitle,
+  );
+  await tester.enterText(find.byType(TextField).last, ledgerTitle);
+  await tester.pump();
+  await pumpUntil(tester, ledgerLine);
+  await pumpUntilGone(tester, find.text(seedLedgerReward));
+  expect(ledgerLine, findsOneWidget);
+  expect(find.text('+5'), findsOneWidget);
+  await goBack(tester);
+  await pumpUntil(tester, find.text('${pointsBefore + 5} 积分'));
 }

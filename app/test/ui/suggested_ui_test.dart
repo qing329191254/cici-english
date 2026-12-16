@@ -10,6 +10,11 @@ import 'support.dart';
 void main() {
   ensureUiTestBinding();
 
+  testWidgets('空薄弱词本只提示并留在学习页', (tester) async {
+    await loginAsStudent(tester);
+    await expectEmptyWeakBookStaysOnStudy(tester);
+  });
+
   testWidgets('系统学习走完卡片、复习并看到本轮结果', (tester) async {
     final session = await apiLogin(studentUser);
     final token = session['access_token'] as String;
@@ -141,6 +146,14 @@ void main() {
 
     await tapVisible(tester, find.widgetWithText(FilledButton, '返回词集'));
     await pumpUntil(tester, find.text('系统学习'));
+    await backUntil(tester, find.text('我的'));
+    await openTab(tester, '我的');
+    await openMineMenu(tester, '学习记录');
+    await pumpUntil(tester, find.text('搜索学习记录'));
+    await tester.enterText(find.byType(TextField), setTitle);
+    await tester.pump();
+    await pumpUntil(tester, find.text('$setTitle · 学习'));
+    expect(find.text('认识 0 / $wordCount'), findsWidgets);
     await logoutFromMine(tester);
 
     final after = await apiLogin(studentUser);
@@ -368,10 +381,8 @@ void main() {
     await tester.enterText(fields.at(1), newPassword);
     await tester.enterText(fields.at(2), newPassword);
     await tapVisible(tester, find.widgetWithText(FilledButton, '保存'));
-    await pumpUntilAny(tester, [
-      find.text('密码已更新'),
-      find.text('开始学习'),
-    ]);
+    await pumpUntil(tester, find.text('密码已更新'));
+    expect(find.text('密码已更新'), findsOneWidget);
 
     final stale = await apiGetRaw('/auth/me', oldToken);
     expect(stale.statusCode, 401);
@@ -536,6 +547,56 @@ void main() {
     final after = await apiLogin(username);
     final me = await apiGet('/auth/me', after['access_token'] as String);
     expect(me['nickname'], newName);
+  });
+
+  testWidgets('学生修改班级后资料页显示新班级', (tester) async {
+    final account = await apiCreateStudent(nickname: '班级学生');
+    final username = account['username'] as String;
+    final className = '自动化${DateTime.now().millisecondsSinceEpoch % 10000}班';
+
+    await loginAsStudentAccount(
+      tester,
+      username: username,
+      password: demoPassword,
+    );
+    await openTab(tester, '我的');
+    await pumpUntil(tester, find.text('班级学生'));
+    await tapVisible(tester, find.text('班级学生'));
+    await pumpUntil(tester, find.text('个人资料'));
+    expect(find.text('未填写'), findsWidgets);
+    await tapVisible(tester, find.text('班级'));
+    await pumpUntil(tester, find.text('修改班级'));
+    await tester.enterText(find.byType(TextField).last, className);
+    await tapVisible(tester, find.widgetWithText(FilledButton, '确定'));
+    await pumpUntilGone(tester, find.text('修改班级'));
+    await pumpUntil(tester, find.text(className));
+    await goBack(tester);
+    await pumpUntil(tester, find.text('班级学生'));
+    await tapVisible(tester, find.text('班级学生'));
+    await pumpUntil(tester, find.text(className));
+  });
+
+  testWidgets('学生确认注销后回到登录页且旧密码不能登录', (tester) async {
+    final account = await apiCreateStudent(nickname: '待注销学生');
+    final username = account['username'] as String;
+
+    await loginAsStudentAccount(
+      tester,
+      username: username,
+      password: demoPassword,
+    );
+    await openMineMenu(tester, '设置');
+    await scrollTo(tester, find.text('注销账号'));
+    await tapVisible(tester, find.text('注销账号'));
+    await pumpUntil(tester, find.text('确认注销'));
+    await tester.enterText(find.byType(TextField).last, demoPassword);
+    await tester.tap(find.widgetWithText(OutlinedButton, '确认注销'));
+    await pumpUntil(tester, find.text('开始学习'));
+    expect(find.text('待注销学生'), findsNothing);
+
+    await agreeAndLogin(tester, username: username, password: demoPassword);
+    await pumpUntil(tester, find.text('手机号或密码错误'));
+    expect(find.text('开始学习'), findsOneWidget);
   });
 
   testWidgets('卡片学习展示种子词音标并可点示范音', (tester) async {

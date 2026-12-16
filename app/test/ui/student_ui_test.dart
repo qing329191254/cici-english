@@ -1,10 +1,21 @@
+import 'dart:convert';
+
+import 'package:cici_english_app/pages/study/word_pronounce_bar.dart';
+import 'package:cici_english_app/widgets/favorite_star_button.dart';
+import 'package:cici_english_app/widgets/word_tap_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support.dart';
 
 void main() {
   ensureUiTestBinding();
+
+  testWidgets('空薄弱词本只提示并留在学习页', (tester) async {
+    await loginAsStudent(tester);
+    await expectEmptyWeakBookStaysOnStudy(tester);
+  });
 
   testWidgets('学生登录后学习首页展示真实作业和教材', (tester) async {
     await loginAsStudent(tester);
@@ -15,11 +26,17 @@ void main() {
     expect(find.text('老师作业'), findsOneWidget);
     expect(find.text('课本 / 词库'), findsOneWidget);
     expect(find.text('我的 / 薄弱词'), findsOneWidget);
-    expect(
-      hasFinder(find.text(seedHomeworkTitle)) ||
-          hasFinder(find.text(seedHomeworkTitle2)),
-      isTrue,
-    );
+    await tapVisible(tester, find.text('更多').first);
+    await pumpUntil(tester, find.text('搜索词集名称'));
+    for (final title in [seedHomeworkTitle, seedHomeworkTitle2]) {
+      await tester.enterText(find.byType(TextField).last, title);
+      await tester.pump();
+      await pumpUntil(tester, find.text(title));
+      expect(find.text(title), findsWidgets, reason: '作业列表缺少「$title」');
+    }
+    await goBack(tester);
+    await pumpUntil(tester, find.text('老师作业'));
+    visibleSeedHomework();
     expect(find.textContaining(seedBookTitle), findsWidgets);
     expect(find.text('薄弱词本'), findsOneWidget);
     expect(find.text('收藏词本'), findsOneWidget);
@@ -60,8 +77,8 @@ void main() {
 
     await scrollTo(tester, find.text('解释选择'));
     await tapVisible(tester, find.text('解释选择'));
-    await tester.pump(const Duration(milliseconds: 400));
-    expectPluginSafePage(tester, '解释选择');
+    await answerOpenReview(tester);
+    expect(find.text('解释选择'), findsWidgets);
     await goBack(tester);
     await pumpUntil(tester, find.text('解释选择'));
 
@@ -88,24 +105,14 @@ void main() {
 
   testWidgets('学生可打开全部复习模式并看到内容预览', (tester) async {
     await loginAsStudent(tester);
-    await openSeedHomeworkHub(tester);
-    await scrollTo(tester, find.text('内容预览'));
-    expect(find.text('内容预览'), findsOneWidget);
-    await tester.drag(currentScrollable(), const Offset(0, -240));
-    await tester.pump();
-    await pumpUntilAny(tester, [
-      find.textContaining('music'),
-      find.textContaining('orange'),
-      find.textContaining('apple'),
-      find.textContaining('happy'),
-      find.textContaining('friend'),
-    ]);
+    final title = await openSeedHomeworkHub(tester);
+    await expectHomeworkPreview(tester, title);
 
     for (final mode in ['中文选义', '拼写练习', '听音辨意', '例句填空']) {
       await scrollTo(tester, find.text(mode));
       await tapVisible(tester, find.text(mode));
-      await tester.pump(const Duration(milliseconds: 500));
-      expectPluginSafePage(tester, mode);
+      await answerOpenReview(tester);
+      expect(find.text(mode), findsWidgets);
       await goBack(tester);
       await pumpUntil(tester, find.text(mode));
     }
@@ -123,11 +130,14 @@ void main() {
     expect(find.text('全部'), findsWidgets);
     expect(find.text('学习中'), findsWidgets);
     expect(find.text('已完成'), findsWidgets);
-    expect(
-      hasFinder(find.text(seedHomeworkTitle)) ||
-          hasFinder(find.text(seedHomeworkTitle2)),
-      isTrue,
-    );
+    for (final title in [seedHomeworkTitle, seedHomeworkTitle2]) {
+      await tester.enterText(find.byType(TextField), title);
+      await tester.pump();
+      await pumpUntil(tester, find.text(title));
+      expect(find.text(title), findsWidgets, reason: '更多作业缺少「$title」');
+    }
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
     await tester.enterText(find.byType(TextField), '没有这份作业xyz');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -174,33 +184,61 @@ void main() {
     expect(find.text('认识'), findsWidgets);
     await goBack(tester);
     await pumpUntil(tester, find.text('系统学习'));
-    await backUntil(tester, find.text('薄弱词本'));
+    await tapVisible(tester, find.text('只看卡片'));
+    await pumpUntil(tester, find.text('卡片学习'));
+    final cardStar = find.byType(FavoriteStarButton).hitTestable();
+    expect(cardStar, findsWidgets, reason: '卡片上没有可点的收藏星');
+    final favored = tester.widget<FavoriteStarButton>(cardStar.last).word.en;
+    final favoredZh = seedZhByEn[favored];
+    if (favoredZh == null) {
+      fail('卡片词「$favored」不在种子词表');
+    }
+    final unfavorite = find.byTooltip('取消收藏').hitTestable();
+    if (unfavorite.evaluate().isNotEmpty) {
+      await tester.tap(unfavorite.last);
+      await pumpUntil(tester, find.text('已取消收藏'));
+    }
+    await tester.tap(find.byTooltip('收藏').hitTestable().last);
+    await pumpUntil(tester, find.text('已收藏'));
+    expect(find.byTooltip('取消收藏').hitTestable(), findsWidgets);
+    await scrollTo(tester, find.text('模糊'));
+    await tapVisible(tester, find.text('模糊').hitTestable().last);
+    await tester.pump(const Duration(milliseconds: 400));
+    await backUntil(tester, find.text('老师作业'));
     await pumpUntil(tester, find.text('课本 / 词库'));
 
     await scrollTo(tester, find.text('薄弱词本'));
     await tapVisible(tester, find.text('薄弱词本'));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('暂无薄弱词'), findsOneWidget);
-    drainPluginExceptions(tester);
-    await pumpUntilGone(tester, find.text('暂无薄弱词'));
-    expect(find.text('薄弱词本'), findsWidgets);
+    await pumpUntil(tester, find.text('自动汇总练过但仍薄弱的词'));
+    await scrollTo(tester, find.text(favored));
+    expect(find.text(favored), findsWidgets, reason: '标成模糊后，薄弱词本没有这个词');
+    expect(find.text(favoredZh), findsWidgets);
+    expect(find.text('暂无薄弱词'), findsNothing);
+    await goBack(tester);
+    await pumpUntil(tester, find.text('薄弱词本'));
 
     await scrollTo(tester, find.text('收藏词本'));
     await tapVisible(tester, find.text('收藏词本'));
     await pumpUntil(tester, find.text('搜索英文 / 中文 / 来源'));
-    await tester.enterText(find.byType(TextField).last, 'xyz-not-exist');
-    await tester.pump();
-    await pumpUntil(
-      tester,
-      find.textContaining('还没有收藏'),
-      timeout: const Duration(seconds: 8),
+    final favoredLine = find.byWidgetPredicate(
+      (widget) => widget is Text && widget.data == favored,
     );
-    expect(find.textContaining('还没有收藏'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).hitTestable().last, favored);
+    await tester.pump(const Duration(milliseconds: 400));
+    await pumpUntilHit(tester, favoredLine);
+    expect(
+      find.byWidgetPredicate((widget) => widget is Text && widget.data == favoredZh).hitTestable(),
+      findsWidgets,
+    );
+    await tester.tap(find.byTooltip('取消收藏').hitTestable().last);
+    await pumpUntil(tester, find.textContaining('还没有收藏'));
+    expect(favoredLine.hitTestable(), findsNothing);
     await goBack(tester);
     await pumpUntil(tester, find.text('收藏词本'));
   });
 
   testWidgets('学生可打开对话入口、话题、场景和最近练习', (tester) async {
+    final aiError = await localAiChatError();
     await loginAsStudent(tester);
     await openTab(tester, '对话');
     await pumpUntil(tester, find.text('自由对话'));
@@ -212,25 +250,26 @@ void main() {
 
     await tapVisible(tester, find.text('自由对话'));
     await tester.pump(const Duration(milliseconds: 600));
-    expectPluginSafePage(tester, '自由对话');
     await pumpUntil(tester, find.text('发送'));
-    expect(find.text('发送'), findsOneWidget);
+    expect(find.text('自由对话'), findsWidgets);
     expect(find.text('用英文回复…'), findsOneWidget);
+    await sendFreeTalkAndSeeResult(tester, aiError);
     await goBack(tester);
     await pumpUntil(tester, find.text('自由对话'));
 
     await tapVisible(tester, find.text('带着词集聊'));
     await pumpUntil(tester, find.text('带着这组词自由聊，对话里会提醒你使用'));
     expect(find.text('选择词集'), findsOneWidget);
-    expect(
-      hasFinder(find.text(seedHomeworkTitle)) ||
-          hasFinder(find.text(seedHomeworkTitle2)) ||
-          hasFinder(find.text(seedBookTitle)) ||
-          hasFinder(find.text(seedTeacherWordSet)),
-      isTrue,
-    );
-    await dismissModal(tester);
+    await tester.enterText(find.byType(TextField).last, seedHomeworkTitle);
+    await tester.pump();
+    await tapVisible(tester, find.widgetWithText(ListTile, seedHomeworkTitle));
     await pumpUntilGone(tester, find.text('带着这组词自由聊，对话里会提醒你使用'));
+    await pumpUntil(tester, find.text('发送'));
+    expect(find.text('带着词集聊'), findsWidgets);
+    expect(find.textContaining(seedHomeworkTitle), findsWidgets);
+    expect(find.text(seedHomeworkTitle2), findsNothing);
+    await sendFreeTalkAndSeeResult(tester, aiError, sent: 'zebracici-words');
+    await goBack(tester);
     await pumpUntil(tester, find.text('带着词集聊'));
 
     await tapVisible(tester, find.text('按话题聊'));
@@ -240,7 +279,9 @@ void main() {
     await pumpUntil(tester, find.text('业余爱好'));
     await tapVisible(tester, find.text('业余爱好'));
     await pumpUntil(tester, find.text('发送'));
+    expect(find.text('业余爱好').hitTestable(), findsWidgets);
     expect(find.text('用英文回复…'), findsOneWidget);
+    await sendFreeTalkAndSeeResult(tester, aiError, sent: 'zebracici-topic');
     await goBack(tester);
     await pumpUntil(tester, find.text('选择话题'));
     await goBack(tester);
@@ -249,6 +290,11 @@ void main() {
     await tapVisible(tester, find.text('按场景聊'));
     await pumpUntil(tester, find.text('选择场景'));
     expect(find.text('随机场景'), findsOneWidget);
+    await tapVisible(tester, find.text('问路'));
+    await expectSceneChatReady(tester, aiError);
+    await sendFreeTalkAndSeeResult(tester, aiError, sent: 'zebracici-scene');
+    await goBack(tester);
+    await pumpUntil(tester, find.text('选择场景'));
     await goBack(tester);
     await pumpUntil(tester, find.text('按场景聊'));
 
@@ -256,11 +302,11 @@ void main() {
     await tapVisible(tester, find.text('最近练习'));
     await pumpUntil(tester, find.textContaining('本地最多保留'));
     expect(find.text('最近练习'), findsWidgets);
-    expect(find.textContaining('还没有练习记录'), findsOneWidget);
+    await expectRecentPracticeHasSession(tester);
     await dismissModal(tester);
     await pumpUntilGone(tester, find.textContaining('本地最多保留'));
     await pumpUntil(tester, find.text('自由对话'));
-  });
+  }, timeout: const Timeout(Duration(minutes: 6)));
 
   testWidgets('学生可打开游戏大厅、词集选择和组队房间', (tester) async {
     await loginAsStudent(tester);
@@ -276,6 +322,39 @@ void main() {
     await tapVisible(tester, find.text('去组队'));
     await pumpUntil(tester, find.text('开始游戏'));
     expect(find.text('邀请同学'), findsWidgets);
+    final busyName = '忙线${DateTime.now().millisecondsSinceEpoch % 100000}';
+    final busy = await apiCreateStudent(nickname: busyName);
+    final busySession = await apiLogin(
+      busy['username'] as String,
+      password: busy['password'] as String,
+    );
+    await apiPost(
+      '/presence/heartbeat',
+      busySession['access_token'] as String,
+      {'status': 'studying'},
+    );
+    await tapVisible(tester, find.text('邀请同学'));
+    await pumpUntil(tester, find.text('学习或游戏中的同学暂不可邀请'));
+    await tester.enterText(find.byType(TextField).last, busyName);
+    await tester.pump();
+    await pumpUntil(tester, find.text(busyName));
+    expect(find.text('学习中'), findsWidgets);
+    tester.testTextInput.hide();
+    await tester.pump();
+    final busyTile = find.widgetWithText(ListTile, busyName);
+    await tester.ensureVisible(busyTile);
+    await tester.tap(busyTile);
+    await tester.pump();
+    await pumpUntil(tester, find.text('对方正在学习中'));
+    expect(find.text('对方不在线'), findsNothing);
+    expect(find.text('对方正在游戏中'), findsNothing);
+    final clearSearch = find.byIcon(Icons.close_rounded).hitTestable();
+    if (clearSearch.evaluate().isNotEmpty) {
+      await tester.tap(clearSearch.last);
+      await tester.pump();
+    }
+    await dismissModal(tester);
+    await pumpUntilGone(tester, find.text('学习或游戏中的同学暂不可邀请'));
     await goBack(tester);
     await pumpUntil(tester, find.text('去组队'));
     await goBack(tester);
@@ -289,6 +368,43 @@ void main() {
   });
 
   testWidgets('学生我的页菜单都能打开并看到对应内容', (tester) async {
+    final student = await apiLogin(studentUser);
+    final studentToken = student['access_token'] as String;
+    final homeworkRows = (await apiGetJson('/homework', studentToken) as List<dynamic>)
+        .cast<Map<String, dynamic>>();
+    final homeworkDone = <String, bool>{
+      for (final row in homeworkRows)
+        (row['title'] as String? ?? ''): row['done'] == true,
+    };
+    final recordTitle = 'UI记录${DateTime.now().millisecondsSinceEpoch % 100000}';
+    const recordResult = '认识 3 / 9';
+    await apiPost(
+      '/study/events',
+      studentToken,
+      {
+        'title': recordTitle,
+        'subtitle': '卡片',
+        'result': recordResult,
+        'kind': 'learn',
+      },
+      expectStatus: 201,
+    );
+    const speakWord = 'aaacici';
+    const speakScore = 61;
+    await apiPost(
+      '/study/speak-scores',
+      studentToken,
+      {
+        'word': speakWord,
+        'score': speakScore,
+        'pronunciation': 60,
+        'fluency': 62,
+        'integrity': 63,
+        'wrong_count': 1,
+      },
+      expectStatus: 201,
+    );
+
     await loginAsStudent(tester);
     await openTab(tester, '我的');
     await pumpUntil(tester, find.text(studentNickname));
@@ -331,18 +447,37 @@ void main() {
     expect(find.textContaining('全部'), findsWidgets);
     expect(find.textContaining('未交'), findsWidgets);
     expect(find.textContaining('已交'), findsWidgets);
-    expect(
-      hasFinder(find.text(seedHomeworkTitle)) ||
-          hasFinder(find.text(seedHomeworkTitle2)),
-      isTrue,
-    );
+    for (final title in [seedHomeworkTitle, seedHomeworkTitle2]) {
+      await tester.enterText(find.byType(TextField), title);
+      await tester.pump();
+      await pumpUntil(tester, find.text(title));
+      expect(find.text(title), findsWidgets, reason: '我的作业缺少「$title」');
+    }
     await tester.enterText(find.byType(TextField), '没有这份作业xyz');
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await pumpUntil(tester, find.text('没有匹配的作业'));
+    expect(find.text('没有匹配的作业'), findsOneWidget);
+    expect(find.text(seedHomeworkTitle), findsNothing);
+    expect(find.text(seedHomeworkTitle2), findsNothing);
     await tester.enterText(find.byType(TextField), '');
     await tester.pump();
     await tapVisible(tester, find.textContaining('未交'));
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+    var pendingHomework = 0;
+    for (final title in [seedHomeworkTitle, seedHomeworkTitle2]) {
+      if (homeworkDone[title] == true) {
+        expect(find.text(title), findsNothing, reason: '已交作业仍出现在未交列表');
+      } else {
+        pendingHomework += 1;
+        expect(find.text(title), findsWidgets, reason: '未交列表没有「$title」');
+      }
+    }
+    expect(find.text('撤回交作业'), findsNothing);
+    if (pendingHomework == 0) {
+      expect(find.text('没有匹配的作业'), findsOneWidget);
+    } else {
+      expect(find.text('交作业'), findsWidgets);
+    }
     await goBack(tester);
     await pumpUntil(tester, find.text('去兑换'));
 
@@ -376,21 +511,31 @@ void main() {
     await tester.enterText(find.byType(TextField), '');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    await pumpUntil(tester, find.text(recordTitle));
+    expect(find.text(recordResult), findsWidgets);
+    expect(find.text('暂无学习记录'), findsNothing);
+    expect(find.text('没有匹配的学习记录'), findsNothing);
     await goBack(tester);
     await pumpUntil(tester, find.text('去兑换'));
 
     await openMineMenu(tester, '口语评估报告');
-    await pumpUntil(tester, find.textContaining('还没有跟读记录'));
-    expect(find.textContaining('近 7 天还没有评分'), findsWidgets);
+    await pumpUntil(tester, find.textContaining('近 7 天共跟读'));
+    expect(find.textContaining('还没有跟读记录'), findsNothing);
+    await scrollTo(tester, find.text('低分词'));
+    expect(find.text(speakWord), findsWidgets);
+    expect(find.text('$speakScore'), findsWidgets);
     await goBack(tester);
     await pumpUntil(tester, find.text('去兑换'));
 
+    final feedback = 'UI界面反馈${DateTime.now().millisecondsSinceEpoch % 100000}';
     await openMineMenu(tester, '意见反馈');
     await pumpUntil(tester, find.text('提交反馈'));
     expect(find.text('请输入内容'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'UI自动化反馈请忽略');
+    await expectEmptyFeedbackRejected(tester);
+    await tester.enterText(find.byType(TextField), feedback);
     await tester.tap(find.text('提交反馈'));
     await pumpUntil(tester, find.text('已提交，谢谢反馈'));
+    await expectAdminFeedbackContains(content: feedback, username: studentUser);
     await goBack(tester);
     await pumpUntil(tester, find.text('去兑换'));
   });
@@ -414,14 +559,12 @@ void main() {
     await pumpUntilGone(tester, find.text('原密码'));
 
     await tapVisible(tester, find.text('用户协议'));
-    await tester.pump(const Duration(milliseconds: 400));
-    expectPluginSafePage(tester, '用户协议');
+    await expectLegalDocument(tester, '用户协议', legalAgreementSnippet);
     await goBack(tester);
     await pumpUntilHit(tester, find.text('修改密码'));
 
     await tapVisible(tester, find.text('隐私政策'));
-    await tester.pump(const Duration(milliseconds: 400));
-    expectPluginSafePage(tester, '隐私政策');
+    await expectLegalDocument(tester, '隐私政策', legalPrivacySnippet);
     await goBack(tester);
     await pumpUntilHit(tester, find.text('修改密码'));
 
@@ -429,6 +572,10 @@ void main() {
     await pumpUntil(tester, find.text('确认清理'));
     await tester.tap(find.text('再想想'));
     await pumpUntilGone(tester, find.text('确认清理'));
+    await tapVisible(tester, find.text('清理缓存'));
+    await pumpUntil(tester, find.text('确认清理'));
+    await tester.tap(find.widgetWithText(OutlinedButton, '确认清理'));
+    await pumpUntil(tester, find.text('缓存与最近练习已清理'));
 
     await tapVisible(tester, find.text('注销账号'));
     await pumpUntil(tester, find.text('确认注销'));
@@ -483,9 +630,370 @@ void main() {
     await pumpUntil(tester, find.text('去兑换'));
   });
 
+  testWidgets('学生兑换积分不足、库存不足、下架礼品时看到失败', (tester) async {
+    final account = await apiCreateStudent(nickname: '商城失败');
+    final username = account['username'] as String;
+    final password = account['password'] as String;
+    final admin = await apiLogin('admin', password: 'admin123');
+    final adminToken = admin['access_token'] as String;
+    await apiPost('/admin/points/adjust', adminToken, {
+      'username': username,
+      'delta': 20,
+      'title': 'UI商城失败垫资',
+    });
+    final stamp = DateTime.now().millisecondsSinceEpoch % 100000;
+    final poorTitle = 'UI积分不足$stamp';
+    final emptyTitle = 'UI库存不足$stamp';
+    final offTitle = 'UI已下架$stamp';
+    final poor = await apiPost(
+      '/admin/mall/gifts',
+      adminToken,
+      {
+        'title': poorTitle,
+        'cost': 999,
+        'stock': 5,
+        'enabled': true,
+        'description': '余额不够时不能兑换',
+      },
+      expectStatus: 201,
+    );
+    final empty = await apiPost(
+      '/admin/mall/gifts',
+      adminToken,
+      {
+        'title': emptyTitle,
+        'cost': 1,
+        'stock': 0,
+        'enabled': true,
+        'description': '没有库存时不能兑换',
+      },
+      expectStatus: 201,
+    );
+    final off = await apiPost(
+      '/admin/mall/gifts',
+      adminToken,
+      {
+        'title': offTitle,
+        'cost': 1,
+        'stock': 3,
+        'enabled': true,
+        'description': '下架后不能兑换',
+      },
+      expectStatus: 201,
+    );
+
+    await loginAsStudentAccount(tester, username: username, password: password);
+    await openTab(tester, '我的');
+    await tester.tap(find.text('去兑换'));
+    await pumpUntil(tester, find.text('积分商城'));
+
+    await _openMallGift(tester, poorTitle);
+    expect(find.text('余额 20'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '积分不足'), findsOneWidget);
+    expect(find.text('确认兑换'), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, '积分不足'));
+    await pumpUntil(tester, _mallFailureToast('积分不足'));
+    expect(find.text('确认兑换'), findsNothing);
+    await tester.tap(find.byIcon(Icons.close_rounded).hitTestable().last);
+    await pumpUntil(tester, find.text('积分商城'));
+
+    await _openMallGift(tester, emptyTitle);
+    expect(find.widgetWithText(FilledButton, '立即兑换'), findsOneWidget);
+    await tester.tap(find.text('立即兑换'));
+    await pumpUntil(tester, find.text('确认兑换'));
+    await tester.tap(find.widgetWithText(OutlinedButton, '确认兑换'));
+    await pumpUntil(tester, _mallFailureToast('库存不足'));
+    expect(find.text('确认兑换'), findsNothing);
+    expect(find.text(emptyTitle), findsWidgets);
+    await tester.tap(find.byIcon(Icons.close_rounded).hitTestable().last);
+    await pumpUntil(tester, find.text('积分商城'));
+
+    await _openMallGift(tester, offTitle);
+    await apiPatch('/admin/mall/gifts/${off['id']}', adminToken, {'enabled': false});
+    await tester.tap(find.text('立即兑换'));
+    await pumpUntil(tester, find.text('确认兑换'));
+    await tester.tap(find.widgetWithText(OutlinedButton, '确认兑换'));
+    await pumpUntil(tester, _mallFailureToast('商品不存在'));
+    expect(find.text('确认兑换'), findsNothing);
+    expect(find.text(offTitle), findsWidgets);
+
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('auth_token') ?? '';
+    expect(token, isNotEmpty);
+    final me = await apiGet('/auth/me', token);
+    expect(me['points'], 20);
+    final orders = await apiGet('/mall/orders', token);
+    final items = (orders['items'] as List<dynamic>? ?? const [])
+        .cast<Map<String, dynamic>>();
+    expect(
+      items.any((row) => row['gift_title'] == poorTitle || row['gift_title'] == emptyTitle || row['gift_title'] == offTitle),
+      isFalse,
+    );
+    expect(poor['id'], isNotNull);
+    expect(empty['id'], isNotNull);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('学生退出登录回到登录页', (tester) async {
     await loginAsStudent(tester);
     await logoutFromMine(tester);
     expect(find.text('手机号'), findsOneWidget);
   });
+}
+
+Finder _mallFailureToast(String message) {
+  return find.byWidgetPredicate((widget) {
+    if (widget is! Text || widget.data != message) return false;
+    final style = widget.style;
+    return style?.color == Colors.white && style?.fontSize == 14;
+  });
+}
+
+Future<void> _openMallGift(WidgetTester tester, String title) async {
+  await tester.enterText(find.byType(TextField), title);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+  final cardTitle = find.descendant(
+    of: find.byType(GridView),
+    matching: find.text(title),
+  );
+  await pumpUntil(tester, cardTitle);
+  await tapVisible(tester, cardTitle);
+  await pumpUntil(tester, find.text('余额 20'));
+}
+
+const seedZhByEn = {
+  'music': '音乐',
+  'orange': '橙子',
+  'run': '跑步',
+  'jump': '跳',
+  'apple': '苹果',
+  'book': '书',
+  'cat': '猫',
+  'dog': '狗',
+  'school': '学校',
+  'water': '水',
+  'happy': '开心的',
+  'friend': '朋友',
+};
+
+const seedExampleZhByEn = {
+  'music': '我喜欢听音乐。',
+  'orange': '你想吃个橙子吗？',
+  'run': '他们在公园跑步。',
+  'jump': '你能跳得高吗？',
+  'apple': '我每天吃一个苹果。',
+  'book': '这本书很有趣。',
+  'cat': '猫在睡觉。',
+  'dog': '我的狗喜欢跑步。',
+  'school': '我们八点去学校。',
+  'water': '请喝点水。',
+  'happy': '她今天看起来很开心。',
+  'friend': '他是我最好的朋友。',
+};
+
+const homeworkPreviewWords = {
+  seedHomeworkTitle: ['music', 'orange', 'run', 'jump', 'apple'],
+  seedHomeworkTitle2: ['happy', 'friend', 'cat', 'dog'],
+};
+
+Future<void> expectHomeworkPreview(WidgetTester tester, String title) async {
+  final words = homeworkPreviewWords[title];
+  expect(words, isNotNull, reason: '没有「$title」的预览词表');
+  await scrollTo(tester, find.text('内容预览'));
+  expect(find.text('内容预览'), findsOneWidget);
+  final pending = words!.toSet();
+  for (var i = 0; i < 16 && pending.isNotEmpty; i++) {
+    pending.removeWhere((en) => hasFinder(find.text(en)));
+    if (pending.isEmpty) break;
+    await tester.drag(currentScrollable(), const Offset(0, -280));
+    await tester.pump();
+  }
+  expect(pending, isEmpty, reason: '「$title」内容预览未显示 $pending');
+  final other = title == seedHomeworkTitle ? 'happy' : 'music';
+  expect(find.text(other), findsNothing);
+}
+
+String _visibleMappedText(Iterable<String> candidates) {
+  for (final text in candidates) {
+    if (find.text(text).hitTestable().evaluate().isNotEmpty) return text;
+  }
+  fail('题目里没有种子词。当前可见文字: ${visibleTexts()}');
+}
+
+Future<void> answerOpenReview(WidgetTester tester) async {
+  const meaning = '看英文，选正确中文释义';
+  const zhToEn = '看中文，选正确英文';
+  const spelling = '听提示，拼出英文';
+  const listen = '听发音，选出对应释义';
+  const example = '根据中文，补全英文空缺';
+  await pumpUntilAny(tester, [
+    find.text(meaning),
+    find.text(zhToEn),
+    find.text(spelling),
+    find.text(listen),
+    find.text(example),
+    find.text('暂无可用题目'),
+  ]);
+  if (find.text('暂无可用题目').hitTestable().evaluate().isNotEmpty) {
+    fail('复习模式没有题目。当前可见文字: ${visibleTexts()}');
+  }
+  final onMeaning = find.text(meaning).hitTestable().evaluate().isNotEmpty;
+  final onListen = find.text(listen).hitTestable().evaluate().isNotEmpty;
+  final onZhToEn = find.text(zhToEn).hitTestable().evaluate().isNotEmpty;
+  final onSpelling = find.text(spelling).hitTestable().evaluate().isNotEmpty;
+  if (onMeaning || onListen) {
+    final en = tester
+        .widget<EntryPronounceControl>(
+          find.byType(EntryPronounceControl).hitTestable().last,
+        )
+        .text;
+    final zh = seedZhByEn[en];
+    expect(zh, isNotNull, reason: '种子词表没有「$en」的中文');
+    await tapVisible(tester, find.widgetWithText(OutlinedButton, zh!));
+  } else if (onZhToEn || onSpelling) {
+    final zh = _visibleMappedText(seedZhByEn.values);
+    final en = seedZhByEn.entries.firstWhere((row) => row.value == zh).key;
+    if (onZhToEn) {
+      await tapVisible(tester, find.widgetWithText(OutlinedButton, en));
+    } else {
+      await tester.enterText(find.byType(TextField).hitTestable().last, en);
+      await tester.pump();
+      await tapVisible(tester, find.text('提交'));
+    }
+  } else {
+    final prompt = _visibleMappedText(seedExampleZhByEn.values);
+    final en = seedExampleZhByEn.entries.firstWhere((row) => row.value == prompt).key;
+    await tester.enterText(find.byType(TextField).hitTestable().last, en);
+    await tester.pump();
+    await tapVisible(tester, find.text('提交'));
+  }
+  await pumpUntil(tester, find.text('答对了'));
+  expect(find.text('答对了'), findsOneWidget);
+}
+
+Future<String?> localAiChatError() async {
+  final session = await apiLogin(studentUser);
+  final resp = await apiPostRaw(
+    '/ai/chat',
+    session['access_token'] as String,
+    {
+      'messages': [
+        {'role': 'user', 'content': 'hi'},
+      ],
+    },
+  );
+  if (resp.statusCode == 200) return null;
+  final decoded = jsonDecode(resp.body);
+  final detail = decoded is Map ? '${decoded['detail'] ?? ''}'.trim() : '';
+  if (detail.isEmpty) {
+    fail('对话接口 ${resp.statusCode} 没有失败说明: ${resp.body}');
+  }
+  return detail;
+}
+
+Future<void> sendFreeTalkAndSeeResult(
+  WidgetTester tester,
+  String? aiError, {
+  String sent = 'zebracici',
+}) async {
+  if (aiError != null) {
+    await pumpUntil(tester, find.text(aiError));
+  } else {
+    await pumpUntil(
+      tester,
+      find.byType(WordTapText),
+      timeout: const Duration(seconds: 50),
+    );
+  }
+  final before = tester
+      .widgetList<WordTapText>(find.byType(WordTapText))
+      .map((widget) => widget.text)
+      .toList();
+  await _sendUntilBubble(tester, sent);
+  if (aiError != null) {
+    await pumpUntil(tester, find.text(aiError));
+    final added = tester
+        .widgetList<WordTapText>(find.byType(WordTapText))
+        .map((widget) => widget.text)
+        .where((text) => text != sent && !before.contains(text));
+    expect(added, isEmpty);
+    return;
+  }
+  final deadline = DateTime.now().add(const Duration(seconds: 50));
+  while (DateTime.now().isBefore(deadline)) {
+    await pumpCycle(tester);
+    final reply = tester
+        .widgetList<WordTapText>(find.byType(WordTapText))
+        .map((widget) => widget.text.trim())
+        .where((text) => text.isNotEmpty && text != sent && !before.contains(text));
+    if (reply.isNotEmpty) return;
+  }
+  fail('发送「$sent」后没有看到回复。当前可见文字: ${visibleTexts()}');
+}
+
+Future<void> _sendUntilBubble(WidgetTester tester, String sent) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 20));
+  while (DateTime.now().isBefore(deadline)) {
+    if (find.text(sent).evaluate().isNotEmpty) return;
+    final fields = find.byType(TextField).hitTestable();
+    if (fields.evaluate().isNotEmpty) {
+      final field = tester.widget<TextField>(fields.last);
+      if ((field.controller?.text ?? '') != sent) {
+        await tester.enterText(fields.last, sent);
+        tester.testTextInput.hide();
+        await tester.pump();
+      }
+    }
+    final send = find.widgetWithText(FilledButton, '发送').hitTestable();
+    if (send.evaluate().isNotEmpty) {
+      await tester.tap(send.last);
+      await tester.pump();
+    }
+    await pumpCycle(tester);
+  }
+  fail('发送「$sent」后输入没有出现在对话里。当前可见文字: ${visibleTexts()}');
+}
+
+Future<void> expectSceneChatReady(WidgetTester tester, String? aiError) async {
+  await pumpUntil(tester, find.text('发送'));
+  expect(find.text('问路'), findsWidgets);
+  expect(find.text('用英文回复…'), findsOneWidget);
+  if (aiError != null) {
+    await pumpUntil(tester, find.text(aiError));
+    expect(find.byType(WordTapText), findsNothing);
+    return;
+  }
+  await pumpUntil(
+    tester,
+    find.byType(WordTapText),
+    timeout: const Duration(seconds: 50),
+  );
+  final opener = tester
+      .widgetList<WordTapText>(find.byType(WordTapText))
+      .map((widget) => widget.text.trim())
+      .where((text) => text.isNotEmpty);
+  expect(opener, isNotEmpty);
+}
+
+Future<void> expectRecentPracticeHasSession(WidgetTester tester) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 8));
+  while (DateTime.now().isBefore(deadline)) {
+    await pumpCycle(tester);
+    final loading = hasFinder(find.byType(CircularProgressIndicator));
+    final empty = hasFinder(find.textContaining('还没有练习记录'));
+    if (!loading && empty) {
+      fail('发送自由对话后，最近练习仍是空的。当前可见文字: ${visibleTexts()}');
+    }
+    if (!loading && !empty) {
+      expect(find.textContaining('还没有练习记录'), findsNothing);
+      expect(
+        find.textContaining('zebracici'),
+        findsWidgets,
+        reason: '最近练习没有刚发送的那句',
+      );
+      return;
+    }
+  }
+  fail('最近练习没有加载完。当前可见文字: ${visibleTexts()}');
 }
