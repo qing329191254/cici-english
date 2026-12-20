@@ -200,7 +200,7 @@ void main() {
       await tapVisible(tester, find.text('取消选择'));
       await pumpUntilGone(tester, find.text('取消选择'));
     }
-  });
+  }, skip: skipOssTests); // CI 无 OSS：需要上传跟读录音
 
   testWidgets('老师我的页菜单都能打开', (tester) async {
     await loginAsTeacher(tester);

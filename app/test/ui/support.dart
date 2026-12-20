@@ -23,6 +23,10 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 const studentUser = '1001';
 const teacherUser = '2001';
 const demoPassword = '123456';
+/// CI 的隔离 API 没有配置对象存储（OSS），需要上传跟读录音的用例在那里无法完成。
+/// CI 里加 `--dart-define=SKIP_OSS_TESTS=true` 跳过；本机已配置 OSS，默认照常执行。
+const bool skipOssTests = bool.fromEnvironment('SKIP_OSS_TESTS');
+
 const seedHomeworkTitle = 'Unit 2 词汇巩固';
 const seedHomeworkTitle2 = '周末趣味词汇';
 const seedBookTitle = '鲁科版七上';

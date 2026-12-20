@@ -287,7 +287,7 @@ void main() {
       isTrue,
       reason: '学生流水未出现点评入账: $rows',
     );
-  });
+  }, skip: skipOssTests); // CI 无 OSS：需要上传跟读录音
 
   testWidgets('App 按版本配置弹出可选或强制更新', (tester) async {
     final admin = await apiLogin('admin', password: 'admin123');

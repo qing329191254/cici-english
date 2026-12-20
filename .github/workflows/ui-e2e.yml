@@ -73,4 +73,9 @@ jobs:
         working-directory: app
         run: |
           flutter pub get
-          flutter test test/widget_test.dart test/ui --concurrency=1 --dart-define=API_BASE_URL=http://127.0.0.1:8000
+          # Linux 读目录没有固定顺序，会让 z_closed_loop 抢在学生用例前污染数据。
+          # 显式按文件名排序，和本机 Windows 的顺序保持一致。
+          # CI 的隔离 API 没有 OSS，需要上传录音的用例用 SKIP_OSS_TESTS 跳过。
+          flutter test test/widget_test.dart $(ls test/ui/*_test.dart | LC_ALL=C sort) --concurrency=1 \
+            --dart-define=API_BASE_URL=http://127.0.0.1:8000 \
+            --dart-define=SKIP_OSS_TESTS=true
