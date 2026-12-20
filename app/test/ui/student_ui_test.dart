@@ -734,6 +734,69 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  testWidgets('兑换确认后请求返回前按钮不可再点，只生成一单', (tester) async {
+    final account = await apiCreateStudent(nickname: '商城防连点');
+    final username = account['username'] as String;
+    final password = account['password'] as String;
+    final admin = await apiLogin('admin', password: 'admin123');
+    final adminToken = admin['access_token'] as String;
+    await apiPost('/admin/points/adjust', adminToken, {
+      'username': username,
+      'delta': 20,
+      'title': 'UI商城防连点垫资',
+    });
+    final stamp = DateTime.now().millisecondsSinceEpoch % 100000;
+    final title = 'UI防连点$stamp';
+    await apiPost(
+      '/admin/mall/gifts',
+      adminToken,
+      {
+        'title': title,
+        'cost': 1,
+        'stock': 5,
+        'enabled': true,
+        'description': '连点只能兑一次',
+      },
+      expectStatus: 201,
+    );
+
+    await loginAsStudentAccount(tester, username: username, password: password);
+    await openTab(tester, '我的');
+    await tester.tap(find.text('去兑换'));
+    await pumpUntil(tester, find.text('积分商城'));
+    await _openMallGift(tester, title);
+
+    // 让兑换接口慢 2 秒，复现「请求还没返回」的窗口
+    await setApiDelay('/mall/redeem', 2000);
+    addTearDown(() => setApiDelay('/mall/redeem', 0));
+    await tester.tap(find.text('立即兑换'));
+    await pumpUntil(tester, find.text('确认兑换'));
+    await tester.tap(find.widgetWithText(OutlinedButton, '确认兑换'));
+    // 弹窗关闭动画走完、请求还没返回：按钮应显示进行中且不可点
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final busyButton = find.widgetWithText(FilledButton, '兑换中…');
+    expect(busyButton, findsOneWidget);
+    expect(tester.widget<FilledButton>(busyButton).onPressed, isNull);
+    expect(find.text('立即兑换'), findsNothing);
+    // 此时再点：不会再弹确认框，也不会多发一次请求
+    await tester.tap(busyButton, warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('确认兑换'), findsNothing);
+
+    await pumpUntilGone(tester, find.text('兑换中…'));
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('auth_token') ?? '';
+    expect(token, isNotEmpty);
+    final orders = await apiGet('/mall/orders', token);
+    final items = (orders['items'] as List<dynamic>? ?? const [])
+        .cast<Map<String, dynamic>>();
+    expect(items.where((row) => row['gift_title'] == title).length, 1);
+    final me = await apiGet('/auth/me', token);
+    expect(me['points'], 19);
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('学生退出登录回到登录页', (tester) async {
     await loginAsStudent(tester);
     await logoutFromMine(tester);

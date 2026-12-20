@@ -1040,6 +1040,16 @@ Future<http.Response> apiGetRaw(String path, String token) async {
   );
 }
 
+/// 让隔离 API 里以 [pathSuffix] 结尾的接口延迟 [ms] 毫秒返回；ms 为 0 时恢复。
+/// 只有 server/scripts/run_ui_test_api.py 提供该能力。
+Future<void> setApiDelay(String pathSuffix, int ms) async {
+  final uri = ApiConfig.uri('/__ui_test__/slow').replace(
+    queryParameters: {'path': pathSuffix, 'ms': '$ms'},
+  );
+  final resp = await http.get(uri);
+  expect(resp.statusCode, 200, reason: '设置接口延迟失败：${resp.body}');
+}
+
 Future<http.Response> apiPostRaw(
   String path,
   String token,

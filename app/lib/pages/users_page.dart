@@ -36,6 +36,7 @@ class _UsersPageState extends State<UsersPage> {
   };
   int _onlineCount = 0;
   var _loading = true;
+  var _adjustingPoints = false;
   String? _loadError;
 
   _StatusFilter _filter = _StatusFilter.all;
@@ -400,6 +401,9 @@ class _UsersPageState extends State<UsersPage> {
       builder: (ctx) => _PointsAdjustDialog(user: user),
     );
     if (result == null || !mounted) return;
+    // 上一次调整还没返回时，忽略再次触发，避免网络慢时重复调分
+    if (_adjustingPoints) return;
+    _adjustingPoints = true;
     try {
       final next = await _pointsApi.adjust(
         userId: int.tryParse(user.id),
@@ -421,6 +425,8 @@ class _UsersPageState extends State<UsersPage> {
       AppToast.show(context, '积分已调整');
     } catch (e) {
       if (mounted) AppToast.show(context, e.toString());
+    } finally {
+      _adjustingPoints = false;
     }
   }
 

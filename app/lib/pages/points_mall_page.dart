@@ -129,7 +129,8 @@ class _PointsMallPageState extends State<PointsMallPage> {
   }
 
   Future<void> _openGift(_GiftItem gift, int index) async {
-    final mallGift = PointsMallService.instance.giftById('${gift.id}') ??
+    final mallGift =
+        PointsMallService.instance.giftById('${gift.id}') ??
         MallGift(
           id: '${gift.id}',
           slug: gift.slug,
@@ -141,6 +142,8 @@ class _PointsMallPageState extends State<PointsMallPage> {
           iconUrl: gift.iconUrl,
         );
     final iconUrl = (mallGift.iconUrl ?? gift.iconUrl)?.trim();
+    // 确认后到服务器返回之间，防止网络慢时再次触发兑换
+    var redeeming = false;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -154,180 +157,212 @@ class _PointsMallPageState extends State<PointsMallPage> {
         final colors = index.isEven
             ? const [Color(0xFFF5C0D4), Color(0xFFF07A9F)]
             : const [Color(0xFFC4A8F0), Color(0xFF5B84EA)];
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    _GiftIconThumb(
-                      iconUrl: iconUrl,
-                      slug: gift.slug,
-                      colors: colors,
-                      size: 56,
-                      iconSize: 28,
-                      borderRadius: 16,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        mallGift.title,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 18,
-                        ),
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      _GiftIconThumb(
+                        iconUrl: iconUrl,
+                        slug: gift.slug,
+                        colors: colors,
+                        size: 56,
+                        iconSize: 28,
+                        borderRadius: 16,
                       ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  mallGift.description,
-                  style: const TextStyle(color: AppTheme.muted, height: 1.45),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Text(
-                      '${mallGift.cost} 积分',
-                      style: const TextStyle(
-                        color: AppTheme.accentOrange,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 20,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '余额 $_balance',
-                      style: TextStyle(
-                        color:
-                            enough ? AppTheme.muted : const Color(0xFFF07A9F),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  height: 48,
-                  child: FilledButton(
-                    onPressed: () async {
-                      if (!enough) {
-                        AppToast.show(ctx, '积分不足');
-                        return;
-                      }
-                      final confirm = await showDialog<bool>(
-                        context: ctx,
-                        builder: (dialogCtx) => Dialog(
-                          backgroundColor: Colors.white,
-                          elevation: 0,
-                          insetPadding:
-                              const EdgeInsets.symmetric(horizontal: 36),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Text(
-                                  '确认兑换',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppTheme.ink,
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  '将花费 ${mallGift.cost} 积分兑换「${mallGift.title}」。\n兑换后不可撤销。',
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppTheme.muted,
-                                    height: 1.45,
-                                  ),
-                                ),
-                                const SizedBox(height: 24),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: SizedBox(
-                                        height: 46,
-                                        child: OutlinedButton(
-                                          onPressed: () =>
-                                              Navigator.pop(dialogCtx, true),
-                                          style: OutlinedButton.styleFrom(
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(999),
-                                            ),
-                                          ),
-                                          child: const Text('确认兑换'),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: SizedBox(
-                                        height: 46,
-                                        child: FilledButton(
-                                          onPressed: () =>
-                                              Navigator.pop(dialogCtx, false),
-                                          style: FilledButton.styleFrom(
-                                            backgroundColor: AppTheme.primary,
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(999),
-                                            ),
-                                          ),
-                                          child: const Text('再想想'),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          mallGift.title,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 18,
                           ),
                         ),
-                      );
-                      if (confirm != true || !ctx.mounted) return;
-
-                      await PointsMallService.instance.refreshFromServer(
-                        force: true,
-                        notify: false,
-                      );
-                      final err = await PointsMallService.instance
-                          .redeem(mallGift.id);
-                      if (!ctx.mounted) return;
-                      if (err != null) {
-                        AppToast.show(ctx, err);
-                        return;
-                      }
-                      Navigator.pop(ctx);
-                      if (mounted) {
-                        setState(
-                          () =>
-                              _balance = PointsMallService.instance.balance,
-                        );
-                        widget.onOpenOrders();
-                      }
-                    },
-                    child: Text(enough ? '立即兑换' : '积分不足'),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
                   ),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  Text(
+                    mallGift.description,
+                    style: const TextStyle(color: AppTheme.muted, height: 1.45),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Text(
+                        '${mallGift.cost} 积分',
+                        style: const TextStyle(
+                          color: AppTheme.accentOrange,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 20,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '余额 $_balance',
+                        style: TextStyle(
+                          color: enough
+                              ? AppTheme.muted
+                              : const Color(0xFFF07A9F),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    height: 48,
+                    child: FilledButton(
+                      onPressed: redeeming
+                          ? null
+                          : () async {
+                              if (!enough) {
+                                AppToast.show(ctx, '积分不足');
+                                return;
+                              }
+                              final confirm = await showDialog<bool>(
+                                context: ctx,
+                                builder: (dialogCtx) => Dialog(
+                                  backgroundColor: Colors.white,
+                                  elevation: 0,
+                                  insetPadding: const EdgeInsets.symmetric(
+                                    horizontal: 36,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(24),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      24,
+                                      28,
+                                      24,
+                                      24,
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Text(
+                                          '确认兑换',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w800,
+                                            color: AppTheme.ink,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        Text(
+                                          '将花费 ${mallGift.cost} 积分兑换「${mallGift.title}」。\n兑换后不可撤销。',
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppTheme.muted,
+                                            height: 1.45,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 24),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: SizedBox(
+                                                height: 46,
+                                                child: OutlinedButton(
+                                                  onPressed: () =>
+                                                      Navigator.pop(
+                                                        dialogCtx,
+                                                        true,
+                                                      ),
+                                                  style: OutlinedButton.styleFrom(
+                                                    shape: RoundedRectangleBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            999,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                  child: const Text('确认兑换'),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: SizedBox(
+                                                height: 46,
+                                                child: FilledButton(
+                                                  onPressed: () =>
+                                                      Navigator.pop(
+                                                        dialogCtx,
+                                                        false,
+                                                      ),
+                                                  style: FilledButton.styleFrom(
+                                                    backgroundColor:
+                                                        AppTheme.primary,
+                                                    shape: RoundedRectangleBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            999,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                  child: const Text('再想想'),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                              if (confirm != true || !ctx.mounted) return;
+                              if (redeeming) return;
+                              setSheetState(() => redeeming = true);
+                              try {
+                                await PointsMallService.instance
+                                    .refreshFromServer(
+                                      force: true,
+                                      notify: false,
+                                    );
+                                final err = await PointsMallService.instance
+                                    .redeem(mallGift.id);
+                                if (!ctx.mounted) return;
+                                if (err != null) {
+                                  AppToast.show(ctx, err);
+                                  return;
+                                }
+                                Navigator.pop(ctx);
+                                if (mounted) {
+                                  setState(
+                                    () => _balance =
+                                        PointsMallService.instance.balance,
+                                  );
+                                  widget.onOpenOrders();
+                                }
+                              } finally {
+                                if (ctx.mounted) {
+                                  setSheetState(() => redeeming = false);
+                                }
+                              }
+                            },
+                      child: Text(
+                        redeeming ? '兑换中…' : (enough ? '立即兑换' : '积分不足'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -559,11 +594,7 @@ class _GiftIconThumb extends StatelessWidget {
   }
 
   Widget _fallbackIcon() {
-    return Icon(
-      _iconForSlug(slug),
-      color: Colors.white,
-      size: iconSize,
-    );
+    return Icon(_iconForSlug(slug), color: Colors.white, size: iconSize);
   }
 }
 
@@ -619,10 +650,7 @@ class _HeaderCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 const Text(
                   '虚拟奖品即时到账 · 实物找老师领取',
-                  style: TextStyle(
-                    color: AppTheme.muted,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: AppTheme.muted, fontSize: 12),
                 ),
               ],
             ),

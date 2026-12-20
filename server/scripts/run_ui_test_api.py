@@ -6,6 +6,7 @@ and kicks the live session.
 
 from __future__ import annotations
 
+import asyncio
 import os
 import sys
 from pathlib import Path
@@ -30,6 +31,7 @@ os.environ["DEBUG"] = "true" if _ui_debug else "false"
 if str(SERVER_ROOT) not in sys.path:
     sys.path.insert(0, str(SERVER_ROOT))
 
+from fastapi.responses import JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
 from app.main import app  # noqa: E402
@@ -45,6 +47,23 @@ if not any(getattr(route, "name", None) == "ui-e2e-legal" for route in app.route
         StaticFiles(directory=str(_legal_dir)),
         name="ui-e2e-legal",
     )
+
+# 仅测试用：让指定接口临时变慢，复现「请求还没返回」的窗口（如连点兑换）。
+# 默认不延迟；只存在于这个隔离脚本，不属于线上代码。
+_slow = {"suffix": "", "ms": 0}
+
+
+@app.middleware("http")
+async def _ui_test_slow_api(request, call_next):  # type: ignore[no-untyped-def]
+    path = request.url.path
+    if path.endswith("/__ui_test__/slow"):
+        _slow["suffix"] = request.query_params.get("path", "")
+        _slow["ms"] = int(request.query_params.get("ms", "0") or 0)
+        return JSONResponse({"suffix": _slow["suffix"], "ms": _slow["ms"]})
+    if _slow["ms"] > 0 and _slow["suffix"] and path.endswith(_slow["suffix"]):
+        await asyncio.sleep(_slow["ms"] / 1000)
+    return await call_next(request)
+
 
 import uvicorn  # noqa: E402
 
