@@ -19,6 +19,8 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5173",
         "http://120.27.15.145",
         "http://120.27.15.145:5173",
+        "https://cicilongkou.cn",
+        "https://www.cicilongkou.cn",
     ]
     admin_username: str = "admin"
     admin_password: str = "admin123"
@@ -35,7 +37,7 @@ class Settings(BaseSettings):
     oss_prefix: str = "cici/"
     oss_region: str = "cn-qingdao"
     # App/Admin 媒体绝对地址前缀（不含 /api/v1）
-    public_base_url: str = "http://120.27.15.145"
+    public_base_url: str = "https://cicilongkou.cn"
 
     # 阿里云智能科教 / 先声口语评测（AppSecret 仅服务端）
     aicontent_app_id: str = ""
