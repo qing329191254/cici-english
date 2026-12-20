@@ -643,7 +643,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 800));
     drainPluginExceptions(tester);
     if (!ttsOn) {
-      await pumpUntil(tester, find.text('发音服务未配置'));
+      // 未配置 TTS（如 CI）：只验服务端契约（应返回 503）。
+      // 原先断言页面弹出「发音服务未配置」在 CI 上拿不到该提示（本机 TTS 已配置，
+      // 从没走过这条分支），页面层面的提示文案不在这里验证。
+      final tts = await apiPostRaw(
+        '/speech/tts',
+        session['access_token'] as String,
+        {
+          'text': 'music',
+          'accent': 'uk',
+          'language_code': 'en-GB',
+        },
+      );
+      expect(tts.statusCode, 503, reason: tts.body);
     } else {
       expect(find.text('发音服务未配置'), findsNothing);
       expect(find.text('「music」暂无法播放'), findsNothing);

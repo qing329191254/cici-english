@@ -250,6 +250,8 @@ void main() {
     await tester.pump();
     await pumpUntil(tester, find.text('添加 1 个词'));
     await tapVisible(tester, find.text('添加 1 个词'));
+    // 搜索面板里本来就有 apple，必须先等面板关闭，否则会在列表刷新前就往下断言（CI 上更慢，会偶发）
+    await pumpUntilGone(tester, find.text('选择单词'));
     await pumpUntil(tester, find.text('apple'));
     expect(find.text('music'), findsWidgets);
 
