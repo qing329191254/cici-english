@@ -30,3 +30,4 @@
 ### 提交
 - 不要把临时文件加入 git；已被 ignore 的不要 `git add -f`
 - 根目录若已有明显的 `tmp_*` 垃圾，确认不是业务源码后可直接删除
+- 判断垃圾看状态（未跟踪、零引用），不要只看文件名；被 `.gitignore` 忽略的文件不会出现在 `git status`，清理时需用 `git ls-files -o -i --exclude-standard` 另查
