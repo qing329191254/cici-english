@@ -15,12 +15,11 @@ workflows:
     integrations:
       app_store_connect: cici-asc
     environment:
+      groups:
+        - ios
       flutter: stable
       xcode: latest
       cocoapods: default
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.cici.english.ciciEnglishApp
       vars:
         APP_STORE_APPLE_ID: 6850539271
     triggering:
@@ -39,7 +38,8 @@ workflows:
           keychain initialize
           app-store-connect fetch-signing-files "com.cici.english.ciciEnglishApp" \
             --type IOS_APP_STORE \
-            --create
+            --create \
+            --certificate-key @env:CERTIFICATE_PRIVATE_KEY
           keychain add-certificates
           cd app
           xcode-project use-profiles
