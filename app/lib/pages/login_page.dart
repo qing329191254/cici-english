@@ -126,7 +126,7 @@ class _LoginPageState extends State<LoginPage> {
                       const Center(
                         child: Image(
                           image: AssetImage('assets/brand/cici_login_cover.png'),
-                          height: 168,
+                          height: 64,
                           fit: BoxFit.contain,
                           filterQuality: FilterQuality.high,
                         ),

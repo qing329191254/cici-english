@@ -2,8 +2,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 /// 与安装包真实版本同步（优先 [PackageInfo]，失败则回退到 pubspec 默认值）。
 class AppInfo {
-  static String versionName = '1.0.1';
-  static String buildNumber = '2';
+  static String versionName = '1.0.2';
+  static String buildNumber = '3';
   static bool _loaded = false;
 
   static String get aboutSubtitle => '版本 $versionName';

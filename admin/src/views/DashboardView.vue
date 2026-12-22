@@ -141,7 +141,7 @@ const cards = computed(() => [
 }
 .metric:hover {
   transform: translateY(-1px);
-  box-shadow: 0 16px 36px rgba(120, 70, 30, 0.1);
+  box-shadow: 0 16px 36px rgba(40, 70, 120, 0.1);
 }
 .metric:hover .v {
   color: var(--el-color-primary);

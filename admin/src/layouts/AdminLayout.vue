@@ -109,7 +109,7 @@ async function onLogout() {
 }
 .aside {
   border-right: 1px solid var(--cici-line);
-  background: rgba(255, 250, 244, 0.65);
+  background: rgba(248, 250, 255, 0.72);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   padding-top: 8px;

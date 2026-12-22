@@ -116,7 +116,7 @@ async function onSubmit() {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(120deg, rgba(247, 241, 232, 0.9), rgba(247, 241, 232, 0.55) 45%, rgba(238, 244, 251, 0.78)),
+    linear-gradient(120deg, rgba(244, 247, 252, 0.9), rgba(244, 247, 252, 0.55) 45%, rgba(234, 242, 255, 0.78)),
     radial-gradient(ellipse at 70% 30%, rgba(255, 255, 255, 0.35), transparent 55%);
 }
 .panel {
