@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import hashlib
 import logging
 from pathlib import Path, PurePosixPath
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -160,7 +162,7 @@ async def check_app_version(
 
 @router.get("/app/android-apk")
 async def download_android_apk(db: AsyncSession = Depends(get_db)):
-    """稳定下载入口：优先读 ECS 本地固定文件；旧 OSS 包仅作兼容回退。"""
+    """稳定下载入口：有 OSS 下载域名时 302 直连 OSS；否则读 ECS 本地固定文件；旧 OSS 包仅作兼容回退。"""
     row = await _get_or_create(db, "android")
     version = (row.latest_version or "latest").strip().replace("/", "-") or "latest"
     filename = f"cici-{version}.apk"
@@ -168,6 +170,24 @@ async def download_android_apk(db: AsyncSession = Depends(get_db)):
         "Content-Disposition": f'attachment; filename="{filename}"',
         "Cache-Control": "no-store",
     }
+
+    # 优先 302 到 OSS 备案域名（直连 OSS 带宽）；任何一步失败都回退 ECS 本地文件。
+    oss_key = (row.apk_key or "").strip()
+    if oss_key and not oss_key.startswith("local:") and oss.download_domain_enabled():
+        try:
+            if await run_in_threadpool(oss.object_exists, oss_key):
+                url = oss.sign_download_url(
+                    oss_key,
+                    filename=filename,
+                    content_type=_APK_CONTENT_TYPE,
+                )
+                return RedirectResponse(
+                    url,
+                    status_code=status.HTTP_302_FOUND,
+                    headers={"Cache-Control": "no-store"},
+                )
+        except Exception:
+            logger.warning("APK OSS redirect failed, fallback to ECS: %s", oss_key, exc_info=True)
 
     local = _android_apk_path()
     if local.is_file():
@@ -272,7 +292,7 @@ async def admin_upload_android_apk(
     _: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
-    """上传到 ECS 固定路径并覆盖旧包，不经 OSS、不在磁盘累加历史包。"""
+    """上传到 ECS 固定路径并覆盖旧包；若配置了 OSS 下载域名，同步一份到 OSS 供直连下载。"""
     suffix = PurePosixPath(file.filename or "").suffix.lower()
     content_type = (file.content_type or "").split(";")[0].strip().lower()
     if suffix != ".apk" and content_type not in {
@@ -289,6 +309,7 @@ async def admin_upload_android_apk(
     tmp_path = dest.with_suffix(".apk.uploading")
 
     total = 0
+    digest = hashlib.sha256()
     try:
         with tmp_path.open("wb") as out:
             while True:
@@ -298,6 +319,7 @@ async def admin_upload_android_apk(
                 total += len(chunk)
                 if total > _MAX_APK_BYTES:
                     raise HTTPException(status_code=400, detail="APK 不能超过 180MB")
+                digest.update(chunk)
                 out.write(chunk)
         if total <= 0:
             raise HTTPException(status_code=400, detail="空文件")
@@ -312,13 +334,34 @@ async def admin_upload_android_apk(
             detail=f"保存安装包失败：{exc}",
         ) from exc
 
-    row.apk_key = _APK_LOCAL_MARKER
+    # 已绑定 OSS 备案域名时，把同一份包同步到 OSS（ECS 同城内网上传），下载走 OSS 直连；
+    # 同步失败不影响上传，下载自动回退 ECS 本地文件。
+    new_key = _APK_LOCAL_MARKER
+    if oss.download_domain_enabled():
+        candidate = oss.object_key("apk", f"cici-android-{digest.hexdigest()[:16]}.apk")
+
+        def _push_to_oss() -> None:
+            with dest.open("rb") as fh:
+                oss.upload_fileobj(candidate, fh, _APK_CONTENT_TYPE)
+
+        try:
+            await run_in_threadpool(_push_to_oss)
+            new_key = candidate
+        except Exception:
+            logger.warning("APK 同步 OSS 失败，回退 ECS 本地下载", exc_info=True)
+
+    row.apk_key = new_key
     row.download_url = _stable_android_apk_url()
     await db.commit()
     await db.refresh(row)
 
-    # 若以前存在 OSS 上的累加对象，尽量删掉（失败不影响本次上传）
-    if old_key and not old_key.startswith("local:") and oss.is_configured():
+    # 清理以前 OSS 上的旧包（与新包同名即内容相同，不能删；失败不影响本次上传）
+    if (
+        old_key
+        and old_key != new_key
+        and not old_key.startswith("local:")
+        and oss.is_configured()
+    ):
         try:
             oss.delete_object(old_key)
         except Exception:

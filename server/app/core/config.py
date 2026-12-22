@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     oss_access_key_secret: str = ""
     oss_prefix: str = "cici/"
     oss_region: str = "cn-qingdao"
+    # 已绑定到 Bucket 的备案域名（如 https://dl.cicilongkou.cn），用于大文件（APK）下载分流；
+    # 留空则一律由 ECS 出口下载。
+    oss_download_domain: str = ""
     # App/Admin 媒体绝对地址前缀（不含 /api/v1）
     public_base_url: str = "https://cicilongkou.cn"
 

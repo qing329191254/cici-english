@@ -94,6 +94,49 @@ def sign_url(key: str, expires: int = 3600) -> str:
     return bucket.sign_url("GET", key, expires, slash_safe=True)
 
 
+def download_domain_enabled() -> bool:
+    return bool(is_configured() and (settings.oss_download_domain or "").strip())
+
+
+def sign_download_url(
+    key: str,
+    *,
+    filename: str,
+    content_type: str,
+    expires: int = 3600,
+) -> str:
+    """经已绑定到 Bucket 的备案域名签名下载链接（手机直连 OSS，不占 ECS 出口带宽）。"""
+    _require_configured()
+    domain = (settings.oss_download_domain or "").strip().rstrip("/")
+    if not domain:
+        raise OssNotConfiguredError("未配置 OSS_DOWNLOAD_DOMAIN")
+    bucket = oss2.Bucket(
+        _auth(),
+        domain,
+        settings.oss_bucket,
+        is_cname=True,
+        region=settings.oss_region,
+    )
+    params = {
+        "response-content-disposition": f'attachment; filename="{filename}"',
+        "response-content-type": content_type,
+    }
+    return bucket.sign_url(
+        "GET",
+        normalize_object_key(key),
+        expires,
+        slash_safe=True,
+        params=params,
+    )
+
+
+def object_exists(key: str) -> bool:
+    key = normalize_object_key(key)
+    if not key:
+        return False
+    return bool(get_bucket().object_exists(key))
+
+
 def is_configured() -> bool:
     return bool(settings.oss_access_key_id and settings.oss_access_key_secret)
 
