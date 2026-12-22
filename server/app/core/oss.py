@@ -117,9 +117,11 @@ def sign_download_url(
         is_cname=True,
         region=settings.oss_region,
     )
+    # OSS 自定义域名下不允许用 response-content-type 覆写 Content-Type（会 400）；
+    # 对象上传时已带 application/vnd.android.package-archive，仅保留下载文件名即可。
+    _ = content_type
     params = {
         "response-content-disposition": f'attachment; filename="{filename}"',
-        "response-content-type": content_type,
     }
     return bucket.sign_url(
         "GET",

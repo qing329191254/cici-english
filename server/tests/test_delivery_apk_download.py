@@ -143,7 +143,7 @@ def test_sign_download_url_uses_custom_domain(monkeypatch: pytest.MonkeyPatch) -
     assert parsed.path.endswith("/cici/apk/cici-android-abc.apk")
     query = parse_qs(parsed.query)
     assert "attachment" in query["response-content-disposition"][0]
-    assert query["response-content-type"] == ["application/vnd.android.package-archive"]
+    assert "response-content-type" not in query
 
 
 def test_download_domain_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
