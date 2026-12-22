@@ -1,11 +1,17 @@
-# Codemagic：打 iOS IPA 并上传 TestFlight（GitHub macOS runner 排队时的备用通道）。
+# Codemagic：打 iOS IPA 并上传 App Store Connect / TestFlight。
 #
 # 前置（Codemagic 网页端，一次性）：
 #   Teams → Personal Account → Integrations → App Store Connect
 #   名称填 cici-asc，填 Issuer ID / Key ID，上传 AuthKey_*.p8
 #
-# 触发：Codemagic 里手动 Start new build，或推 tag：ios-v1.0.1
-# 构建号：自动取 TestFlight 最新构建号 + 1，无需手填。
+# 触发方式（勿在 yaml 里加 push，避免每次提交都构建）：
+#   - Codemagic「Start new build」手动选分支 + workflow ios-testflight
+#   - 推 git tag：ios-v*（如 ios-v1.0.1）
+#   - Scheduled builds（网页端）：选分支 master、workflow ios-testflight；
+#     建议每月一次，避免 TestFlight 构建 90 天过期导致外测链接失效
+#
+# 版本名：来自 app/pubspec.yaml 的 version（flutter build ipa 默认读取）
+# 构建号：自动取 TestFlight 最新构建号 + 1，无需手填
 
 workflows:
   ios-testflight:
@@ -58,4 +64,12 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: false
+        submit_to_testflight: true
+        beta_groups:
+          - 外测第一批
+      email:
+        recipients:
+          - 329191254@qq.com
+        notify:
+          success: false
+          failure: true

@@ -17,6 +17,8 @@
 	<string>用于从相册选择个人头像</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>用于将头像保存到相册</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
