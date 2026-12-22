@@ -18,6 +18,8 @@ export interface AppReleaseConfig {
   asc_public_link?: string | null
   asc_last_sync_at?: string | null
   asc_last_error?: string | null
+  asc_latest_build?: string | null
+  asc_latest_build_state?: string | null
   ios_force_update?: boolean | null
 }
 
@@ -53,5 +55,12 @@ export function uploadAndroidApk(token: string, file: File) {
   form.append('file', file)
   return apiUpload<AppReleaseConfig>('/admin/app-releases/android/apk', form, {
     token,
+  })
+}
+
+export function refreshIosAsc(token: string) {
+  return apiFetch<AppReleaseConfig>('/admin/app-releases/ios/asc-refresh', {
+    token,
+    method: 'POST',
   })
 }

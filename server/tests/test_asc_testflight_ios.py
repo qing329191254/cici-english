@@ -123,7 +123,7 @@ async def _save_ios(
 @pytest.mark.usefixtures("asc_env")
 async def test_picks_highest_in_beta_testing_build(client: AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
     async def fake_fetch():
-        return "20", "https://testflight.apple.com/join/pytest"
+        return "20", "https://testflight.apple.com/join/pytest", "25", "WAITING_FOR_BETA_REVIEW"
 
     monkeypatch.setattr(asc_testflight, "_fetch_from_asc", fake_fetch)
     reset_asc_cache_for_tests()
@@ -133,6 +133,8 @@ async def test_picks_highest_in_beta_testing_build(client: AsyncClient, monkeypa
     saved = await _save_ios(client, headers, force=False)
     assert saved["asc_configured"] is True
     assert saved["asc_latest_approved_build"] == "20"
+    assert saved["asc_latest_build"] == "25"
+    assert saved["asc_latest_build_state"] == "WAITING_FOR_BETA_REVIEW"
     assert saved["latest_version"] == "20"
     assert saved["download_url"] == "https://testflight.apple.com/join/pytest"
 
@@ -148,7 +150,7 @@ async def test_picks_highest_in_beta_testing_build(client: AsyncClient, monkeypa
 @pytest.mark.usefixtures("asc_env")
 async def test_forced_vs_optional_ios(client: AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
     async def _async_return():
-        return "20", "https://testflight.apple.com/join/pytest"
+        return "20", "https://testflight.apple.com/join/pytest", "25", "WAITING_FOR_BETA_REVIEW"
 
     monkeypatch.setattr(asc_testflight, "_fetch_from_asc", _async_return)
     reset_asc_cache_for_tests()
@@ -200,7 +202,7 @@ async def test_stale_cache_on_asc_error(client: AsyncClient, monkeypatch: pytest
     async def flaky_fetch():
         calls["n"] += 1
         if calls["n"] == 1:
-            return "20", "https://testflight.apple.com/join/pytest"
+            return "20", "https://testflight.apple.com/join/pytest", "25", "WAITING_FOR_BETA_REVIEW"
         raise RuntimeError("asc down")
 
     monkeypatch.setattr(asc_testflight, "_fetch_from_asc", flaky_fetch)
@@ -208,16 +210,62 @@ async def test_stale_cache_on_asc_error(client: AsyncClient, monkeypatch: pytest
 
     snap1 = await asc_testflight.get_asc_testflight_snapshot()
     assert snap1.approved_build == "20"
+    assert snap1.latest_build == "25"
+    assert snap1.latest_build_state == "WAITING_FOR_BETA_REVIEW"
 
     monkeypatch.setattr(asc_testflight, "_cache_expires_at", 0.0)
     snap2 = await asc_testflight.get_asc_testflight_snapshot()
     assert snap2.approved_build == "20"
+    assert snap2.latest_build == "25"
+    assert snap2.latest_build_state == "WAITING_FOR_BETA_REVIEW"
     assert snap2.from_cache is True
     assert snap2.last_error
 
 
 def test_pick_approved_build_unit() -> None:
     assert asc_testflight._pick_approved_build(_builds_payload()) == "20"
+
+
+def test_pick_latest_build_unit() -> None:
+    version, state = asc_testflight._pick_latest_build(_builds_payload())
+    assert version == "25"
+    assert state == "WAITING_FOR_BETA_REVIEW"
+
+    # 最新构建已失效且没有 betaDetail 状态时，标为 EXPIRED
+    payload = _builds_payload()
+    payload["data"][0]["attributes"]["expired"] = True
+    payload["included"] = [
+        item for item in payload["included"] if item["id"] != "d25"
+    ]
+    version, state = asc_testflight._pick_latest_build(payload)
+    assert version == "25"
+    assert state == "EXPIRED"
+
+
+@pytest.mark.usefixtures("asc_env")
+async def test_manual_asc_refresh(client: AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """手动刷新绕过缓存：状态从等待审核变为审核中。"""
+    calls = {"n": 0}
+
+    async def fetch():
+        calls["n"] += 1
+        state = "WAITING_FOR_BETA_REVIEW" if calls["n"] == 1 else "IN_BETA_REVIEW"
+        return None, "https://testflight.apple.com/join/pytest", "25", state
+
+    monkeypatch.setattr(asc_testflight, "_fetch_from_asc", fetch)
+    reset_asc_cache_for_tests()
+
+    admin = await admin_login(client)
+    headers = auth_headers(admin["access_token"])
+    first = await client.get(f"{API}/admin/app-releases", headers=headers)
+    ios = next(r for r in first.json() if r["platform"] == "ios")
+    assert ios["asc_latest_build"] == "25"
+    assert ios["asc_latest_build_state"] == "WAITING_FOR_BETA_REVIEW"
+    assert ios["asc_latest_approved_build"] is None
+
+    resp = await client.post(f"{API}/admin/app-releases/ios/asc-refresh", headers=headers)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["asc_latest_build_state"] == "IN_BETA_REVIEW"
 
 
 async def test_android_unchanged_with_asc_configured(

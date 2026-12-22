@@ -24,6 +24,21 @@
         </template>
 
         <template v-else>
+          <el-form-item v-if="form.asc_configured" label="最新提交构建的审核进度">
+            <div class="readonly-block">
+              <span class="build-num">{{ form.asc_latest_build || '—' }}</span>
+              <el-tag v-if="latestBuildState" :type="latestBuildState.type" size="small">
+                {{ latestBuildState.label }}
+              </el-tag>
+              <el-button size="small" :loading="refreshing" @click="onRefreshAsc">
+                刷新状态
+              </el-button>
+            </div>
+            <div class="hint">
+              状态每 10 分钟自动同步一次，也可手动刷新；审核通过后下方「可推构建号」会自动变为该构建。
+            </div>
+          </el-form-item>
+
           <el-form-item label="当前可推构建号（已通过 TestFlight 审核）">
             <div class="readonly-block">
               <span class="build-num">{{ ascDisplayBuild }}</span>
@@ -33,6 +48,9 @@
             <div v-if="form.asc_configured && form.asc_last_sync_at" class="hint">
               上次同步 {{ formatTime(form.asc_last_sync_at) }}
               <span v-if="form.asc_last_error" class="warn">（同步异常，已用缓存：{{ form.asc_last_error }}）</span>
+            </div>
+            <div v-if="form.asc_configured && !form.asc_latest_approved_build" class="hint">
+              暂无已通过审核的构建，审核通过后这里会自动出现构建号。
             </div>
             <div v-if="!form.asc_configured" class="hint">
               在服务器 .env 配置 ASC 密钥后，将自动读取已通过 Beta 审核的最高构建号，避免误推未过审包。
@@ -153,6 +171,7 @@ import {
   type AppPlatform,
   type AppReleaseConfig,
   fetchAppReleases,
+  refreshIosAsc,
   saveAppRelease,
   uploadAndroidApk,
 } from '../api/appReleases'
@@ -172,6 +191,8 @@ type FormRow = {
   asc_public_link?: string | null
   asc_last_sync_at?: string | null
   asc_last_error?: string | null
+  asc_latest_build?: string | null
+  asc_latest_build_state?: string | null
 }
 
 const route = useRoute()
@@ -190,10 +211,28 @@ const pageHint = computed(() =>
 )
 
 const ascDisplayBuild = computed(() => {
-  if (form.asc_configured && form.asc_latest_approved_build) {
-    return form.asc_latest_approved_build
+  if (form.asc_configured) {
+    // 已配置 ASC 时只展示真实来自 Apple 的过审构建，不用数据库备用值冒充
+    return form.asc_latest_approved_build || '—'
   }
   return form.target || '—'
+})
+
+// ASC externalBuildState 原始值 → 中文状态
+const BUILD_STATE_MAP: Record<string, { label: string; type: 'success' | 'warning' | 'danger' | 'info' }> = {
+  PROCESSING: { label: '苹果处理中', type: 'info' },
+  WAITING_FOR_BETA_REVIEW: { label: '等待审核', type: 'warning' },
+  IN_BETA_REVIEW: { label: '审核中', type: 'warning' },
+  IN_BETA_TESTING: { label: '审核通过，可测试', type: 'success' },
+  BETA_REJECTED: { label: '审核被拒', type: 'danger' },
+  READY_FOR_BETA_SUBMISSION: { label: '待提交审核', type: 'info' },
+  EXPIRED: { label: '已失效', type: 'info' },
+}
+
+const latestBuildState = computed(() => {
+  const raw = (form.asc_latest_build_state || '').trim()
+  if (!raw) return null
+  return BUILD_STATE_MAP[raw] || { label: raw, type: 'info' as const }
 })
 
 const ascDisplayLink = computed(() => {
@@ -208,6 +247,21 @@ const ascDisplayLink = computed(() => {
 
 const apkInput = ref<HTMLInputElement | null>(null)
 const uploading = ref(false)
+const refreshing = ref(false)
+
+async function onRefreshAsc() {
+  if (!auth.state.token) return
+  refreshing.value = true
+  try {
+    const row = await refreshIosAsc(auth.state.token)
+    apply(row)
+    ElMessage.success('已同步最新审核状态')
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : '同步失败')
+  } finally {
+    refreshing.value = false
+  }
+}
 
 function pickApk() {
   apkInput.value?.click()
@@ -329,6 +383,8 @@ function apply(row: AppReleaseConfig) {
   form.asc_public_link = row.asc_public_link
   form.asc_last_sync_at = row.asc_last_sync_at
   form.asc_last_error = row.asc_last_error
+  form.asc_latest_build = row.asc_latest_build
+  form.asc_latest_build_state = row.asc_latest_build_state
 }
 
 async function load() {

@@ -35,6 +35,9 @@ class AscTestFlightSnapshot:
     last_sync_at: datetime | None
     last_error: str | None
     from_cache: bool
+    # 最新上传构建号及其 Beta 审核状态（原始 externalBuildState，如 WAITING_FOR_BETA_REVIEW）
+    latest_build: str | None = None
+    latest_build_state: str | None = None
 
 
 _cache: AscTestFlightSnapshot | None = None
@@ -132,6 +135,25 @@ def _pick_approved_build(payload: dict[str, Any]) -> str | None:
     return best
 
 
+def _pick_latest_build(payload: dict[str, Any]) -> tuple[str | None, str | None]:
+    """最新上传的构建号及其 Beta 审核状态（调用方已按 uploadedDate 倒序）。"""
+    details = _beta_detail_map(payload.get("included"))
+    for row in payload.get("data") or []:
+        if row.get("type") != "builds":
+            continue
+        attrs = row.get("attributes") or {}
+        version = str(attrs.get("version") or "").strip()
+        if not version:
+            continue
+        rel = (row.get("relationships") or {}).get("buildBetaDetail") or {}
+        ref = rel.get("data") or {}
+        state = details.get(str(ref.get("id") or ""), "")
+        if not state and attrs.get("expired"):
+            state = "EXPIRED"
+        return version, state or None
+    return None, None
+
+
 def _pick_public_link(payload: dict[str, Any]) -> str | None:
     for row in payload.get("data") or []:
         if row.get("type") != "betaGroups":
@@ -157,7 +179,7 @@ async def _asc_get(client: httpx.AsyncClient, token: str, path: str) -> dict[str
     return resp.json()
 
 
-async def _fetch_from_asc() -> tuple[str | None, str | None]:
+async def _fetch_from_asc() -> tuple[str | None, str | None, str | None, str | None]:
     token = _make_jwt()
     if not token:
         raise RuntimeError("无法生成 App Store Connect JWT")
@@ -170,7 +192,8 @@ async def _fetch_from_asc() -> tuple[str | None, str | None]:
             f"/v1/builds?filter[app]={app_id}&sort=-uploadedDate&include=buildBetaDetail&limit=10",
         )
         groups = await _asc_get(client, token, f"/v1/apps/{app_id}/betaGroups")
-    return _pick_approved_build(builds), _pick_public_link(groups)
+    latest_build, latest_state = _pick_latest_build(builds)
+    return _pick_approved_build(builds), _pick_public_link(groups), latest_build, latest_state
 
 
 def _snapshot(
@@ -181,6 +204,8 @@ def _snapshot(
     last_sync_at: datetime | None,
     last_error: str | None,
     from_cache: bool,
+    latest_build: str | None = None,
+    latest_build_state: str | None = None,
 ) -> AscTestFlightSnapshot:
     return AscTestFlightSnapshot(
         configured=configured,
@@ -189,6 +214,8 @@ def _snapshot(
         last_sync_at=last_sync_at,
         last_error=last_error,
         from_cache=from_cache,
+        latest_build=latest_build,
+        latest_build_state=latest_build_state,
     )
 
 
@@ -217,7 +244,7 @@ async def get_asc_testflight_snapshot(*, force_refresh: bool = False) -> AscTest
         return _cache
 
     try:
-        approved, link = await _fetch_from_asc()
+        approved, link, latest_build, latest_state = await _fetch_from_asc()
         synced_at = datetime.now(UTC)
         fresh = _snapshot(
             configured=True,
@@ -226,12 +253,15 @@ async def get_asc_testflight_snapshot(*, force_refresh: bool = False) -> AscTest
             last_sync_at=synced_at,
             last_error=None,
             from_cache=False,
+            latest_build=latest_build,
+            latest_build_state=latest_state,
         )
         _cache = fresh
         _cache_expires_at = now + _CACHE_TTL_SECONDS
-        if approved or link:
+        if approved:
             _last_good = fresh
         elif _last_good is not None:
+            # 本次没拉到过审构建：保留上次过审构建号，避免构建失效后丢回退值
             _last_good = AscTestFlightSnapshot(
                 configured=True,
                 approved_build=_last_good.approved_build,
@@ -239,7 +269,11 @@ async def get_asc_testflight_snapshot(*, force_refresh: bool = False) -> AscTest
                 last_sync_at=synced_at,
                 last_error=None,
                 from_cache=False,
+                latest_build=latest_build or _last_good.latest_build,
+                latest_build_state=latest_state or _last_good.latest_build_state,
             )
+        elif link:
+            _last_good = fresh
         return fresh
     except Exception as exc:
         logger.warning("ASC TestFlight sync failed: %s", exc, exc_info=True)
@@ -252,6 +286,8 @@ async def get_asc_testflight_snapshot(*, force_refresh: bool = False) -> AscTest
                 last_sync_at=_last_good.last_sync_at,
                 last_error=err,
                 from_cache=True,
+                latest_build=_last_good.latest_build,
+                latest_build_state=_last_good.latest_build_state,
             )
             _cache = stale
             _cache_expires_at = now + 60

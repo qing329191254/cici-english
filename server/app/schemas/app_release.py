@@ -25,6 +25,9 @@ class AppReleaseOut(BaseModel):
     asc_public_link: str | None = None
     asc_last_sync_at: datetime | None = None
     asc_last_error: str | None = None
+    # 最新上传构建号及其 Beta 审核状态（原始 externalBuildState）
+    asc_latest_build: str | None = None
+    asc_latest_build_state: str | None = None
     ios_force_update: bool | None = None
 
 

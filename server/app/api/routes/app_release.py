@@ -26,6 +26,7 @@ from app.services.app_version import parse_build, resolve_update
 from app.services.asc_testflight import (
     IOS_FORCE_MIN_MARKER,
     asc_is_configured,
+    get_asc_testflight_snapshot,
     ios_force_enabled,
 )
 from app.services.ios_release import effective_ios_release, resolve_ios_update
@@ -91,6 +92,8 @@ async def _out(row: AppReleaseConfig) -> AppReleaseOut:
             asc_public_link=asc.public_link,
             asc_last_sync_at=asc.last_sync_at,
             asc_last_error=asc.last_error,
+            asc_latest_build=asc.latest_build,
+            asc_latest_build_state=asc.latest_build_state,
             ios_force_update=force,
         )
     return AppReleaseOut(
@@ -357,6 +360,17 @@ async def admin_update_release(
     row.enabled = body.enabled
     await db.commit()
     await db.refresh(row)
+    return await _out(row)
+
+
+@admin_router.post("/ios/asc-refresh", response_model=AppReleaseOut)
+async def admin_refresh_ios_asc(
+    _: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    """手动触发一次 ASC 同步（绕过 10 分钟缓存），返回最新快照。"""
+    row = await _get_or_create(db, "ios")
+    await get_asc_testflight_snapshot(force_refresh=True)
     return await _out(row)
 
 
