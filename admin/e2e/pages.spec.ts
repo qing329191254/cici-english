@@ -557,38 +557,75 @@ test('安卓和 iOS 更新保存后重新进入仍是刚提交的内容', async 
 async function saveReleaseAndReread(page: Page, platform: 'android' | 'ios') {
   const menu = platform === 'android' ? '安卓更新' : 'iOS 更新'
   await openReleaseMenu(page, menu)
-  const versionLabel = platform === 'android' ? '现在要推的版本号' : '现在要推的构建号'
-  const version = page.getByLabel(versionLabel)
+
   const title = page.getByLabel('弹窗标题')
   const notes = page.getByLabel('更新说明（给用户看）')
-  await expect(version).toBeVisible()
-  const originalVersion = await version.inputValue()
+  await expect(title).toBeVisible()
+
   const originalTitle = await title.inputValue()
   const originalNotes = await notes.inputValue()
   const stamp = Date.now().toString().slice(-6)
-  const nextVersion = platform === 'ios' ? `${200000 + Number(stamp)}` : `8.8.${stamp.slice(-3)}`
   const nextTitle = `回读标题${stamp}`
   const nextNotes = `回读说明${stamp}`
+
+  if (platform === 'android') {
+    const version = page.getByLabel('现在要推的版本号')
+    await expect(version).toBeVisible()
+    const originalVersion = await version.inputValue()
+    const nextVersion = `8.8.${stamp.slice(-3)}`
+    try {
+      await version.fill(nextVersion)
+      await title.fill(nextTitle)
+      await notes.fill(nextNotes)
+      await page.getByRole('button', { name: '保存' }).click()
+      await expectToast(page, '已保存')
+      await expect(version).toHaveValue(nextVersion)
+      await expect(page.getByText('上次保存')).toBeVisible()
+
+      await openMenu(page, '概览')
+      await expect(page.getByRole('heading', { name: '概览' })).toBeVisible()
+      await openReleaseMenu(page, menu)
+      await expect(version).toHaveValue(nextVersion)
+      await expect(title).toHaveValue(nextTitle)
+      await expect(notes).toHaveValue(nextNotes)
+    } finally {
+      await openReleaseMenu(page, menu)
+      await version.fill(originalVersion)
+      await title.fill(originalTitle)
+      await notes.fill(originalNotes)
+      await page.getByRole('button', { name: '保存' }).click()
+      await expectToast(page, '已保存')
+    }
+    return
+  }
+
+  // iOS：构建号已改为 App Store Connect 同步的只读展示，不再有「现在要推的构建号」输入框。
+  // 这里只回读 iOS 表单仍可编辑的字段：弹窗标题/说明，以及 ASC 未配置时显示的备用下载链接。
+  const fallbackUrl = page.getByPlaceholder('https://testflight.apple.com/join/xxxx')
+  const hasFallback = await fallbackUrl.isVisible().catch(() => false)
+  const originalFallback = hasFallback ? await fallbackUrl.inputValue() : ''
+  const nextFallback = hasFallback ? `https://testflight.apple.com/join/${stamp}` : ''
+
   try {
-    await version.fill(nextVersion)
     await title.fill(nextTitle)
     await notes.fill(nextNotes)
+    if (hasFallback) await fallbackUrl.fill(nextFallback)
     await page.getByRole('button', { name: '保存' }).click()
     await expectToast(page, '已保存')
-    await expect(version).toHaveValue(nextVersion)
+    await expect(title).toHaveValue(nextTitle)
     await expect(page.getByText('上次保存')).toBeVisible()
 
     await openMenu(page, '概览')
     await expect(page.getByRole('heading', { name: '概览' })).toBeVisible()
     await openReleaseMenu(page, menu)
-    await expect(version).toHaveValue(nextVersion)
     await expect(title).toHaveValue(nextTitle)
     await expect(notes).toHaveValue(nextNotes)
+    if (hasFallback) await expect(fallbackUrl).toHaveValue(nextFallback)
   } finally {
     await openReleaseMenu(page, menu)
-    await version.fill(originalVersion)
     await title.fill(originalTitle)
     await notes.fill(originalNotes)
+    if (hasFallback) await fallbackUrl.fill(originalFallback)
     await page.getByRole('button', { name: '保存' }).click()
     await expectToast(page, '已保存')
   }
