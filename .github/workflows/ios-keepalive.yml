@@ -1,0 +1,46 @@
+# TestFlight 构建保活：每天检查，最新有效构建满 80 天就触发 Codemagic 重新打包。
+# 只在 Linux 上跑，不占 macOS。手动打包也会刷新构建时间，自动重新计 80 天。
+#
+# Secrets：ASC_ISSUER_ID、ASC_RO_KEY_ID、ASC_RO_KEY_P8_BASE64（只读 Key）、CM_API_TOKEN
+name: iOS TestFlight keepalive
+
+on:
+  schedule:
+    - cron: "17 1 * * *" # 每天 UTC 01:17（北京时间 09:17）
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "只检查，不真正触发打包"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install "pyjwt[crypto]"
+      - name: Check and trigger
+        env:
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_RO_KEY_ID }}
+          ASC_APP_ID: "6850539271"
+          CM_API_TOKEN: ${{ secrets.CM_API_TOKEN }}
+          CM_APP_ID: 6b2a212d8d20df6f9d6c32f0
+          CM_WORKFLOW_ID: ios-testflight
+          CM_BRANCH: master
+          KEEPALIVE_DAYS: "80"
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_RO_KEY_P8_BASE64 }}
+        run: |
+          echo "$ASC_KEY_P8_BASE64" | base64 -d > "$RUNNER_TEMP/asc.p8"
+          ASC_KEY_PATH="$RUNNER_TEMP/asc.p8" python .github/scripts/ios_keepalive.py
