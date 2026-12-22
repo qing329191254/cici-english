@@ -42,7 +42,7 @@ concurrency:
 
 jobs:
   build-and-upload:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 90
     defaults:
       run:
