@@ -3,8 +3,8 @@
 class ApiConfig {
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    // 备案通过前用 IP；通过后改为 http://cicilongkou.cn
-    defaultValue: 'http://120.27.15.145',
+    // 备案已通过，走域名 HTTPS（旧版 IP 包仍可访问，服务器保留 IP 入口）。
+    defaultValue: 'https://cicilongkou.cn',
   );
 
   static const String apiPrefix = '/api/v1';
