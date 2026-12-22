@@ -1,0 +1,61 @@
+# Codemagic：打 iOS IPA 并上传 TestFlight（GitHub macOS runner 排队时的备用通道）。
+#
+# 前置（Codemagic 网页端，一次性）：
+#   Teams → Personal Account → Integrations → App Store Connect
+#   名称填 cici-asc，填 Issuer ID / Key ID，上传 AuthKey_*.p8
+#
+# 触发：Codemagic 里手动 Start new build，或推 tag：ios-v1.0.1
+# 构建号：自动取 TestFlight 最新构建号 + 1，无需手填。
+
+workflows:
+  ios-testflight:
+    name: iOS TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: cici-asc
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.cici.english.ciciEnglishApp
+      vars:
+        APP_STORE_APPLE_ID: 6850539271
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "ios-v*"
+          include: true
+    scripts:
+      - name: Flutter pub get
+        script: |
+          cd app
+          flutter pub get
+      - name: Set up code signing
+        script: |
+          keychain initialize
+          app-store-connect fetch-signing-files "com.cici.english.ciciEnglishApp" \
+            --type IOS_APP_STORE \
+            --create
+          keychain add-certificates
+          cd app
+          xcode-project use-profiles
+      - name: Build IPA
+        script: |
+          cd app
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          NEXT=$((LATEST + 1))
+          echo "TestFlight latest=$LATEST, next=$NEXT"
+          flutter build ipa --release \
+            --build-number="$NEXT" \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - app/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
