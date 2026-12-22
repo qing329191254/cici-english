@@ -64,6 +64,19 @@ async def test_download_redirects_to_oss_domain(client: AsyncClient, apk_env: di
     assert resp.headers["cache-control"] == "no-store"
 
 
+async def test_head_request_is_supported(client: AsyncClient, apk_env: dict) -> None:
+    """下载管理器 / 浏览器可能先发 HEAD；原先由 Nginx 兜底，现在必须由后端支持。"""
+    admin = await admin_login(client)
+    await _upload(client, auth_headers(admin["access_token"]))
+
+    resp = await client.head(f"{API}/app/android-apk", follow_redirects=False)
+    assert resp.status_code == 302, resp.text
+
+    apk_env["exists"] = False
+    resp = await client.head(f"{API}/app/android-apk", follow_redirects=False)
+    assert resp.status_code == 200, resp.text
+
+
 async def test_download_falls_back_to_ecs_when_object_missing(
     client: AsyncClient, apk_env: dict
 ) -> None:

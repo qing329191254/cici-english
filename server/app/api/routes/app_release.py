@@ -160,7 +160,7 @@ async def check_app_version(
     )
 
 
-@router.get("/app/android-apk")
+@router.api_route("/app/android-apk", methods=["GET", "HEAD"])
 async def download_android_apk(db: AsyncSession = Depends(get_db)):
     """稳定下载入口：有 OSS 下载域名时 302 直连 OSS；否则读 ECS 本地固定文件；旧 OSS 包仅作兼容回退。"""
     row = await _get_or_create(db, "android")
