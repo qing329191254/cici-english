@@ -32,6 +32,7 @@ if command -v rsync >/dev/null 2>&1; then
     --exclude '.venv/' \
     --exclude '.env' \
     --exclude 'data/' \
+    --exclude 'secrets/' \
     --exclude '__pycache__/' \
     --exclude '*.pyc' \
     "$ROOT/server/" "$APP_ROOT/server/"
@@ -42,7 +43,7 @@ else
   for item in "$ROOT/server"/*; do
     base=$(basename "$item")
     case "$base" in
-      .venv|.env|data) continue ;;
+      .venv|.env|data|secrets) continue ;;
     esac
     rm -rf "$APP_ROOT/server/$base"
     cp -a "$item" "$APP_ROOT/server/"

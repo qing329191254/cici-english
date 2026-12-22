@@ -13,6 +13,12 @@ export interface AppReleaseConfig {
   changelog: string
   enabled: boolean
   updated_at?: string | null
+  asc_configured?: boolean | null
+  asc_latest_approved_build?: string | null
+  asc_public_link?: string | null
+  asc_last_sync_at?: string | null
+  asc_last_error?: string | null
+  ios_force_update?: boolean | null
 }
 
 export interface AppReleaseUpdateBody {
@@ -23,6 +29,8 @@ export interface AppReleaseUpdateBody {
   changelog: string
   enabled: boolean
 }
+
+export const IOS_FORCE_MIN_MARKER = '__force__'
 
 export function fetchAppReleases(token: string) {
   return apiFetch<AppReleaseConfig[]>('/admin/app-releases', { token })

@@ -74,6 +74,12 @@ class Settings(BaseSettings):
     # 生产：/opt/cici-english/website/legal ；本地默认相对 server 工作目录
     legal_dir: str = "../website/legal"
 
+    # App Store Connect（TestFlight 自动同步；.p8 放服务器本地，勿入库）
+    asc_issuer_id: str = ""
+    asc_key_id: str = ""
+    asc_private_key_path: str = ""
+    asc_app_id: str = "6850539271"
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def parse_cors_origins(cls, value: object) -> object:

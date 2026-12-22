@@ -19,11 +19,18 @@ class AppReleaseOut(BaseModel):
     changelog: str
     enabled: bool
     updated_at: datetime | None = None
+    # iOS：App Store Connect 同步状态（安卓为空）
+    asc_configured: bool | None = None
+    asc_latest_approved_build: str | None = None
+    asc_public_link: str | None = None
+    asc_last_sync_at: datetime | None = None
+    asc_last_error: str | None = None
+    ios_force_update: bool | None = None
 
 
 class AppReleaseUpdate(BaseModel):
-    latest_version: str = Field(min_length=1, max_length=32)
-    min_version: str = Field(min_length=1, max_length=32)
+    latest_version: str = Field(default="", max_length=32)
+    min_version: str = Field(default="", max_length=32)
     download_url: str = Field(default="", max_length=1024)
     title: str = Field(default="发现新版本", min_length=1, max_length=64)
     changelog: str = Field(default="", max_length=4000)

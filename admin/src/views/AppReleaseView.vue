@@ -17,22 +17,64 @@
           <el-switch v-model="form.enabled" />
         </el-form-item>
 
-        <el-form-item
-          :label="platform === 'ios' ? '现在要推的构建号' : '现在要推的版本号'"
-          required
-        >
-          <el-input
-            v-model="form.target"
-            :placeholder="platform === 'ios' ? '例如 20' : '例如 1.1.0'"
-            maxlength="32"
-          />
-        </el-form-item>
+        <template v-if="platform === 'android'">
+          <el-form-item label="现在要推的版本号" required>
+            <el-input v-model="form.target" placeholder="例如 1.1.0" maxlength="32" />
+          </el-form-item>
+        </template>
+
+        <template v-else>
+          <el-form-item label="当前可推构建号（已通过 TestFlight 审核）">
+            <div class="readonly-block">
+              <span class="build-num">{{ ascDisplayBuild }}</span>
+              <el-tag v-if="form.asc_configured" type="success" size="small">App Store Connect 同步</el-tag>
+              <el-tag v-else type="warning" size="small">未配置 ASC，使用数据库备用值</el-tag>
+            </div>
+            <div v-if="form.asc_configured && form.asc_last_sync_at" class="hint">
+              上次同步 {{ formatTime(form.asc_last_sync_at) }}
+              <span v-if="form.asc_last_error" class="warn">（同步异常，已用缓存：{{ form.asc_last_error }}）</span>
+            </div>
+            <div v-if="!form.asc_configured" class="hint">
+              在服务器 .env 配置 ASC 密钥后，将自动读取已通过 Beta 审核的最高构建号，避免误推未过审包。
+            </div>
+          </el-form-item>
+
+          <el-form-item label="TestFlight 公测链接">
+            <div class="readonly-block">
+              <span class="link-text">{{ ascDisplayLink || '（暂无）' }}</span>
+              <el-button v-if="ascDisplayLink" link type="primary" @click="copyAscLink">复制</el-button>
+            </div>
+            <div class="hint">外链由 ASC 外部测试组的公开链接读取；未配置 ASC 时使用下方备用值。</div>
+            <el-input
+              v-if="!form.asc_configured"
+              v-model="form.fallback_download_url"
+              placeholder="https://testflight.apple.com/join/xxxx"
+              maxlength="1024"
+              class="mt-sm"
+            />
+          </el-form-item>
+
+          <el-form-item v-if="qrDataUrl" label="TestFlight 二维码">
+            <div class="qr-box">
+              <img :src="qrDataUrl" alt="TestFlight 二维码" class="qr-img" />
+              <div class="qr-actions">
+                <el-button @click="downloadQr">下载二维码图片</el-button>
+                <el-button @click="copyAscLink">复制链接</el-button>
+                <div class="hint">可把二维码发给用户，扫码打开 TestFlight 公测页。</div>
+              </div>
+            </div>
+          </el-form-item>
+        </template>
 
         <el-form-item label="强制更新">
           <div class="switch-row">
             <el-switch v-model="form.force" />
             <span class="hint inline">
-              打开：低于上面这个包的用户必须更新才能继续用。关闭：只弹提醒，可以点「稍后再说」。
+              {{
+                platform === 'ios'
+                  ? '打开：低于「已通过审核」构建号的用户必须更新；未过审的构建永远不会被推送给用户。'
+                  : '打开：低于上面这个包的用户必须更新才能继续用。关闭：只弹提醒，可以点「稍后再说」。'
+              }}
             </span>
           </div>
         </el-form-item>
@@ -57,34 +99,21 @@
           />
         </el-form-item>
 
-        <el-form-item :label="platform === 'android' ? 'APK 下载链接' : 'TestFlight 公测链接'">
+        <el-form-item v-if="platform === 'android'" label="APK 下载链接">
           <el-input
             v-model="form.download_url"
-            :placeholder="
-              platform === 'android'
-                ? '上传后自动生成，也可手动粘贴外部链接'
-                : 'https://testflight.apple.com/join/xxxx'
-            "
+            placeholder="上传后自动生成，也可手动粘贴外部链接"
             maxlength="1024"
           />
-          <div v-if="platform === 'ios'" class="hint">
-            公测邀请链接一般固定，换构建通常不用改这个。
-          </div>
         </el-form-item>
 
-        <el-form-item v-if="qrDataUrl" :label="platform === 'android' ? '下载二维码' : 'TestFlight 二维码'">
+        <el-form-item v-if="platform === 'android' && qrDataUrl" label="下载二维码">
           <div class="qr-box">
             <img :src="qrDataUrl" alt="下载二维码" class="qr-img" />
             <div class="qr-actions">
               <el-button @click="downloadQr">下载二维码图片</el-button>
               <el-button @click="copyLink">复制链接</el-button>
-              <div class="hint">
-                {{
-                  platform === 'android'
-                    ? '首次安装可把二维码发给用户扫码下载。'
-                    : '可把二维码发给用户，扫码打开 TestFlight 公测页。'
-                }}
-              </div>
+              <div class="hint">首次安装可把二维码发给用户扫码下载。</div>
             </div>
           </div>
         </el-form-item>
@@ -120,6 +149,7 @@ import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import QRCode from 'qrcode'
 import {
+  IOS_FORCE_MIN_MARKER,
   type AppPlatform,
   type AppReleaseConfig,
   fetchAppReleases,
@@ -133,9 +163,15 @@ type FormRow = {
   force: boolean
   target: string
   download_url: string
+  fallback_download_url: string
   title: string
   changelog: string
   updated_at?: string | null
+  asc_configured: boolean
+  asc_latest_approved_build?: string | null
+  asc_public_link?: string | null
+  asc_last_sync_at?: string | null
+  asc_last_error?: string | null
 }
 
 const route = useRoute()
@@ -149,9 +185,26 @@ const platform = computed<AppPlatform>(() =>
 
 const pageHint = computed(() =>
   platform.value === 'ios'
-    ? '苹果安装包仍在 App Store Connect 上传；本页只负责提醒用户去 TestFlight 更新。公开下载页：/download/'
+    ? '构建号与 TestFlight 链接由 App Store Connect 自动同步（需服务器配置密钥）；本页只负责开关、强制策略与弹窗文案。公开下载页：/download/'
     : '可直接上传 APK（每次覆盖服务器上的同一文件），或粘贴外部下载链接。公开下载页：/download/',
 )
+
+const ascDisplayBuild = computed(() => {
+  if (form.asc_configured && form.asc_latest_approved_build) {
+    return form.asc_latest_approved_build
+  }
+  return form.target || '—'
+})
+
+const ascDisplayLink = computed(() => {
+  if (form.asc_configured && form.asc_public_link) {
+    return form.asc_public_link
+  }
+  if (form.asc_configured && form.download_url) {
+    return form.download_url
+  }
+  return form.fallback_download_url.trim() || form.download_url
+})
 
 const apkInput = ref<HTMLInputElement | null>(null)
 const uploading = ref(false)
@@ -187,9 +240,11 @@ function blank(): FormRow {
     force: false,
     target: platform.value === 'ios' ? '1' : '1.0.0',
     download_url: '',
+    fallback_download_url: '',
     title: '发现新版本',
     changelog: '',
     updated_at: null,
+    asc_configured: false,
   }
 }
 
@@ -233,19 +288,30 @@ async function copyLink() {
   }
 }
 
+async function copyAscLink() {
+  const url = ascDisplayLink.value
+  if (!url) return
+  try {
+    await navigator.clipboard.writeText(url)
+    ElMessage.success('链接已复制')
+  } catch {
+    ElMessage.error('复制失败')
+  }
+}
+
 function softMin() {
   return platform.value === 'ios' ? '0' : '0.0.0'
 }
 
 function isForcedConfig(row: AppReleaseConfig) {
+  if (row.platform === 'ios') {
+    if (row.ios_force_update != null) return row.ios_force_update
+    const minimum = row.min_version.trim()
+    return minimum === IOS_FORCE_MIN_MARKER
+  }
   const latest = row.latest_version.trim()
   const minimum = row.min_version.trim()
   if (!latest || !minimum) return false
-  if (row.platform === 'ios') {
-    const a = Number(latest)
-    const b = Number(minimum)
-    return Number.isFinite(a) && Number.isFinite(b) && a === b && a > 0
-  }
   return latest === minimum
 }
 
@@ -254,13 +320,15 @@ function apply(row: AppReleaseConfig) {
   form.force = isForcedConfig(row)
   form.target = row.latest_version || blank().target
   form.download_url = row.download_url || ''
+  form.fallback_download_url = row.asc_configured ? '' : row.download_url || ''
   form.title = row.title || '发现新版本'
   form.changelog = row.changelog || ''
   form.updated_at = row.updated_at
-}
-
-function isBuildNumber(raw: string) {
-  return /^\d+$/.test(raw.trim())
+  form.asc_configured = Boolean(row.asc_configured)
+  form.asc_latest_approved_build = row.asc_latest_approved_build
+  form.asc_public_link = row.asc_public_link
+  form.asc_last_sync_at = row.asc_last_sync_at
+  form.asc_last_error = row.asc_last_error
 }
 
 async function load() {
@@ -280,32 +348,46 @@ async function load() {
 
 async function onSave() {
   if (!auth.state.token) return
-  const target = form.target.trim()
-  if (!target) {
-    ElMessage.warning(platform.value === 'ios' ? '请填写构建号' : '请填写版本号')
-    return
-  }
-  if (platform.value === 'ios' && !isBuildNumber(target)) {
-    ElMessage.warning('构建号只能是数字，例如 20')
-    return
-  }
-  if (form.enabled && !form.download_url.trim()) {
-    ElMessage.warning(
-      platform.value === 'android' ? '开启前请填写 APK 下载链接' : '开启前请填写 TestFlight 链接',
-    )
-    return
+
+  if (platform.value === 'android') {
+    const target = form.target.trim()
+    if (!target) {
+      ElMessage.warning('请填写版本号')
+      return
+    }
+    if (form.enabled && !form.download_url.trim()) {
+      ElMessage.warning('开启前请填写 APK 下载链接')
+      return
+    }
+  } else {
+    const linkOk = Boolean(ascDisplayLink.value.trim())
+    if (form.enabled && !linkOk) {
+      ElMessage.warning('开启前需要可用的 TestFlight 链接（配置 ASC 或填写备用链接）')
+      return
+    }
   }
 
   saving.value = true
   try {
-    const saved = await saveAppRelease(auth.state.token, platform.value, {
-      latest_version: target,
-      min_version: form.force ? target : softMin(),
-      download_url: form.download_url.trim(),
-      title: form.title.trim() || '发现新版本',
-      changelog: form.changelog,
-      enabled: form.enabled,
-    })
+    const body =
+      platform.value === 'ios'
+        ? {
+            latest_version: form.target.trim() || '0',
+            min_version: form.force ? IOS_FORCE_MIN_MARKER : softMin(),
+            download_url: form.fallback_download_url.trim(),
+            title: form.title.trim() || '发现新版本',
+            changelog: form.changelog,
+            enabled: form.enabled,
+          }
+        : {
+            latest_version: form.target.trim(),
+            min_version: form.force ? form.target.trim() : softMin(),
+            download_url: form.download_url.trim(),
+            title: form.title.trim() || '发现新版本',
+            changelog: form.changelog,
+            enabled: form.enabled,
+          }
+    const saved = await saveAppRelease(auth.state.token, platform.value, body)
     apply(saved)
     ElMessage.success('已保存')
   } catch (e) {
@@ -332,7 +414,7 @@ watch(
 )
 
 watch(
-  () => form.download_url,
+  () => (platform.value === 'ios' ? ascDisplayLink.value : form.download_url),
   (url) => {
     void refreshQr(url)
   },
@@ -380,6 +462,9 @@ onMounted(() => {
   margin-top: 0;
   flex: 1;
 }
+.hint .warn {
+  color: #e6a23c;
+}
 .meta {
   margin-left: 12px;
   color: #909399;
@@ -395,6 +480,27 @@ onMounted(() => {
 }
 .hidden-input {
   display: none;
+}
+.readonly-block {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+}
+.build-num {
+  font-size: 22px;
+  font-weight: 700;
+  color: #303133;
+}
+.link-text {
+  word-break: break-all;
+  color: #409eff;
+  flex: 1;
+  min-width: 200px;
+}
+.mt-sm {
+  margin-top: 8px;
 }
 .qr-box {
   display: flex;

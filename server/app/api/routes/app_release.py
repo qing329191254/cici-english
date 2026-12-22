@@ -23,6 +23,12 @@ from app.schemas.app_release import (
     AppVersionCheckOut,
 )
 from app.services.app_version import parse_build, resolve_update
+from app.services.asc_testflight import (
+    IOS_FORCE_MIN_MARKER,
+    asc_is_configured,
+    ios_force_enabled,
+)
+from app.services.ios_release import effective_ios_release, resolve_ios_update
 
 logger = logging.getLogger(__name__)
 
@@ -63,10 +69,33 @@ def _stable_android_apk_url() -> str:
     return f"{base}{api}/app/android-apk"
 
 
-def _out(row: AppReleaseConfig) -> AppReleaseOut:
+async def _out(row: AppReleaseConfig) -> AppReleaseOut:
+    platform = row.platform
+    compare_by = _compare_by(platform)
+    force = ios_force_enabled(row.min_version, row.latest_version)
+    if platform == "ios":
+        eff = await effective_ios_release(row)
+        asc = eff.asc
+        return AppReleaseOut(
+            platform="ios",
+            compare_by="build",
+            latest_version=eff.latest_version,
+            min_version=eff.min_version,
+            download_url=eff.download_url,
+            title=row.title,
+            changelog=row.changelog,
+            enabled=row.enabled,
+            updated_at=row.updated_at,
+            asc_configured=asc.configured,
+            asc_latest_approved_build=asc.approved_build,
+            asc_public_link=asc.public_link,
+            asc_last_sync_at=asc.last_sync_at,
+            asc_last_error=asc.last_error,
+            ios_force_update=force,
+        )
     return AppReleaseOut(
-        platform=row.platform,  # type: ignore[arg-type]
-        compare_by=_compare_by(row.platform),  # type: ignore[arg-type]
+        platform=platform,  # type: ignore[arg-type]
+        compare_by=compare_by,  # type: ignore[arg-type]
         latest_version=row.latest_version,
         min_version=row.min_version,
         download_url=row.download_url,
@@ -74,6 +103,7 @@ def _out(row: AppReleaseConfig) -> AppReleaseOut:
         changelog=row.changelog,
         enabled=row.enabled,
         updated_at=row.updated_at,
+        ios_force_update=force if platform == "ios" else None,
     )
 
 
@@ -115,7 +145,8 @@ async def _get_or_create(db: AsyncSession, platform: str) -> AppReleaseConfig:
         if parse_build(row.latest_version) is None:
             row.latest_version = "1"
             dirty = True
-        if parse_build(row.min_version) is None:
+        min_raw = (row.min_version or "").strip()
+        if min_raw not in ("0", IOS_FORCE_MIN_MARKER) and parse_build(min_raw) is None:
             row.min_version = "1"
             dirty = True
         if dirty:
@@ -140,6 +171,19 @@ async def check_app_version(
 
     row = await _get_or_create(db, platform)
     compare_by = _compare_by(platform)
+    if platform == "ios":
+        kind, eff = await resolve_ios_update(row, current)
+        return AppVersionCheckOut(
+            update=kind,  # type: ignore[arg-type]
+            platform="ios",
+            compare_by="build",
+            latest_version=eff.latest_version,
+            min_version=eff.min_version,
+            title=row.title or "发现新版本",
+            changelog=row.changelog or "",
+            download_url=eff.download_url if kind != "none" else "",
+        )
+
     kind = resolve_update(
         current=current,
         latest=row.latest_version,
@@ -236,10 +280,17 @@ async def public_download_links(db: AsyncSession = Depends(get_db)):
         )
 
     android = await _get_or_create(db, "android")
-    ios = await _get_or_create(db, "ios")
+    ios_row = await _get_or_create(db, "ios")
+    ios_eff = await effective_ios_release(ios_row)
+    ios_link = AppDownloadLinkOut(
+        platform="ios",
+        version=ios_eff.latest_version,
+        download_url=ios_eff.download_url if ios_eff.download_url else "",
+        available=bool(ios_eff.download_url),
+    )
     return AppDownloadLinksOut(
         android=_link(android, "android"),
-        ios=_link(ios, "ios"),
+        ios=ios_link,
     )
 
 
@@ -251,7 +302,7 @@ async def admin_list_releases(
     rows = []
     for platform in PLATFORMS:
         rows.append(await _get_or_create(db, platform))
-    return [_out(r) for r in rows]
+    return [await _out(r) for r in rows]
 
 
 @admin_router.put("/{platform}", response_model=AppReleaseOut)
@@ -265,16 +316,39 @@ async def admin_update_release(
     if platform not in PLATFORMS:
         raise HTTPException(status_code=404, detail="未知平台")
 
+    row = await _get_or_create(db, platform)
+
+    if platform == "ios":
+        minimum = body.min_version.strip()
+        force = minimum == IOS_FORCE_MIN_MARKER or (
+            parse_build(minimum) is not None
+            and parse_build(body.latest_version.strip()) is not None
+            and minimum == body.latest_version.strip()
+            and minimum not in ("", "0")
+        )
+        if minimum not in ("", "0") and not force:
+            force = ios_force_enabled(minimum, body.latest_version)
+        row.min_version = IOS_FORCE_MIN_MARKER if force else "0"
+        row.title = body.title.strip() or "发现新版本"
+        row.changelog = body.changelog.strip()
+        row.enabled = body.enabled
+        if not asc_is_configured():
+            latest = body.latest_version.strip()
+            if latest and parse_build(latest) is not None:
+                row.latest_version = latest
+            url = body.download_url.strip()
+            if url:
+                row.download_url = url
+        await db.commit()
+        await db.refresh(row)
+        return await _out(row)
+
     latest = body.latest_version.strip()
     minimum = body.min_version.strip()
     if not latest or not minimum:
-        raise HTTPException(
-            status_code=400,
-            detail="构建号不能为空" if platform == "ios" else "版本号不能为空",
-        )
+        raise HTTPException(status_code=400, detail="版本号不能为空")
     _validate_markers(platform, latest, minimum)
 
-    row = await _get_or_create(db, platform)
     row.latest_version = latest
     row.min_version = minimum
     row.download_url = body.download_url.strip()
@@ -283,7 +357,7 @@ async def admin_update_release(
     row.enabled = body.enabled
     await db.commit()
     await db.refresh(row)
-    return _out(row)
+    return await _out(row)
 
 
 @admin_router.post("/android/apk", response_model=AppReleaseOut)
@@ -367,4 +441,4 @@ async def admin_upload_android_apk(
         except Exception:
             logger.warning("cleanup old OSS apk failed: %s", old_key, exc_info=True)
 
-    return _out(row)
+    return await _out(row)
