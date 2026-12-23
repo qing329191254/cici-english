@@ -35,11 +35,11 @@
               </el-button>
             </div>
             <div class="hint">
-              状态每 10 分钟自动同步一次，也可手动刷新；审核通过后下方「可推构建号」会自动变为该构建。
+              状态每 10 分钟自动同步一次，也可手动刷新；状态变为「测试中」后，下方「可推构建号」会自动变为该构建。
             </div>
           </el-form-item>
 
-          <el-form-item label="当前可推构建号（已通过 TestFlight 审核）">
+          <el-form-item label="当前可推构建号（TestFlight 测试中）">
             <div class="readonly-block">
               <span class="build-num">{{ ascDisplayBuild }}</span>
               <el-tag v-if="form.asc_configured" type="success" size="small">App Store Connect 同步</el-tag>
@@ -50,7 +50,11 @@
               <span v-if="form.asc_last_error" class="warn">（同步异常，已用缓存：{{ form.asc_last_error }}）</span>
             </div>
             <div v-if="form.asc_configured && !form.asc_latest_approved_build" class="hint">
-              暂无已通过审核的构建，审核通过后这里会自动出现构建号。
+              {{
+                awaitingStart
+                  ? `构建 ${form.asc_latest_build} 已过审但还没开始测试。请到 App Store Connect 点「通知测试员」或「开始测试」，再回来刷新状态。`
+                  : '暂无测试中的构建，开始测试后这里会自动出现构建号。'
+              }}
             </div>
             <div v-if="!form.asc_configured" class="hint">
               在服务器 .env 配置 ASC 密钥后，将自动读取已通过 Beta 审核的最高构建号，避免误推未过审包。
@@ -90,7 +94,7 @@
             <span class="hint inline">
               {{
                 platform === 'ios'
-                  ? '打开：低于「已通过审核」构建号的用户必须更新；未过审的构建永远不会被推送给用户。'
+                  ? '打开：低于「可推构建号」的用户必须更新；还没开始测试的构建不会推送给用户。'
                   : '打开：低于上面这个包的用户必须更新才能继续用。关闭：只弹提醒，可以点「稍后再说」。'
               }}
             </span>
@@ -223,11 +227,22 @@ const BUILD_STATE_MAP: Record<string, { label: string; type: 'success' | 'warnin
   PROCESSING: { label: '苹果处理中', type: 'info' },
   WAITING_FOR_BETA_REVIEW: { label: '等待审核', type: 'warning' },
   IN_BETA_REVIEW: { label: '审核中', type: 'warning' },
-  IN_BETA_TESTING: { label: '审核通过，可测试', type: 'success' },
+  BETA_APPROVED: { label: '审核通过，待开始测试', type: 'warning' },
+  READY_FOR_BETA_TESTING: { label: '待开始测试', type: 'warning' },
+  IN_BETA_TESTING: { label: '测试中', type: 'success' },
   BETA_REJECTED: { label: '审核被拒', type: 'danger' },
   READY_FOR_BETA_SUBMISSION: { label: '待提交审核', type: 'info' },
+  MISSING_EXPORT_COMPLIANCE: { label: '缺少出口合规信息', type: 'danger' },
+  IN_EXPORT_COMPLIANCE_REVIEW: { label: '出口合规审核中', type: 'warning' },
+  PROCESSING_EXCEPTION: { label: '苹果处理失败', type: 'danger' },
+  NOT_APPLICABLE: { label: '不适用', type: 'info' },
   EXPIRED: { label: '已失效', type: 'info' },
 }
+
+// 审核已过但还没对外发布：此时不算可推构建号
+const awaitingStart = computed(() =>
+  ['BETA_APPROVED', 'READY_FOR_BETA_TESTING'].includes(form.asc_latest_build_state || ''),
+)
 
 const latestBuildState = computed(() => {
   const raw = (form.asc_latest_build_state || '').trim()
