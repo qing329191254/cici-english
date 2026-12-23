@@ -8,7 +8,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.avatar_util import resolve_avatar_preset, signed_avatar_url
-from app.api.deps import get_current_user
+from app.api.deps import (
+    REVOKE_ACCOUNT_DELETED,
+    REVOKE_LOGIN,
+    REVOKE_PASSWORD_CHANGED,
+    get_current_user,
+    revoke_sessions,
+)
 from app.api.user_out import user_to_out
 from app.core import oss
 from app.core.media_process import compress_image
@@ -65,7 +71,7 @@ async def login(body: LoginRequest, db: AsyncSession = Depends(get_db)):
     # App（学生/老师）单设备登录：递增版本，旧设备 JWT 立即失效。
     # 运营后台管理员允许多端同时在线，登录不 bump。
     if user.role != UserRole.admin:
-        user.token_version = int(user.token_version or 0) + 1
+        revoke_sessions(user, REVOKE_LOGIN)
         await db.commit()
         await db.refresh(user)
 
@@ -95,7 +101,7 @@ async def change_password(
         )
     user.password_hash = hash_password(new_password)
     # 改密后作废其他设备会话；当前设备需重新登录（App 改密成功后会退出）
-    user.token_version = int(user.token_version or 0) + 1
+    revoke_sessions(user, REVOKE_PASSWORD_CHANGED)
     await db.commit()
     return {"ok": True}
 
@@ -117,7 +123,7 @@ async def delete_account(
 
     avatar_key = (user.avatar_key or "").strip() or None
     # 作废 token，再删除用户（关联表多为 CASCADE）
-    user.token_version = int(user.token_version or 0) + 1
+    revoke_sessions(user, REVOKE_ACCOUNT_DELETED)
     await db.delete(user)
     await db.commit()
 

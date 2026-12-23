@@ -51,6 +51,8 @@ class User(Base):
     avatar_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
     # 单设备登录：每次登录 +1，JWT 携带 ver，鉴权时必须一致
     token_version: Mapped[int] = mapped_column(Integer, default=0)
+    # 最近一次作废旧会话的原因，决定旧设备 401 时的提示
+    token_revoke_reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
     presence_status: Mapped[str] = mapped_column(
         String(16), default=PresenceStatus.offline.value
     )

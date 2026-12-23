@@ -53,6 +53,7 @@ async def test_change_password_invalidates_current_token(client: AsyncClient) ->
 
     stale = await client.get(f"{API}/auth/me", headers=auth_headers(old_token))
     assert stale.status_code == 401, stale.text
+    assert stale.json()["detail"] == "密码已修改，请用新密码重新登录"
 
     old_login = await client.post(
         f"{API}/auth/login",

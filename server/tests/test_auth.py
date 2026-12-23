@@ -40,7 +40,9 @@ async def test_admin_reset_password_kicks_existing_session(client: AsyncClient) 
     )
     assert reset.status_code == 200, reset.text
 
-    assert (await client.get(f"{API}/auth/me", headers=old_headers)).status_code == 401
+    stale = await client.get(f"{API}/auth/me", headers=old_headers)
+    assert stale.status_code == 401
+    assert stale.json()["detail"] == "密码已被重置，请用新密码重新登录"
     fresh = await login(client, student["username"], password="r3set9xq")
     me = await client.get(f"{API}/auth/me", headers=auth_headers(fresh["access_token"]))
     assert me.status_code == 200
@@ -65,7 +67,9 @@ async def test_admin_edit_password_kicks_existing_session(client: AsyncClient) -
         json={"password": "ed1t7wq2"},
     )
     assert edited.status_code == 200, edited.text
-    assert (await client.get(f"{API}/auth/me", headers=old_headers)).status_code == 401
+    stale = await client.get(f"{API}/auth/me", headers=old_headers)
+    assert stale.status_code == 401
+    assert stale.json()["detail"] == "密码已被重置，请用新密码重新登录"
 
 
 async def test_login_success(client: AsyncClient) -> None:

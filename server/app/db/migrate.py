@@ -69,6 +69,12 @@ async def ensure_schema_patches(conn: AsyncConnection) -> None:
     )
     await _ensure_column(
         conn,
+        table="users",
+        column="token_revoke_reason",
+        ddl="ALTER TABLE users ADD COLUMN token_revoke_reason VARCHAR(32)",
+    )
+    await _ensure_column(
+        conn,
         table="homework_progress",
         column="allowed_modes",
         ddl="ALTER TABLE homework_progress ADD COLUMN allowed_modes JSON",

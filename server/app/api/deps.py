@@ -9,6 +9,27 @@ from app.db.session import get_db
 
 security = HTTPBearer(auto_error=False)
 
+REVOKE_LOGIN = "login"
+REVOKE_PASSWORD_CHANGED = "password_changed"
+REVOKE_PASSWORD_RESET = "password_reset"
+REVOKE_ACCOUNT_DELETED = "account_deleted"
+
+_REVOKED_DETAILS = {
+    REVOKE_PASSWORD_CHANGED: "密码已修改，请用新密码重新登录",
+    REVOKE_PASSWORD_RESET: "密码已被重置，请用新密码重新登录",
+}
+# App 按「其他设备」「重新登录」原样展示 detail，新增文案需保留「重新登录」
+_DEFAULT_REVOKED_DETAIL = "账号已在其他设备登录，请重新登录"
+
+
+def revoke_sessions(user: User, reason: str) -> None:
+    user.token_version = int(user.token_version or 0) + 1
+    user.token_revoke_reason = reason
+
+
+def _revoked_detail(user: User) -> str:
+    return _REVOKED_DETAILS.get(user.token_revoke_reason or "", _DEFAULT_REVOKED_DETAIL)
+
 
 async def get_current_user_optional(
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
@@ -68,7 +89,7 @@ async def get_current_user(
     if token_ver != int(user.token_version or 0):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="账号已在其他设备登录，请重新登录",
+            detail=_revoked_detail(user),
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user
