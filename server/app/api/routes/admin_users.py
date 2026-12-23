@@ -105,6 +105,7 @@ async def update_user(
         user.is_active = body.is_active
     if body.password is not None:
         user.password_hash = hash_password(body.password)
+        user.token_version = int(user.token_version or 0) + 1
 
     await db.commit()
     await db.refresh(user)
@@ -123,6 +124,7 @@ async def reset_password(
     if user is None:
         raise HTTPException(status_code=404, detail="用户不存在")
     user.password_hash = hash_password(body.password)
+    user.token_version = int(user.token_version or 0) + 1
     await db.commit()
     await db.refresh(user)
     return _to_out(user)

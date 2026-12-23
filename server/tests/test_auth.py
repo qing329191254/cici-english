@@ -27,6 +27,47 @@ async def test_reset_password_needs_explicit_password_and_user_can_change_it(
     await login(client, student["username"], password="mine2468")
 
 
+async def test_admin_reset_password_kicks_existing_session(client: AsyncClient) -> None:
+    student = await create_user(client)
+    old_headers = auth_headers(student["access_token"])
+    assert (await client.get(f"{API}/auth/me", headers=old_headers)).status_code == 200
+
+    admin = await login(client, "admin", password="test-only-pass")
+    reset = await client.post(
+        f"{API}/admin/users/{student['id']}/reset-password",
+        headers=auth_headers(admin["access_token"]),
+        json={"password": "r3set9xq"},
+    )
+    assert reset.status_code == 200, reset.text
+
+    assert (await client.get(f"{API}/auth/me", headers=old_headers)).status_code == 401
+    fresh = await login(client, student["username"], password="r3set9xq")
+    me = await client.get(f"{API}/auth/me", headers=auth_headers(fresh["access_token"]))
+    assert me.status_code == 200
+
+
+async def test_admin_edit_password_kicks_existing_session(client: AsyncClient) -> None:
+    student = await create_user(client)
+    old_headers = auth_headers(student["access_token"])
+
+    admin = await login(client, "admin", password="test-only-pass")
+    renamed = await client.patch(
+        f"{API}/admin/users/{student['id']}",
+        headers=auth_headers(admin["access_token"]),
+        json={"nickname": "只改昵称"},
+    )
+    assert renamed.status_code == 200, renamed.text
+    assert (await client.get(f"{API}/auth/me", headers=old_headers)).status_code == 200
+
+    edited = await client.patch(
+        f"{API}/admin/users/{student['id']}",
+        headers=auth_headers(admin["access_token"]),
+        json={"password": "ed1t7wq2"},
+    )
+    assert edited.status_code == 200, edited.text
+    assert (await client.get(f"{API}/auth/me", headers=old_headers)).status_code == 401
+
+
 async def test_login_success(client: AsyncClient) -> None:
     data = await login(client, "1001")
     assert data["role"] == "student"
