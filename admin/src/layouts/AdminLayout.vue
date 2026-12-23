@@ -71,6 +71,17 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  ChatDotRound,
+  ChatLineSquare,
+  Document,
+  Goods,
+  Odometer,
+  Reading,
+  Trophy,
+  Upload,
+  User,
+} from '@element-plus/icons-vue'
 import { useAuthStore } from '../stores/auth'
 
 const route = useRoute()
