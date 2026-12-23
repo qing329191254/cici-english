@@ -1,6 +1,12 @@
 import 'dart:convert';
 
 import 'package:cici_english_app/config/app_info.dart';
+import 'package:cici_english_app/data/demo_word_sets.dart';
+import 'package:cici_english_app/main.dart';
+import 'package:cici_english_app/services/account_local_state.dart';
+import 'package:cici_english_app/services/account_scope.dart';
+import 'package:cici_english_app/services/practice_chat_history_store.dart';
+import 'package:cici_english_app/services/study_progress_service.dart';
 import 'package:cici_english_app/widgets/word_tap_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -577,15 +583,17 @@ void main() {
     await pumpUntil(tester, find.text(className));
   });
 
-  testWidgets('学生确认注销后回到登录页且旧密码不能登录', (tester) async {
+  testWidgets('学生确认注销后回到登录页、本机数据清掉且旧密码不能登录', (tester) async {
     final account = await apiCreateStudent(nickname: '待注销学生');
     final username = account['username'] as String;
+    final stamp = '${DateTime.now().microsecondsSinceEpoch}';
 
     await loginAsStudentAccount(
       tester,
       username: username,
       password: demoPassword,
     );
+    await saveLocalRecords(tester, username: username, stamp: stamp);
     await openMineMenu(tester, '设置');
     await scrollTo(tester, find.text('注销账号'));
     await tapVisible(tester, find.text('注销账号'));
@@ -594,10 +602,41 @@ void main() {
     await tester.tap(find.widgetWithText(OutlinedButton, '确认注销'));
     await pumpUntil(tester, find.text('开始学习'));
     expect(find.text('待注销学生'), findsNothing);
+    expect(
+      await localKeysOf(username),
+      isEmpty,
+      reason: '注销后本机不应留下这个账号的数据',
+    );
 
     await agreeAndLogin(tester, username: username, password: demoPassword);
     await pumpUntil(tester, find.text('手机号或密码错误'));
     expect(find.text('开始学习'), findsOneWidget);
+  });
+
+  testWidgets('带已保存的会话重开 App 直接进首页并读到本账号的本机记录', (tester) async {
+    final account = await apiCreateStudent(nickname: '重开学生');
+    final username = account['username'] as String;
+    final stamp = '${DateTime.now().microsecondsSinceEpoch}';
+
+    await loginAsStudentAccount(
+      tester,
+      username: username,
+      password: demoPassword,
+    );
+    await saveLocalRecords(tester, username: username, stamp: stamp);
+
+    // 模拟杀进程：卸掉界面并丢掉内存里的账号状态，磁盘上的会话和记录保留。
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    leaveAccountLocalState();
+    await tester.pumpWidget(const CiciEnglishApp());
+    await pumpUntil(tester, find.text('我的'));
+    expect(find.text('开始学习'), findsNothing);
+
+    await openTab(tester, '对话');
+    await pumpUntil(tester, find.text('自由对话'));
+    await openRecentPractice(tester);
+    await pumpUntil(tester, find.textContaining('cici-local-$stamp'));
   });
 
   testWidgets('同一台设备换账号后看不到上一个人的最近练习，换回来仍在', (tester) async {
@@ -724,6 +763,47 @@ void main() {
     }
     expect(find.text('/ˈmjuːzɪk/'), findsOneWidget);
   });
+}
+
+Future<Set<String>> localKeysOf(String username) async {
+  final prefs = await SharedPreferences.getInstance();
+  final prefix = AccountScope.keyFor('', username);
+  return prefs.getKeys().where((key) => key.startsWith(prefix)).toSet();
+}
+
+/// 登录后用产品自己的存储写一份对话、错词和词集记录，并确认已经落在该账号名下。
+Future<void> saveLocalRecords(
+  WidgetTester tester, {
+  required String username,
+  required String stamp,
+}) async {
+  await PracticeChatHistoryStore.instance.upsert(
+    PracticeChatSessionRecord(
+      id: 'chat-$stamp',
+      topicId: 'free',
+      topicTitle: '自由对话',
+      updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+      messages: [
+        PracticeChatMessageRecord(role: 'learner', text: 'cici-local-$stamp'),
+      ],
+    ),
+  );
+  await StudyProgressService.instance.ensureReady();
+  StudyProgressService.instance.markWrong('set-$stamp', 'apple');
+  await rememberWordSetForGame('talk', 'set-$stamp');
+  await pumpCycle(tester);
+
+  expect(
+    await localKeysOf(username),
+    containsAll([
+      for (final base in [
+        'practice_chat_sessions_v1',
+        'cici_study_wrong_counts_v1',
+        'last_played_word_set_id',
+      ])
+        AccountScope.keyFor(base, username),
+    ]),
+  );
 }
 
 Future<void> loginFromCurrentPage(
