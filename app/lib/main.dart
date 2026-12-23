@@ -7,6 +7,7 @@ import 'config/app_info.dart';
 import 'models/user_session.dart';
 import 'pages/home_shell.dart';
 import 'pages/login_page.dart';
+import 'services/account_local_state.dart';
 import 'services/app_update_service.dart';
 import 'services/auth_service.dart';
 import 'services/favorite_words_service.dart';
@@ -15,12 +16,8 @@ import 'services/game_sound_settings.dart';
 import 'services/points_mall_service.dart';
 import 'services/presence_service.dart';
 import 'services/session_guard.dart';
-import 'services/study_catalog_service.dart';
 import 'services/study_progress_service.dart';
-import 'services/teacher_homework_service.dart';
-import 'services/teacher_review_service.dart';
 import 'theme/app_theme.dart';
-import 'utils/signed_url_cache.dart';
 import 'widgets/app_toast.dart';
 import 'widgets/app_update_dialog.dart';
 
@@ -93,12 +90,7 @@ class _AuthGateState extends State<AuthGate> {
   }
 
   void _resetAccountScopedCaches() {
-    PointsMallService.instance.resetLocalState();
-    FavoriteWordsService.instance.resetLocalState();
-    StudyCatalogService.instance.resetLocalState();
-    TeacherHomeworkService.instance.resetLocalState();
-    TeacherReviewService.instance.resetLocalState();
-    SignedUrlCache.clear();
+    leaveAccountLocalState();
   }
 
   Future<void> _disconnectGameSocket() async {
@@ -127,6 +119,7 @@ class _AuthGateState extends State<AuthGate> {
     // 只读本地，尽快出登录页 / 首页；网络刷新放到后台。
     final session = await _auth.restoreSession();
     if (!mounted) return;
+    if (session != null) enterAccountLocalState(session);
     setState(() {
       _session = session;
       _booting = false;
@@ -174,6 +167,7 @@ class _AuthGateState extends State<AuthGate> {
   }
 
   Future<void> _onLoggedIn(UserSession session) async {
+    enterAccountLocalState(session);
     PointsMallService.instance.syncBalanceFromServer(session.points);
     if (session.role == UserRole.student) {
       await PointsMallService.instance.refreshFromServer();

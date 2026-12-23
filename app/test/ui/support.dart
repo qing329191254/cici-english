@@ -556,8 +556,21 @@ Future<void> tapLinkedText(WidgetTester tester, String label) async {
   }
 }
 
+/// 名册里的名字；`find.text` 会连搜索框里输入的同名文字一起匹配。
+Finder rosterName(String nickname) =>
+    find.byWidgetPredicate((w) => w is Text && w.data == nickname);
+
+/// 名册是懒加载列表，测试学生多了目标可能不在首屏；像老师一样先搜昵称。
+Future<void> searchRoster(WidgetTester tester, String nickname) async {
+  final field = find.widgetWithText(TextField, '搜索昵称 / 手机号');
+  await pumpUntil(tester, field);
+  await tester.enterText(field.first, nickname);
+  await tester.pump(const Duration(milliseconds: 400));
+  await pumpUntil(tester, rosterName(nickname));
+}
+
 Finder adjustPointsForStudent(WidgetTester tester, String nickname) {
-  final names = find.text(nickname);
+  final names = rosterName(nickname);
   expect(names, findsWidgets, reason: '名册里找不到 $nickname');
   final nameY = tester.getCenter(names.first).dy;
   final buttons = find.byTooltip('发放积分');
@@ -579,8 +592,8 @@ Future<void> tapAdjustPointsForStudent(
   WidgetTester tester,
   String nickname,
 ) async {
-  await pumpUntil(tester, find.text(nickname));
-  await scrollTo(tester, find.text(nickname));
+  await pumpUntil(tester, rosterName(nickname));
+  await scrollTo(tester, rosterName(nickname));
   final button = adjustPointsForStudent(tester, nickname);
   await tapVisible(tester, button);
 }

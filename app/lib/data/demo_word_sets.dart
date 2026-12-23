@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/account_scope.dart';
 import 'demo_words.dart';
 import 'homework_modes.dart';
 
@@ -142,23 +143,43 @@ const _prefsKeyLastWordSet = 'last_played_word_set_id';
 const _prefsKeyByGamePrefix = 'last_played_word_set_by_game_';
 
 var _wordSetMemoryHydrated = false;
+String? _wordSetMemoryOwner;
 
 String? lastWordSetIdForGame(String gameKey) =>
     lastPlayedWordSetIdByGame[gameKey];
 
-/// 从本地磁盘灌入上次选中的词集（可重复调用，只会真正读盘一次）。
+/// 退出或换号时清掉上一个账号记住的词集。
+void resetWordSetMemory() {
+  lastPlayedWordSetId = null;
+  lastPlayedWordSetIdByGame.clear();
+  _wordSetMemoryHydrated = false;
+  _wordSetMemoryOwner = null;
+}
+
+/// 从本地磁盘灌入当前账号上次选中的词集（同一账号只真正读盘一次）。
 Future<void> ensureWordSetMemoryLoaded() async {
-  if (_wordSetMemoryHydrated) return;
+  final owner = AccountScope.owner;
+  if (_wordSetMemoryHydrated && _wordSetMemoryOwner == owner) return;
+  resetWordSetMemory();
   _wordSetMemoryHydrated = true;
+  _wordSetMemoryOwner = owner;
   try {
     final prefs = await SharedPreferences.getInstance();
-    final global = prefs.getString(_prefsKeyLastWordSet);
+    await AccountScope.dropLegacy(
+      prefs,
+      const [_prefsKeyLastWordSet],
+      keyPrefix: _prefsKeyByGamePrefix,
+    );
+    final global = prefs.getString(
+      AccountScope.keyFor(_prefsKeyLastWordSet, owner),
+    );
     if (global != null && global.isNotEmpty) {
       lastPlayedWordSetId = global;
     }
+    final byGamePrefix = AccountScope.keyFor(_prefsKeyByGamePrefix, owner);
     for (final key in prefs.getKeys()) {
-      if (!key.startsWith(_prefsKeyByGamePrefix)) continue;
-      final gameKey = key.substring(_prefsKeyByGamePrefix.length);
+      if (!key.startsWith(byGamePrefix)) continue;
+      final gameKey = key.substring(byGamePrefix.length);
       final id = prefs.getString(key);
       if (gameKey.isEmpty || id == null || id.isEmpty) continue;
       lastPlayedWordSetIdByGame[gameKey] = id;
@@ -171,10 +192,12 @@ Future<void> ensureWordSetMemoryLoaded() async {
 Future<void> rememberWordSetForGame(String gameKey, String wordSetId) async {
   lastPlayedWordSetIdByGame[gameKey] = wordSetId;
   lastPlayedWordSetId = wordSetId;
+  final byGameKey = AccountScope.key('$_prefsKeyByGamePrefix$gameKey');
+  final lastKey = AccountScope.key(_prefsKeyLastWordSet);
   try {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('$_prefsKeyByGamePrefix$gameKey', wordSetId);
-    await prefs.setString(_prefsKeyLastWordSet, wordSetId);
+    await prefs.setString(byGameKey, wordSetId);
+    await prefs.setString(lastKey, wordSetId);
   } catch (_) {}
 }
 

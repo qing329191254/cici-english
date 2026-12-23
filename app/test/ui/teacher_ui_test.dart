@@ -148,8 +148,7 @@ void main() {
     await pumpUntil(tester, find.text('历史批次'));
 
     await openTab(tester, '用户');
-    await pumpUntil(tester, find.text('搜索昵称 / 手机号'));
-    await pumpUntil(tester, find.text(studentNickname));
+    await searchRoster(tester, studentNickname);
     expect(find.textContaining('全员'), findsWidgets);
     expect(find.text('全部'), findsWidgets);
     expect(find.text('空闲'), findsWidgets);
@@ -175,7 +174,7 @@ void main() {
     await tapVisible(tester, find.text('空闲'));
     await tester.pump(const Duration(milliseconds: 300));
     await tapVisible(tester, find.text('全部'));
-    await pumpUntil(tester, find.text(studentNickname));
+    await searchRoster(tester, studentNickname);
 
     await tester.tap(find.byTooltip('新建分组'));
     await pumpUntil(tester, find.text('新建分组'));

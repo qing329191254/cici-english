@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'account_scope.dart';
 import 'study_api_service.dart';
 
 /// 本地学习进度；跟读分异步上报服务端供口语报告汇总。
@@ -78,6 +79,14 @@ class StudyProgressService {
   static const _speakEventsKey = 'cici_study_speak_events_v1';
   static const _maxSpeakEvents = 200;
 
+  static const _legacyKeys = [
+    _recentKey,
+    _ratingsKey,
+    _speakScoresKey,
+    _wrongCountsKey,
+    _speakEventsKey,
+  ];
+
   final Map<String, Map<String, CardFamiliarity>> _bySet = {};
   final Map<String, int> _speakScores = {};
   final Map<String, int> _wrongCounts = {};
@@ -87,6 +96,12 @@ class StudyProgressService {
   var _ready = false;
   Future<void>? _boot;
   Future<void>? _persistProgressJob;
+  /// 内存里这份数据属于哪个账号；写盘只写回这个账号。
+  String? _loadedOwner;
+  /// 每次清空 +1，换号前排队的写盘作废。
+  var _generation = 0;
+
+  String _key(String base) => AccountScope.keyFor(base, _loadedOwner);
 
   bool get isReady => _ready;
   bool get hasRecentSets => _recentSetIds.isNotEmpty;
@@ -94,68 +109,106 @@ class StudyProgressService {
   int get recentPreviewCount => _recentSetIds.take(3).length;
   List<String> get recentSetIds => List.unmodifiable(_recentSetIds);
 
+  /// 换号后再调用会丢掉上一个账号的内存数据，改读当前账号。
   Future<void> ensureReady() async {
-    if (_ready) return;
-    if (_boot != null) return _boot!;
-    _boot = _load();
-    try {
-      await _boot;
-    } finally {
-      _boot = null;
+    while (true) {
+      final owner = AccountScope.owner;
+      if (_ready && _loadedOwner == owner) return;
+      final pending = _boot;
+      if (pending != null) {
+        await pending;
+        continue;
+      }
+      if (_ready) resetLocalState();
+      final boot = _load(owner);
+      _boot = boot;
+      try {
+        await boot;
+      } finally {
+        if (identical(_boot, boot)) _boot = null;
+      }
     }
   }
 
-  Future<void> _load() async {
+  /// 退出或换号时清空内存；磁盘上各账号的数据保留。
+  void resetLocalState() {
+    _generation++;
+    _bySet.clear();
+    _speakScores.clear();
+    _wrongCounts.clear();
+    _recentSetIds.clear();
+    _speakEvents.clear();
+    _ready = false;
+    _loadedOwner = null;
+  }
+
+  Future<void> _load(String? owner) async {
+    final generation = _generation;
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getStringList(_recentKey) ?? const <String>[];
+    await AccountScope.dropLegacy(prefs, _legacyKeys);
+    if (generation != _generation) return;
+    String? read(String base) => prefs.getString(AccountScope.keyFor(base, owner));
+
+    final raw = prefs.getStringList(AccountScope.keyFor(_recentKey, owner)) ??
+        const <String>[];
     _recentSetIds
       ..clear()
       ..addAll(raw.map((e) => e.trim()).where((e) => e.isNotEmpty));
 
     _bySet
       ..clear()
-      ..addAll(_decodeRatings(prefs.getString(_ratingsKey)));
+      ..addAll(_decodeRatings(read(_ratingsKey)));
     _speakScores
       ..clear()
-      ..addAll(_decodeIntMap(prefs.getString(_speakScoresKey)));
+      ..addAll(_decodeIntMap(read(_speakScoresKey)));
     _wrongCounts
       ..clear()
-      ..addAll(_decodeIntMap(prefs.getString(_wrongCountsKey)));
+      ..addAll(_decodeIntMap(read(_wrongCountsKey)));
     _speakEvents
       ..clear()
-      ..addAll(_decodeSpeakEvents(prefs.getString(_speakEventsKey)));
+      ..addAll(_decodeSpeakEvents(read(_speakEventsKey)));
 
+    _loadedOwner = owner;
     _ready = true;
   }
 
   Future<void> _persistRecent() async {
+    final key = _key(_recentKey);
+    final ids = List<String>.from(_recentSetIds);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_recentKey, List<String>.from(_recentSetIds));
+    await prefs.setStringList(key, ids);
   }
 
   void _schedulePersistProgress() {
-    _persistProgressJob ??= _flushProgress().whenComplete(() {
+    _persistProgressJob ??= _flushProgress(_generation).whenComplete(() {
       _persistProgressJob = null;
     });
   }
 
-  Future<void> _flushProgress() async {
+  Future<void> _flushProgress(int generation) async {
     // 合并同帧多次写入，避免卡顿。
     await Future<void>.delayed(Duration.zero);
+    if (generation != _generation) return;
+    final ratingsKey = _key(_ratingsKey);
+    final speakScoresKey = _key(_speakScoresKey);
+    final wrongCountsKey = _key(_wrongCountsKey);
+    final speakEventsKey = _key(_speakEventsKey);
+    final ratings = jsonEncode(_encodeRatings(_bySet));
+    final speakScores = jsonEncode(_speakScores);
+    final wrongCounts = jsonEncode(_wrongCounts);
+    final speakEvents = jsonEncode(_speakEvents.map((e) => e.toJson()).toList());
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_ratingsKey, jsonEncode(_encodeRatings(_bySet)));
-    await prefs.setString(_speakScoresKey, jsonEncode(_speakScores));
-    await prefs.setString(_wrongCountsKey, jsonEncode(_wrongCounts));
-    await prefs.setString(
-      _speakEventsKey,
-      jsonEncode(_speakEvents.map((e) => e.toJson()).toList()),
-    );
+    await prefs.setString(ratingsKey, ratings);
+    await prefs.setString(speakScoresKey, speakScores);
+    await prefs.setString(wrongCountsKey, wrongCounts);
+    await prefs.setString(speakEventsKey, speakEvents);
   }
 
   Future<void> clearRecent() async {
+    final key = _key(_recentKey);
     _recentSetIds.clear();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_recentKey);
+    await prefs.remove(key);
   }
 
   Map<String, CardFamiliarity> ratingsFor(String wordSetId) =>

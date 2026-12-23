@@ -24,10 +24,10 @@ cd server
 ```powershell
 cd app
 flutter pub get
-flutter test test/widget_test.dart test/ui --concurrency=1 --dart-define=API_BASE_URL=http://127.0.0.1:8000
+flutter test test/widget_test.dart test/account_local_state_test.dart test/ui --concurrency=1 --dart-define=API_BASE_URL=http://127.0.0.1:8000
+```
 
 交付级覆盖表见 [`DELIVERY_COVERAGE.md`](DELIVERY_COVERAGE.md)。接口并发、游戏 WebSocket、导入/媒体失败路径在 `server/tests/test_delivery_*.py`。
-```
 
 本机如果只有 Windows / Chrome / Edge，没有 Android 模拟器，就用上面的 `flutter test`。有真机或模拟器时，这套用例仍然打本地 API，不登生产号。
 
@@ -40,7 +40,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Windows 本机已装 Chrome 时，e2e 会优先用本机 Chrome。后台 e2e 会拉起本地隔离 API，并在 `http://127.0.0.1:5174` 单独启动 Vite，强制 `VITE_API_BASE_URL=http://127.0.0.1:8000`。不要复用本机已经开着、且 `.env` 指向生产的 `5173` 开发服务。种子账号：`admin` / `admin123`，学生 `1001`，老师 `2001`，密码 `123456`。这些号只用于本地隔离库。后台登录校验里的学生/老师号也只打本地隔离库。
+Windows 本机已装 Chrome 时，e2e 会优先用本机 Chrome。后台 e2e 会拉起本地隔离 API，并在 `http://127.0.0.1:5174` 单独启动 Vite，强制 `VITE_API_BASE_URL=http://127.0.0.1:8000`。不要复用本机已经开着、且 `.env` 指向生产的 `5173` 开发服务。种子账号：`admin` / `admin123`，学生 `1001`，老师 `2001`，密码 `123456`。这些号只用于本地隔离库：隔离 API 和 pytest 会设 `SEED_DEMO_ACCOUNTS=true`，生产默认 `false`，启动时不建 1001/2001 和演示数据。后台登录校验里的学生/老师号也只打本地隔离库。
 
 ## 覆盖范围
 
@@ -50,6 +50,7 @@ App：
 - 学生：学习首页真实作业/教材、作业 Hub、全部复习模式、内容预览、卡片学习、跟读、交作业确认取消
 - 学生：更多作业搜索/筛选、教材目录、单元系统学习、薄弱词本、收藏词本搜索
 - 学生：对话入口、自由对话、词集聊、话题列表并进入会话、场景列表、最近练习
+- 换账号：同一台设备退出再登另一个学生，看不到上一个人的最近练习；换回来仍在。学习进度、错词、最近词集、聊天记录的本地隔离另有 `test/account_local_state_test.dart`
 - 学生：两款游戏大厅、词集选择、组队房间；闭环用例会真正开局，Matchy 配完看到「配对完成」，星词突击等到「时间到」
 - 闭环：学生交作业后老师详情「已完成」；兑换后积分减少且「我的兑换」出现待发放；老师布置作业后学生首页可见；老师发积分后学生余额和流水同步
 - 学生：个人资料/改昵称成功回写、改班级取消、作业筛选、积分明细须看到种子流水和余额、学习记录搜索、口语报告、反馈提交成功提示

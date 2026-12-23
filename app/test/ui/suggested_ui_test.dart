@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:cici_english_app/config/app_info.dart';
+import 'package:cici_english_app/widgets/word_tap_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -599,6 +600,56 @@ void main() {
     expect(find.text('开始学习'), findsOneWidget);
   });
 
+  testWidgets('同一台设备换账号后看不到上一个人的最近练习，换回来仍在', (tester) async {
+    final other = await apiCreateStudent(nickname: '换号学生');
+    final sentence =
+        'cici-switch-${DateTime.now().millisecondsSinceEpoch % 1000000}';
+
+    await loginAsStudent(tester);
+    await openTab(tester, '对话');
+    await pumpUntil(tester, find.text('自由对话'));
+    await tapVisible(tester, find.text('自由对话'));
+    await pumpUntil(tester, find.text('发送'));
+    await sendChatLine(tester, sentence);
+    await goBack(tester);
+    await pumpUntil(tester, find.text('自由对话'));
+    await openRecentPractice(tester);
+    await pumpUntil(tester, find.textContaining(sentence));
+    await dismissModal(tester);
+    await pumpUntilGone(tester, find.textContaining('本地最多保留'));
+
+    await logoutFromMine(tester);
+    await loginFromCurrentPage(
+      tester,
+      username: other['username'] as String,
+      password: other['password'] as String,
+    );
+    await pumpUntil(tester, find.text('我的'));
+    await openTab(tester, '对话');
+    await pumpUntil(tester, find.text('自由对话'));
+    await openRecentPractice(tester);
+    await pumpUntil(tester, find.textContaining('还没有练习记录'));
+    expect(
+      find.textContaining(sentence),
+      findsNothing,
+      reason: '换号后不应看到上一个账号的对话记录',
+    );
+    await dismissModal(tester);
+    await pumpUntilGone(tester, find.textContaining('本地最多保留'));
+
+    await logoutFromMine(tester);
+    await loginFromCurrentPage(
+      tester,
+      username: studentUser,
+      password: demoPassword,
+    );
+    await pumpUntil(tester, find.text('我的'));
+    await openTab(tester, '对话');
+    await pumpUntil(tester, find.text('自由对话'));
+    await openRecentPractice(tester);
+    await pumpUntil(tester, find.textContaining(sentence));
+  }, timeout: const Timeout(Duration(minutes: 4)));
+
   testWidgets('卡片学习展示种子词音标并可点示范音', (tester) async {
     await loginAsStudent(tester);
     if (hasFinder(find.textContaining('鲁科版七上 · Unit 2'))) {
@@ -695,6 +746,43 @@ Future<void> loginFromCurrentPage(
   }
   await tester.tap(find.text('开始学习'));
   await tester.pump();
+}
+
+/// 输入框里的字也会被 find.text 找到，所以要等输入框清空、对话里出现这句才算发出。
+Future<void> sendChatLine(WidgetTester tester, String sent) async {
+  final bubble = find.byWidgetPredicate(
+    (widget) =>
+        (widget is WordTapText && widget.text == sent) ||
+        (widget is Text && widget.data == sent),
+  );
+  final deadline = DateTime.now().add(const Duration(seconds: 30));
+  var typed = false;
+  while (DateTime.now().isBefore(deadline)) {
+    final fields = find.byType(TextField).hitTestable();
+    final fieldText = fields.evaluate().isEmpty
+        ? ''
+        : tester.widget<TextField>(fields.last).controller?.text ?? '';
+    if (typed && fieldText.isEmpty && bubble.evaluate().isNotEmpty) return;
+    if (fields.evaluate().isNotEmpty && fieldText != sent && !typed) {
+      await tester.enterText(fields.last, sent);
+      tester.testTextInput.hide();
+      await tester.pump();
+      typed = true;
+    }
+    final send = find.widgetWithText(FilledButton, '发送').hitTestable();
+    if (typed && fieldText.isNotEmpty && send.evaluate().isNotEmpty) {
+      await tester.tap(send.last);
+      await tester.pump();
+    }
+    await pumpCycle(tester);
+  }
+  fail('发送「$sent」后没有出现在对话里。当前可见文字: ${visibleTexts()}');
+}
+
+Future<void> openRecentPractice(WidgetTester tester) async {
+  await scrollTo(tester, find.text('最近练习'));
+  await tapVisible(tester, find.text('最近练习'));
+  await pumpUntil(tester, find.textContaining('本地最多保留'));
 }
 
 Future<Map<String, dynamic>> httpVersionCheck(String current) async {

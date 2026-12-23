@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
 import '../models/avatar_preset.dart';
 import '../models/user_session.dart';
+import 'account_scope.dart';
 import 'api_http.dart';
 import 'session_guard.dart';
 
@@ -508,6 +509,8 @@ class AuthService {
       throw AuthException(SessionGuard.messageForDetail(parseApiDetail(response)));
     }
     if (response.statusCode >= 200 && response.statusCode < 300) {
+      final owner = AccountScope.owner;
+      if (owner != null) await AccountScope.purge(owner);
       await logout();
       return;
     }

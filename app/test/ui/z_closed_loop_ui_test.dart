@@ -273,7 +273,7 @@ void main() {
 
     await loginAsTeacher(tester);
     await openTab(tester, '用户');
-    await pumpUntil(tester, find.text(studentNickname));
+    await searchRoster(tester, studentNickname);
     await tapAdjustPointsForStudent(tester, studentNickname);
     await pumpUntil(tester, find.textContaining('发积分'));
     final dialogFields = find.descendant(

@@ -2,18 +2,23 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 本地练习对话：留下最近几场；给模型的上下文另在聊天页截断，不依赖本存储。
+import 'account_scope.dart';
+
+/// 本地练习对话：按账号留下最近几场；给模型的上下文另在聊天页截断，不依赖本存储。
 class PracticeChatHistoryStore {
   PracticeChatHistoryStore._();
   static final PracticeChatHistoryStore instance = PracticeChatHistoryStore._();
 
-  static const _prefsKey = 'practice_chat_sessions_v1';
+  static const _baseKey = 'practice_chat_sessions_v1';
   static const maxSessions = 20;
   /// 发给模型时最多带最近多少条消息（含开场）
   static const contextMessageLimit = 16;
 
+  String get _prefsKey => AccountScope.key(_baseKey);
+
   Future<List<PracticeChatSessionRecord>> list() async {
     final prefs = await SharedPreferences.getInstance();
+    await AccountScope.dropLegacy(prefs, const [_baseKey]);
     final raw = prefs.getString(_prefsKey);
     if (raw == null || raw.isEmpty) return const [];
     try {
@@ -41,6 +46,7 @@ class PracticeChatHistoryStore {
   Future<void> upsert(PracticeChatSessionRecord session) async {
     // 开场白也要落盘，否则退出再进会丢「当前这场」
     if (session.messages.isEmpty) return;
+    final key = _prefsKey;
     final prefs = await SharedPreferences.getInstance();
     final current = await list();
     final next = <PracticeChatSessionRecord>[
@@ -51,7 +57,7 @@ class PracticeChatHistoryStore {
       next.removeRange(maxSessions, next.length);
     }
     await prefs.setString(
-      _prefsKey,
+      key,
       jsonEncode(next.map((e) => e.toJson()).toList()),
     );
   }
@@ -79,18 +85,20 @@ class PracticeChatHistoryStore {
   }
 
   Future<void> remove(String id) async {
+    final key = _prefsKey;
     final prefs = await SharedPreferences.getInstance();
     final current = await list();
     final next = current.where((s) => s.id != id).toList();
     await prefs.setString(
-      _prefsKey,
+      key,
       jsonEncode(next.map((e) => e.toJson()).toList()),
     );
   }
 
   Future<void> clear() async {
+    final key = _prefsKey;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_prefsKey);
+    await prefs.remove(key);
   }
 }
 
