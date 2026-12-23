@@ -19,7 +19,7 @@
 | 上传与媒体 | 适用 | 头像、礼品图、作业录音、签名媒体 URL | `server/tests/test_delivery_media.py` |
 | 导入导出 | 适用 | 运营后台教材导入；老师词集无文件导入 | `server/tests/test_delivery_import.py`、后台导入闭环 |
 | 实时通道与对局 | 适用 | `/ws/games` 房间制 Matchy / 星词突击 | `server/tests/test_delivery_games.py`、App `z_closed_loop_ui_test.dart` |
-| 第三方云能力 | 适用 | TTS / 口语评测 / 大模型 / ASR / OSS；未配置须失败关闭；CI 没有密钥，真实可用靠部署后自检 | `test_delivery_gaps.py`、`test_delivery_media.py`；部署后 `server/scripts/selfcheck_third_party.py`（`deploy/update.sh` 健康检查后执行，已配置却调不通则发版标红） |
+| 第三方云能力 | 适用 | TTS / 口语评测 / 大模型 / ASR / OSS；未配置须失败关闭；CI 没有密钥，真实可用靠部署后自检 | `test_delivery_gaps.py`、`test_delivery_media.py`；部署后 `server/scripts/selfcheck_third_party.py`（Deploy ECS 在后端、后台、nginx 全部更新完后的最后一步执行，已配置却调不通则发版标红） |
 | 本地存储与换账号 | 适用 | 同一台设备会换学生号；学习进度、错词、最近词集、聊天记录存在本机 | App `account_local_state_test.dart`、`suggested_ui_test.dart`「同一台设备换账号后看不到上一个人的最近练习，换回来仍在」 |
 | 生产种子与测试数据 | 适用 | 1001/2001 及其作业、词集、流水只给本地和测试用；生产启动不得自动创建 | `server/tests/test_delivery_seed.py`（`SEED_DEMO_ACCOUNTS` 关闭时只有管理员，重复启动不新增） |
 | 数据升级 | 适用 | 老版本 App 本机存的是不分账号的进度和聊天 | `account_local_state_test.dart`：旧全局键升级后直接丢弃，不归给当前登录的人 |

@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import (
@@ -12,6 +12,7 @@ from app.db.models import (
     PracticeSettings,
     PracticeTopic,
 )
+from app.db.seed_once import claim_first_seed
 from app.services.volc_llm import DEFAULT_SYSTEM
 
 CATEGORY_ORDER = (
@@ -66,10 +67,7 @@ async def ensure_practice_seed(session: AsyncSession) -> None:
             )
         )
 
-    cat_count = (
-        await session.execute(select(func.count()).select_from(PracticeCategory))
-    ).scalar_one()
-    if int(cat_count or 0) > 0:
+    if not await claim_first_seed(session, "practice_content", PracticeCategory):
         await session.commit()
         return
 

@@ -70,6 +70,64 @@ async def test_no_admin_is_created_without_configured_password(
         await init_module.engine.dispose()
 
 
+async def test_deleted_builtin_content_does_not_come_back_on_restart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sqlalchemy import delete
+
+    from app.db.models import (
+        MallGift,
+        PracticeCategory,
+        PracticeTopic,
+        Textbook,
+        TextbookUnit,
+        WordEntry,
+    )
+
+    async def counts(factory: async_sessionmaker[AsyncSession]) -> tuple[int, ...]:
+        async with factory() as session:
+            out = []
+            for model in (Textbook, MallGift, PracticeCategory, PracticeTopic):
+                out.append(
+                    int(
+                        (
+                            await session.execute(select(func.count()).select_from(model))
+                        ).scalar_one()
+                    )
+                )
+            return tuple(out)
+
+    factory = await _init_isolated(tmp_path / "builtin.db", monkeypatch, seed=False)
+    try:
+        books, gifts, cats, topics = await counts(factory)
+        assert books > 0 and gifts > 0 and cats > 0 and topics > 0
+
+        # 升级前就在跑的库：已有内置内容但还没有播种记录，重启只补记录、不重复写入
+        from app.db.models import SeedRecord
+
+        async with factory() as session:
+            await session.execute(delete(SeedRecord))
+            await session.commit()
+        await init_module.init_db()
+        assert await counts(factory) == (books, gifts, cats, topics)
+
+        async with factory() as session:
+            # 与后台删除接口一致，逐层删掉子表
+            await session.execute(delete(PracticeTopic))
+            await session.execute(delete(PracticeCategory))
+            await session.execute(delete(WordEntry))
+            await session.execute(delete(TextbookUnit))
+            await session.execute(delete(Textbook))
+            await session.execute(delete(MallGift))
+            await session.commit()
+        assert await counts(factory) == (0, 0, 0, 0)
+
+        await init_module.init_db()
+        assert await counts(factory) == (0, 0, 0, 0)
+    finally:
+        await init_module.engine.dispose()
+
+
 async def test_demo_seed_switch_creates_test_accounts_for_local_and_tests(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

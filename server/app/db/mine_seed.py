@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -20,6 +20,7 @@ from app.db.models import (
     WordEntry,
     WordEntryKind,
 )
+from app.db.seed_once import claim_first_seed
 
 _BASE_WORDS: list[dict] = [
     {
@@ -150,8 +151,7 @@ def _add_entries(session: AsyncSession, unit_id: int, items: list[dict]) -> None
 
 
 async def ensure_textbook_seed(session: AsyncSession) -> None:
-    count = (await session.execute(select(func.count()).select_from(Textbook))).scalar_one()
-    if int(count or 0) > 0:
+    if not await claim_first_seed(session, "textbooks", Textbook):
         return
 
     luke = Textbook(
@@ -281,8 +281,7 @@ _GIFTS = [
 
 
 async def ensure_mall_seed(session: AsyncSession) -> None:
-    count = (await session.execute(select(func.count()).select_from(MallGift))).scalar_one()
-    if int(count or 0) > 0:
+    if not await claim_first_seed(session, "mall_gifts", MallGift):
         return
     for slug, title, cost, kind, desc, stock, sort_order in _GIFTS:
         session.add(

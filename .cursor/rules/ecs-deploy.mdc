@@ -42,7 +42,8 @@ alwaysApply: true
 - 测试学生：`1001` / `123456`
 - 测试老师：`2001` / `123456`
 - 1001/2001 及其演示作业、词集、流水只在 `SEED_DEMO_ACCOUNTS=true` 时自动创建（本地隔离 API、pytest）。生产默认 `false`，已存在的号不会被删
-- 每次发版 `deploy/update.sh` 在健康检查后跑 `server/scripts/selfcheck_third_party.py`，已配置的 OSS / 大模型 / TTS / ASR / 口语评测调不通会让发版失败
+- 每次发版在后端、后台、nginx 全部更新完后，Deploy ECS 最后一步跑 `server/scripts/selfcheck_third_party.py`，已配置的 OSS / 大模型 / TTS / ASR / 口语评测调不通会让发版失败（`deploy/update.sh` 只负责重启和健康检查）
+- 内置教材、礼品、对话话题只在首次启动写入一次（`seed_records` 表）；运营删光后重启不会再补回
 
 ## 对象存储 OSS
 

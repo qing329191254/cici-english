@@ -23,5 +23,5 @@ if [ "$ok" -ne 1 ]; then
 fi
 curl -fsS http://127.0.0.1/api/v1/health || curl -fsS http://127.0.0.1:8000/api/v1/health
 echo
-# 健康检查只说明进程活着；第三方云服务是否真的可用另行自检，失败让发版标红。
-python scripts/selfcheck_third_party.py
+# 第三方自检不在这里跑：要等后台页面和 nginx 也都更新完，由 Deploy ECS 最后一步执行
+# server/scripts/selfcheck_third_party.py，免得自检失败时线上停在「后端新、后台旧」。

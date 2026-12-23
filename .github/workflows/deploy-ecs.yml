@@ -7,7 +7,7 @@
 #
 # 说明：由 GitHub Actions 打包后 SCP 上传（ECS 无需访问 GitHub，适合国内网络）。
 # 按变更路径分流：只改 admin 时跳过服务端打包；只改 server/website/deploy 时跳过 admin build。
-# 有后端变更时先跑 pytest，不过就不部署。ECS 上 update.sh 健康检查后还会跑第三方自检。
+# 有后端变更时先跑 pytest，不过就不部署。后端、后台、nginx 全部更新完后，最后跑第三方自检。
 
 name: Deploy ECS
 
@@ -172,3 +172,18 @@ jobs:
             echo
             test -f /opt/cici-english/admin/index.html
             echo "deploy ok"
+
+      # 放在最后：失败时线上各部分都已是同一版，只需修好第三方配置后重跑。
+      - name: Third-party self check
+        if: steps.targets.outputs.backend == 'true'
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.ECS_HOST }}
+          username: ${{ secrets.ECS_USER }}
+          key: ${{ secrets.ECS_SSH_PRIVATE_KEY }}
+          script_stop: true
+          command_timeout: 10m
+          script: |
+            set -euo pipefail
+            cd /opt/cici-english/server
+            .venv/bin/python scripts/selfcheck_third_party.py

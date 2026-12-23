@@ -637,3 +637,15 @@ class AppReleaseConfig(Base):
         server_default=func.now(),
         onupdate=func.now(),
     )
+
+
+class SeedRecord(Base):
+    """内置内容只在首次启动写入一次；运营删光后重启不再补回。"""
+
+    __tablename__ = "seed_records"
+
+    name: Mapped[str] = mapped_column(String(64), primary_key=True)
+    applied_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+    )
