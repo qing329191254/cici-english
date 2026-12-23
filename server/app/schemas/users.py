@@ -10,6 +10,12 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class ResetPasswordRequest(BaseModel):
+    """运营重置密码：新密码由后台页面生成或填写，服务端不带默认值。"""
+
+    password: str = Field(min_length=4, max_length=128)
+
+
 class ChangePasswordRequest(BaseModel):
     old_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=4, max_length=128)

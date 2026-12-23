@@ -38,7 +38,7 @@ alwaysApply: true
 
 ## 账号（部署种子）
 
-- 运营：`admin` / `admin123`（上线后应修改）
+- 运营：`admin`，生产密码禁止写进仓库（代码无默认值，`ADMIN_PASSWORD` 只放服务器 `.env`）
 - 测试学生：`1001` / `123456`
 - 测试老师：`2001` / `123456`
 - 1001/2001 及其演示作业、词集、流水只在 `SEED_DEMO_ACCOUNTS=true` 时自动创建（本地隔离 API、pytest）。生产默认 `false`，已存在的号不会被删

@@ -1,6 +1,30 @@
 from httpx import AsyncClient
 
-from tests.helpers import API, auth_headers, login
+from tests.helpers import API, auth_headers, create_user, login
+
+
+async def test_reset_password_needs_explicit_password_and_user_can_change_it(
+    client: AsyncClient,
+) -> None:
+    student = await create_user(client)
+    admin = await login(client, "admin", password="test-only-pass")
+    url = f"{API}/admin/users/{student['id']}/reset-password"
+    headers = auth_headers(admin["access_token"])
+
+    missing = await client.post(url, headers=headers)
+    assert missing.status_code == 422
+
+    reset = await client.post(url, headers=headers, json={"password": "k7m2p9qx"})
+    assert reset.status_code == 200, reset.text
+    session = await login(client, student["username"], password="k7m2p9qx")
+
+    changed = await client.post(
+        f"{API}/auth/change-password",
+        headers=auth_headers(session["access_token"]),
+        json={"old_password": "k7m2p9qx", "new_password": "mine2468"},
+    )
+    assert changed.status_code == 200, changed.text
+    await login(client, student["username"], password="mine2468")
 
 
 async def test_login_success(client: AsyncClient) -> None:
@@ -49,8 +73,8 @@ async def test_single_device_login_invalidates_old_token(client: AsyncClient) ->
 
 
 async def test_admin_login_does_not_kick_previous_session(client: AsyncClient) -> None:
-    first = await login(client, "admin", password="admin123")
-    second = await login(client, "admin", password="admin123")
+    first = await login(client, "admin", password="test-only-pass")
+    second = await login(client, "admin", password="test-only-pass")
 
     old_resp = await client.get(
         f"{API}/auth/me",

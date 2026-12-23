@@ -56,7 +56,7 @@ async def test_gift_icon_upload_requires_admin(client: AsyncClient) -> None:
     student = await login(client, "1001")
     gifts = await client.get(
         f"{API}/admin/mall/gifts",
-        headers=auth_headers((await login(client, "admin", password="admin123"))["access_token"]),
+        headers=auth_headers((await login(client, "admin", password="test-only-pass"))["access_token"]),
     )
     gift_id = gifts.json()[0]["id"]
     resp = await client.post(

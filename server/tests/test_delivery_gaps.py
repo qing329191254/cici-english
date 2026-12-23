@@ -37,7 +37,7 @@ async def test_student_lists_seed_textbooks_from_api(client: AsyncClient) -> Non
 
 
 async def test_admin_creates_account_and_disabled_login_fails(client: AsyncClient) -> None:
-    admin = await login(client, "admin", password="admin123")
+    admin = await login(client, "admin", password="test-only-pass")
     headers = auth_headers(admin["access_token"])
     created = await client.post(
         f"{API}/admin/users",
@@ -270,7 +270,7 @@ async def test_games_practice_and_cloud_ai_fail_closed_when_unconfigured(
 
 async def test_feedback_submit_visible_to_admin(client: AsyncClient) -> None:
     student = await login(client, "1001")
-    admin = await login(client, "admin", password="admin123")
+    admin = await login(client, "admin", password="test-only-pass")
     created = await client.post(
         f"{API}/feedback",
         headers=auth_headers(student["access_token"]),

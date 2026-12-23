@@ -32,7 +32,7 @@ def unique_username(prefix: str = "1998") -> str:
 
 
 async def admin_login(client: AsyncClient) -> dict[str, Any]:
-    return await login(client, "admin", password="admin123")
+    return await login(client, "admin", password="test-only-pass")
 
 
 async def create_user(

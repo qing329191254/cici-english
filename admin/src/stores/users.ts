@@ -122,7 +122,7 @@ export const useUsersStore = defineStore('users', () => {
     else users.value = [mapped, ...users.value]
   }
 
-  async function resetPassword(id: number, password = '123456') {
+  async function resetPassword(id: number, password: string) {
     await resetUserPassword(token(), id, password)
   }
 

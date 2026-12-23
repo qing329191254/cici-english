@@ -10,7 +10,7 @@ async function apiLogin(request: { post: Function }, username: string, password:
 
 test('学生兑换后后台能看到待发放并标记已发放', async ({ page, request }) => {
   const giftTitle = uniqueLabel('闭环礼品')
-  const admin = await apiLogin(request, 'admin', 'admin123')
+  const admin = await apiLogin(request, 'admin', 'test-only-pass')
   const created = await request.post('http://127.0.0.1:8000/api/v1/admin/mall/gifts', {
     headers: { Authorization: `Bearer ${admin.access_token}` },
     data: { title: giftTitle, cost: 10, stock: 2, enabled: true },
@@ -87,7 +87,7 @@ test('后台导入教材后学生接口能读到，坏文件不会新建教材',
   expect(ens).toContain('closedloopapple')
   expect(ens).toContain('closedloopbook')
 
-  const admin = await apiLogin(request, 'admin', 'admin123')
+  const admin = await apiLogin(request, 'admin', 'test-only-pass')
   const before = await request.get('http://127.0.0.1:8000/api/v1/admin/books', {
     headers: { Authorization: `Bearer ${admin.access_token}` },
   })

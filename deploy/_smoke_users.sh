@@ -2,7 +2,7 @@
 set -euo pipefail
 TOKEN=$(curl -fsS -X POST http://127.0.0.1:8000/api/v1/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"admin123"}' \
+  -d "{\"username\":\"admin\",\"password\":\"${ADMIN_PASSWORD:?请先设置 ADMIN_PASSWORD}\"}" \
   | /opt/cici-english/server/.venv/bin/python -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
 echo "token_ok=${#TOKEN}"
 curl -fsS http://127.0.0.1:8000/api/v1/admin/users \

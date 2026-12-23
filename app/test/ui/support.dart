@@ -865,7 +865,7 @@ Future<void> pickPlayableGameWordSet(
 }
 
 Future<String> ensureBlastWordListBook() async {
-  final admin = await apiLogin('admin', password: 'admin123');
+  final admin = await apiLogin('admin', password: 'test-only-pass');
   final token = admin['access_token'] as String;
   final title = 'UI闭环单词表-${DateTime.now().millisecondsSinceEpoch % 100000}';
   final book = await apiPost(
@@ -1121,7 +1121,7 @@ Future<Map<String, dynamic>> apiPatch(
 }
 
 Future<int> adminFeedbackCount() async {
-  final admin = await apiLogin('admin', password: 'admin123');
+  final admin = await apiLogin('admin', password: 'test-only-pass');
   final rows = await apiGetJson(
     '/admin/feedback',
     admin['access_token'] as String,
@@ -1167,7 +1167,7 @@ Future<void> expectAdminFeedbackContains({
   required String content,
   required String username,
 }) async {
-  final admin = await apiLogin('admin', password: 'admin123');
+  final admin = await apiLogin('admin', password: 'test-only-pass');
   final rows = (await apiGetJson(
     '/admin/feedback',
     admin['access_token'] as String,
@@ -1228,7 +1228,7 @@ Future<Map<String, dynamic>> apiCreateStudent({
   String password = demoPassword,
   String? nickname,
 }) async {
-  final admin = await apiLogin('admin', password: 'admin123');
+  final admin = await apiLogin('admin', password: 'test-only-pass');
   // App 登录框只收 11 位手机号；4 位前缀后再取 7 位，避免被截成 12 位号。
   final stamp = DateTime.now().microsecondsSinceEpoch % 10000000;
   final username = '1998${stamp.toString().padLeft(7, '0')}';

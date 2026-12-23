@@ -634,7 +634,7 @@ void main() {
     final account = await apiCreateStudent(nickname: '商城失败');
     final username = account['username'] as String;
     final password = account['password'] as String;
-    final admin = await apiLogin('admin', password: 'admin123');
+    final admin = await apiLogin('admin', password: 'test-only-pass');
     final adminToken = admin['access_token'] as String;
     await apiPost('/admin/points/adjust', adminToken, {
       'username': username,
@@ -738,7 +738,7 @@ void main() {
     final account = await apiCreateStudent(nickname: '商城防连点');
     final username = account['username'] as String;
     final password = account['password'] as String;
-    final admin = await apiLogin('admin', password: 'admin123');
+    final admin = await apiLogin('admin', password: 'test-only-pass');
     final adminToken = admin['access_token'] as String;
     await apiPost('/admin/points/adjust', adminToken, {
       'username': username,

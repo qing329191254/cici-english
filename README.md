@@ -26,7 +26,7 @@ uvicorn app.main:app --reload --port 8000
 ```
 
 打开 http://127.0.0.1:8000/docs  
-默认管理员：`admin` / `admin123`
+管理员账号 `admin`，首次启动前在 `server/.env` 里填 `ADMIN_PASSWORD`
 
 ### 运营后台
 

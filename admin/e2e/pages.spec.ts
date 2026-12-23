@@ -121,8 +121,9 @@ test('账号管理可打开添加、编辑、调分、重置密码和积分明�
   await closeDialog(page)
 
   await studentRow.getByRole('button', { name: '重置密码' }).click()
-  await expect(page.getByText('将 1001 的密码重置为 123456？')).toBeVisible()
-  await cancelMessageBox(page)
+  await expect(page.getByPlaceholder('至少 4 位')).toHaveValue(/^[a-z2-9]{8}$/)
+  await page.getByRole('dialog').getByRole('button', { name: '取消' }).click()
+  await expect(page.getByPlaceholder('至少 4 位')).toBeHidden()
 
   await studentRow.getByRole('button', { name: '积分明细' }).click()
   const drawer = page.locator('.el-drawer')
@@ -526,16 +527,19 @@ test('重置密码确认后学生能用新密码登录', async ({ page, request 
   const row = page.locator('.el-table__row', { hasText: username })
   try {
     await row.getByRole('button', { name: '重置密码' }).click()
-    await expect(page.getByText(`将 ${username} 的密码重置为 123456？`)).toBeVisible()
+    const input = page.getByPlaceholder('至少 4 位')
+    await expect(input).toHaveValue(/^[a-z2-9]{8}$/)
+    const nextPassword = await input.inputValue()
+    await page.getByRole('button', { name: '确认重置' }).click()
+    await expect(page.getByText(`${username} 的新密码：${nextPassword}`)).toBeVisible()
     await confirmMessageBox(page)
-    await expectToast(page, '密码已重置为 123456')
 
     const oldLogin = await request.post('http://127.0.0.1:8000/api/v1/auth/login', {
       data: { username, password: '654321' },
     })
     expect(oldLogin.status()).toBe(401)
     const nextLogin = await request.post('http://127.0.0.1:8000/api/v1/auth/login', {
-      data: { username, password: '123456' },
+      data: { username, password: nextPassword },
     })
     expect(nextLogin.ok()).toBeTruthy()
   } finally {

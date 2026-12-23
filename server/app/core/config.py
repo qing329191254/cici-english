@@ -23,7 +23,8 @@ class Settings(BaseSettings):
         "https://www.cicilongkou.cn",
     ]
     admin_username: str = "admin"
-    admin_password: str = "admin123"
+    # 只在首次创建管理员时使用，代码里不带默认值；为空则不创建
+    admin_password: str = ""
     # 启动时补建测试学生 1001 / 老师 2001 及其示例积分、作业、词集。
     # 只给本地开发和测试库用；生产保持 false，删掉的测试号和示例数据不会在重启后复活。
     seed_demo_accounts: bool = False

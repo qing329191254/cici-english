@@ -73,6 +73,7 @@ pip install -r requirements.txt
 
 if [[ ! -f .env ]]; then
   SECRET="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+  ADMIN_PASS="$("$PYTHON_BIN" -c 'import secrets; print(secrets.token_urlsafe(12))')"
   cat > .env <<EOF
 APP_NAME=Cici English API
 DEBUG=false
@@ -80,9 +81,10 @@ SECRET_KEY=$SECRET
 DATABASE_URL=sqlite+aiosqlite:///./data/cici_english.db
 CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://$PUBLIC_IP,http://$PUBLIC_IP:5173
 ADMIN_USERNAME=admin
-ADMIN_PASSWORD=admin123
+ADMIN_PASSWORD=$ADMIN_PASS
 EOF
-  echo "==> 已生成 $SERVER_DIR/.env （默认管理员 admin / admin123，请尽快修改）"
+  chmod 600 .env
+  echo "==> 已生成 $SERVER_DIR/.env （管理员 admin，随机密码见其中的 ADMIN_PASSWORD）"
 fi
 
 echo "==> 配置 systemd"
@@ -118,4 +120,4 @@ echo
 echo "部署完成："
 echo "  Health: http://$PUBLIC_IP/api/v1/health"
 echo "  Docs:   http://$PUBLIC_IP/docs"
-echo "  Admin:  admin / admin123 （请登录后立刻改密）"
+echo "  Admin:  admin （密码见 $SERVER_DIR/.env 的 ADMIN_PASSWORD，仅首次建账号时生效）"

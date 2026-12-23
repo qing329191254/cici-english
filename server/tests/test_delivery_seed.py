@@ -59,6 +59,17 @@ async def test_production_startup_does_not_create_demo_accounts(
         await init_module.engine.dispose()
 
 
+async def test_no_admin_is_created_without_configured_password(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "admin_password", "")
+    factory = await _init_isolated(tmp_path / "nopass.db", monkeypatch, seed=False)
+    try:
+        assert (await _counts(factory))["usernames"] == set()
+    finally:
+        await init_module.engine.dispose()
+
+
 async def test_demo_seed_switch_creates_test_accounts_for_local_and_tests(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

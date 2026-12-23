@@ -20,7 +20,7 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 首次启动会自动建表，并种子管理员账号（见 `.env` / `.env.example`）：
 
 - 用户名：`admin`
-- 密码：`admin123`（生产环境务必修改）
+- 密码：取 `.env` 里的 `ADMIN_PASSWORD`，没有默认值；留空则不创建管理员。账号建好后再改 `.env` 不会更新密码
 
 ## 主要接口
 

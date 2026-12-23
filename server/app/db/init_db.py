@@ -1,3 +1,5 @@
+import logging
+
 from sqlalchemy import select
 
 from app.core.config import settings
@@ -8,6 +10,8 @@ from app.db.migrate import ensure_schema_patches
 from app.db.mine_seed import ensure_mine_seed
 from app.db.practice_seed import ensure_practice_seed
 from app.db.session import AsyncSessionLocal, Base, engine
+
+logger = logging.getLogger(__name__)
 
 _DEMO_USERS = (
     ("1001", UserRole.student, "测试学生"),
@@ -26,7 +30,9 @@ async def init_db() -> None:
             select(User).where(User.username == settings.admin_username)
         )
         admin = result.scalar_one_or_none()
-        if admin is None:
+        if admin is None and not settings.admin_password:
+            logger.warning("未设置 ADMIN_PASSWORD，跳过创建管理员账号；请写入 server/.env 后重启")
+        elif admin is None:
             session.add(
                 User(
                     username=settings.admin_username,

@@ -101,7 +101,7 @@ void main() {
   });
 
   testWidgets('学生兑换礼品后积分减少且我的兑换可见', (tester) async {
-    final admin = await apiLogin('admin', password: 'admin123');
+    final admin = await apiLogin('admin', password: 'test-only-pass');
     final student = await apiLogin(studentUser);
     final giftTitle = 'UI闭环礼品-${DateTime.now().millisecondsSinceEpoch % 100000}';
     final gift = await apiPost(

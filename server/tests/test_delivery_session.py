@@ -205,7 +205,7 @@ async def test_admin_cannot_self_delete(client: AsyncClient) -> None:
     resp = await client.post(
         f"{API}/auth/delete-account",
         headers=auth_headers(admin["access_token"]),
-        json={"password": "admin123"},
+        json={"password": "test-only-pass"},
     )
     assert resp.status_code == 403, resp.text
     me = await client.get(

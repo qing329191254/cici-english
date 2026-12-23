@@ -24,6 +24,9 @@ os.environ.setdefault("OSS_USE_INTERNAL", "false")
 os.environ.setdefault("SECRET_KEY", "ui-e2e-local-secret")
 os.environ.setdefault("PUBLIC_BASE_URL", "http://127.0.0.1:8000")
 os.environ["SEED_DEMO_ACCOUNTS"] = "true"
+# 只用于本地隔离库的测试密码，不读本机 .env 里的值
+os.environ["ADMIN_USERNAME"] = "admin"
+os.environ["ADMIN_PASSWORD"] = os.environ.get("UI_E2E_ADMIN_PASS") or "test-only-pass"
 
 # 默认安静：不跟 DEBUG 打开 SQL / 逐条访问日志。排障时设 UI_E2E_DEBUG=true。
 _ui_debug = os.environ.get("UI_E2E_DEBUG", "").strip().lower() in {"1", "true", "yes"}

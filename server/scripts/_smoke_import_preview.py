@@ -1,4 +1,5 @@
 import json
+import os
 import urllib.request
 
 BASE = "http://127.0.0.1/api/v1"
@@ -8,7 +9,7 @@ DOCX = "/tmp/luke-import/26秋鲁科版三上单词正序答案（单词表）.d
 def main() -> None:
     req = urllib.request.Request(
         f"{BASE}/auth/login",
-        data=json.dumps({"username": "admin", "password": "admin123"}).encode(),
+        data=json.dumps({"username": "admin", "password": os.environ["ADMIN_PASSWORD"]}).encode(),
         headers={"Content-Type": "application/json"},
         method="POST",
     )

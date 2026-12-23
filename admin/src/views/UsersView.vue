@@ -123,6 +123,25 @@
     </template>
   </el-dialog>
 
+  <el-dialog v-model="resetVisible" title="重置密码" width="440px" destroy-on-close>
+    <el-form label-width="90px" @submit.prevent="submitReset">
+      <el-form-item label="账号">
+        <span>{{ resetTarget?.username }}</span>
+      </el-form-item>
+      <el-form-item label="新密码" required>
+        <el-input v-model="resetValue" maxlength="128" placeholder="至少 4 位">
+          <template #append>
+            <el-button @click="resetValue = randomPassword()">换一个</el-button>
+          </template>
+        </el-input>
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="resetVisible = false">取消</el-button>
+      <el-button type="primary" :loading="resetSaving" @click="submitReset">确认重置</el-button>
+    </template>
+  </el-dialog>
+
   <el-dialog
     v-model="adjustVisible"
     title="调整积分"
@@ -313,13 +332,42 @@ async function onSubmit() {
   }
 }
 
-async function onResetPwd(row: AdminUser) {
-  await ElMessageBox.confirm(`将 ${row.username} 的密码重置为 123456？`, '重置密码')
+const resetVisible = ref(false)
+const resetSaving = ref(false)
+const resetTarget = ref<AdminUser | null>(null)
+const resetValue = ref('')
+
+// 去掉 0/o、1/l/i 这类容易抄错的字符
+const PASSWORD_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789'
+
+function randomPassword(length = 8) {
+  const picks = crypto.getRandomValues(new Uint32Array(length))
+  return Array.from(picks, (n) => PASSWORD_CHARS[n % PASSWORD_CHARS.length]).join('')
+}
+
+function onResetPwd(row: AdminUser) {
+  resetTarget.value = row
+  resetValue.value = randomPassword()
+  resetVisible.value = true
+}
+
+async function submitReset() {
+  const row = resetTarget.value
+  if (!row) return
+  const password = resetValue.value.trim()
+  if (password.length < 4) {
+    ElMessage.warning('新密码至少 4 位')
+    return
+  }
+  resetSaving.value = true
   try {
-    await store.resetPassword(row.id, '123456')
-    ElMessage.success('密码已重置为 123456')
+    await store.resetPassword(row.id, password)
+    resetVisible.value = false
+    ElMessageBox.alert(`${row.username} 的新密码：${password}`, '密码已重置').catch(() => {})
   } catch (e) {
     ElMessage.error(e instanceof Error ? e.message : '重置失败')
+  } finally {
+    resetSaving.value = false
   }
 }
 

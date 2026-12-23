@@ -21,7 +21,7 @@ export const test = base.extend({
 })
 
 export const adminUser = process.env.UI_E2E_ADMIN_USER || 'admin'
-export const adminPass = process.env.UI_E2E_ADMIN_PASS || 'admin123'
+export const adminPass = process.env.UI_E2E_ADMIN_PASS || 'test-only-pass'
 
 export async function assertBrowserApiIsLocal(page: Page) {
   const urls = await page.evaluate(() =>

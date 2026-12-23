@@ -59,11 +59,12 @@ export function updateUser(
   })
 }
 
-export function resetUserPassword(token: string, id: number, password = '123456') {
-  return apiFetch<ApiUser>(
-    `/admin/users/${id}/reset-password?password=${encodeURIComponent(password)}`,
-    { method: 'POST', token },
-  )
+export function resetUserPassword(token: string, id: number, password: string) {
+  return apiFetch<ApiUser>(`/admin/users/${id}/reset-password`, {
+    method: 'POST',
+    token,
+    body: JSON.stringify({ password }),
+  })
 }
 
 export function deleteUser(token: string, id: number) {

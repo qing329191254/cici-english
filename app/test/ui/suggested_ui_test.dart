@@ -291,7 +291,7 @@ void main() {
   }, skip: skipOssTests); // CI 无 OSS：需要上传跟读录音
 
   testWidgets('App 按版本配置弹出可选或强制更新', (tester) async {
-    final admin = await apiLogin('admin', password: 'admin123');
+    final admin = await apiLogin('admin', password: 'test-only-pass');
     final adminToken = admin['access_token'] as String;
     final releases =
         await apiGetJson('/admin/app-releases', adminToken) as List<dynamic>;

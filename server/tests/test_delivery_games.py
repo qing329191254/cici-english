@@ -28,7 +28,7 @@ def _login(tc: TestClient, username: str, password: str = "123456") -> dict[str,
 
 
 def _create_student(tc: TestClient, nickname: str) -> dict[str, Any]:
-    admin = _login(tc, "admin", "admin123")
+    admin = _login(tc, "admin", "test-only-pass")
     username = f"1996{uuid.uuid4().hex[:8]}"
     created = tc.post(
         f"{API}/admin/users",
@@ -121,7 +121,7 @@ def test_ws_rejects_missing_and_kicked_token(tc: TestClient) -> None:
 
 def test_ws_rejects_disabled_user(tc: TestClient) -> None:
     student = _create_student(tc, "ws-disabled")
-    admin = _login(tc, "admin", "admin123")
+    admin = _login(tc, "admin", "test-only-pass")
     disabled = tc.patch(
         f"{API}/admin/users/{student['id']}",
         headers=auth_headers(admin["access_token"]),
@@ -499,7 +499,7 @@ def test_blast_late_shot_settles_room_result_on_sockets(tc: TestClient) -> None:
 def _http_create_student(base: str, nickname: str) -> dict[str, Any]:
     admin = httpx.post(
         f"{base}{API}/auth/login",
-        json={"username": "admin", "password": "admin123"},
+        json={"username": "admin", "password": "test-only-pass"},
         timeout=10,
     )
     assert admin.status_code == 200, admin.text

@@ -59,7 +59,7 @@ async def test_homework_create_list_complete_flow(client: AsyncClient) -> None:
 async def test_homework_not_assigned_cannot_complete(client: AsyncClient) -> None:
     outsider = await login(client, "1001")
     teacher = await login(client, "2001")
-    admin = await login(client, "admin", password="admin123")
+    admin = await login(client, "admin", password="test-only-pass")
 
     created_user = await client.post(
         f"{API}/admin/users",

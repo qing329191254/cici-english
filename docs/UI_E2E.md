@@ -40,7 +40,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Windows 本机已装 Chrome 时，e2e 会优先用本机 Chrome。后台 e2e 会拉起本地隔离 API，并在 `http://127.0.0.1:5174` 单独启动 Vite，强制 `VITE_API_BASE_URL=http://127.0.0.1:8000`。不要复用本机已经开着、且 `.env` 指向生产的 `5173` 开发服务。种子账号：`admin` / `admin123`，学生 `1001`，老师 `2001`，密码 `123456`。这些号只用于本地隔离库：隔离 API 和 pytest 会设 `SEED_DEMO_ACCOUNTS=true`，生产默认 `false`，启动时不建 1001/2001 和演示数据。后台登录校验里的学生/老师号也只打本地隔离库。
+Windows 本机已装 Chrome 时，e2e 会优先用本机 Chrome。后台 e2e 会拉起本地隔离 API，并在 `http://127.0.0.1:5174` 单独启动 Vite，强制 `VITE_API_BASE_URL=http://127.0.0.1:8000`。不要复用本机已经开着、且 `.env` 指向生产的 `5173` 开发服务。测试账号（密码由测试脚本设置，与生产无关）：`admin` / `test-only-pass`，学生 `1001`，老师 `2001`，密码 `123456`。这些号只用于本地隔离库：隔离 API 和 pytest 会设 `SEED_DEMO_ACCOUNTS=true`，生产默认 `false`，启动时不建 1001/2001 和演示数据。后台登录校验里的学生/老师号也只打本地隔离库。
 
 ## 覆盖范围
 

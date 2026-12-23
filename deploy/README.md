@@ -38,7 +38,7 @@ bash /opt/cici-english/deploy/setup.sh
 - http://120.27.15.145/docs
 - http://120.27.15.145/admin/ （运营后台静态文件）
 
-默认管理员：`admin` / `admin123`（登录后立刻改密）。
+管理员账号 `admin`。密码在首次装机时随机生成，见服务器 `server/.env` 的 `ADMIN_PASSWORD`（仅首次建账号时生效）。
 
 ## 更新运营后台
 

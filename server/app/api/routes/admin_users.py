@@ -8,7 +8,7 @@ from app.core.security import hash_password
 from app.db.models import User, UserRole
 from app.db.session import get_db
 from app.api.user_out import user_to_out
-from app.schemas.users import UserCreate, UserOut, UserUpdate
+from app.schemas.users import ResetPasswordRequest, UserCreate, UserOut, UserUpdate
 
 router = APIRouter(prefix="/admin/users", tags=["admin-users"])
 
@@ -114,7 +114,7 @@ async def update_user(
 @router.post("/{user_id}/reset-password", response_model=UserOut)
 async def reset_password(
     user_id: int,
-    password: str = Query(default="123456", min_length=4, max_length=128),
+    body: ResetPasswordRequest,
     _: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
 ):
@@ -122,7 +122,7 @@ async def reset_password(
     user = result.scalar_one_or_none()
     if user is None:
         raise HTTPException(status_code=404, detail="用户不存在")
-    user.password_hash = hash_password(password)
+    user.password_hash = hash_password(body.password)
     await db.commit()
     await db.refresh(user)
     return _to_out(user)

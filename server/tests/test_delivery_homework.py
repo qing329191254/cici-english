@@ -198,7 +198,7 @@ async def test_word_set_entries_roundtrip_and_student_forbidden(
 
 
 async def test_admin_cannot_create_homework(client: AsyncClient) -> None:
-    admin = await login(client, "admin", password="admin123")
+    admin = await login(client, "admin", password="test-only-pass")
     student = await login(client, "1001")
     resp = await client.post(
         f"{API}/teacher/homework",
