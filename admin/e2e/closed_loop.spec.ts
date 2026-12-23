@@ -1,4 +1,4 @@
-import { expect, loginAsAdmin, openMenu, test, uniqueLabel } from './helpers'
+import { confirmMessageBox, expect, loginAsAdmin, openMenu, test, uniqueLabel } from './helpers'
 
 async function apiLogin(request: { post: Function }, username: string, password: string) {
   const resp = await request.post('http://127.0.0.1:8000/api/v1/auth/login', {
@@ -122,6 +122,8 @@ test('禁用一次性账号后该账号不能再登录', async ({ page, request 
   await page.getByPlaceholder('显示名称').fill('闭环禁用学生')
   await page.getByPlaceholder('发给用户的初始密码').fill('123456')
   await page.getByRole('button', { name: '保存' }).click()
+  await confirmMessageBox(page)
+  await expect(page.locator('.el-message-box')).toBeHidden()
   await expect(page.getByText(username)).toBeVisible()
 
   await page.getByPlaceholder('搜索手机号 / 昵称 / 班级').fill(username)

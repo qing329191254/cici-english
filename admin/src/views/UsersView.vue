@@ -114,7 +114,11 @@
         <el-input v-model="form.className" placeholder="可选" />
       </el-form-item>
       <el-form-item v-if="!editing" label="初始密码" required>
-        <el-input v-model="form.password" placeholder="发给用户的初始密码" />
+        <el-input v-model="form.password" maxlength="128" placeholder="发给用户的初始密码">
+          <template #append>
+            <el-button @click="form.password = randomPassword()">换一个</el-button>
+          </template>
+        </el-input>
       </el-form-item>
     </el-form>
     <template #footer>
@@ -281,8 +285,16 @@ const form = reactive({
   nickname: '',
   role: 'student' as UserRole,
   className: '',
-  password: '123456',
+  password: '',
 })
+
+// 去掉 0/o、1/l/i 这类容易抄错的字符
+const PASSWORD_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789'
+
+function randomPassword(length = 8) {
+  const picks = crypto.getRandomValues(new Uint32Array(length))
+  return Array.from(picks, (n) => PASSWORD_CHARS[n % PASSWORD_CHARS.length]).join('')
+}
 
 function openCreate() {
   editing.value = null
@@ -290,7 +302,7 @@ function openCreate() {
   form.nickname = ''
   form.role = 'student'
   form.className = ''
-  form.password = '123456'
+  form.password = randomPassword()
   dialogVisible.value = true
 }
 
@@ -300,7 +312,7 @@ function openEdit(row: AdminUser) {
   form.nickname = row.nickname
   form.role = row.role
   form.className = row.className || ''
-  form.password = '123456'
+  form.password = ''
   dialogVisible.value = true
 }
 
@@ -315,14 +327,21 @@ async function onSubmit() {
       })
       ElMessage.success('已更新')
     } else {
+      const password = form.password.trim()
+      if (password.length < 4) {
+        ElMessage.warning('初始密码至少 4 位')
+        return
+      }
       await store.add({
         username: form.username,
         nickname: form.nickname,
         role: form.role,
         className: form.role === 'student' ? form.className : undefined,
-        password: form.password,
+        password,
       })
-      ElMessage.success(`已添加，初始密码：${form.password.trim() || '123456'}`)
+      ElMessageBox.alert(`${form.username.trim()} 的初始密码：${password}`, '已添加').catch(
+        () => {},
+      )
     }
     dialogVisible.value = false
   } catch (e) {
@@ -336,14 +355,6 @@ const resetVisible = ref(false)
 const resetSaving = ref(false)
 const resetTarget = ref<AdminUser | null>(null)
 const resetValue = ref('')
-
-// 去掉 0/o、1/l/i 这类容易抄错的字符
-const PASSWORD_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789'
-
-function randomPassword(length = 8) {
-  const picks = crypto.getRandomValues(new Uint32Array(length))
-  return Array.from(picks, (n) => PASSWORD_CHARS[n % PASSWORD_CHARS.length]).join('')
-}
 
 function onResetPwd(row: AdminUser) {
   resetTarget.value = row

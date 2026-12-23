@@ -140,16 +140,25 @@ test('账号管理可打开添加、编辑、调分、重置密码和积分明�
   await expect(drawer).toBeHidden()
 })
 
-test('账号管理可新增、禁用、启用再删除一次性账号', async ({ page }) => {
+test('账号管理可新增、禁用、启用再删除一次性账号', async ({ page, request }) => {
   const disposableUser = uniqueLabel('1990')
   await openMenu(page, '账号管理')
   await page.getByRole('button', { name: '添加用户' }).click()
   await page.getByPlaceholder('如 13800138000').fill(disposableUser)
   await page.getByPlaceholder('显示名称').fill('UI自动化学生')
   await page.getByPlaceholder('可选').fill('自动化班')
-  await page.getByPlaceholder('发给用户的初始密码').fill('123456')
+  const passwordInput = page.getByPlaceholder('发给用户的初始密码')
+  await expect(passwordInput).toHaveValue(/^[a-z2-9]{8}$/)
+  const initialPassword = await passwordInput.inputValue()
   await page.getByRole('button', { name: '保存' }).click()
+  await expect(page.getByText(`${disposableUser} 的初始密码：${initialPassword}`)).toBeVisible()
+  await confirmMessageBox(page)
+  await expect(page.locator('.el-message-box')).toBeHidden()
   await expect(page.getByText(disposableUser)).toBeVisible()
+  const firstLogin = await request.post('http://127.0.0.1:8000/api/v1/auth/login', {
+    data: { username: disposableUser, password: initialPassword },
+  })
+  expect(firstLogin.ok()).toBeTruthy()
 
   await page.getByPlaceholder('搜索手机号 / 昵称 / 班级').fill(disposableUser)
   const row = page.locator('.el-table__row', { hasText: disposableUser })
@@ -521,6 +530,8 @@ test('重置密码确认后学生能用新密码登录', async ({ page, request 
   await page.getByPlaceholder('显示名称').fill('重置密码学生')
   await page.getByPlaceholder('发给用户的初始密码').fill('654321')
   await page.getByRole('button', { name: '保存' }).click()
+  await confirmMessageBox(page)
+  await expect(page.locator('.el-message-box')).toBeHidden()
   await expect(page.getByText(username)).toBeVisible()
 
   await page.getByPlaceholder('搜索手机号 / 昵称 / 班级').fill(username)
