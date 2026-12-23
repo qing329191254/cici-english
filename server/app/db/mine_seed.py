@@ -3,6 +3,7 @@ from __future__ import annotations
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.db.models import (
     Homework,
     HomeworkProgress,
@@ -487,7 +488,8 @@ async def ensure_teacher_word_set_seed(session: AsyncSession) -> None:
 async def ensure_mine_seed(session: AsyncSession) -> None:
     await ensure_textbook_seed(session)
     await ensure_mall_seed(session)
-    await ensure_demo_user_extras(session)
-    await ensure_homework_seed(session)
-    await ensure_teacher_word_set_seed(session)
+    if settings.seed_demo_accounts:
+        await ensure_demo_user_extras(session)
+        await ensure_homework_seed(session)
+        await ensure_teacher_word_set_seed(session)
     await session.commit()

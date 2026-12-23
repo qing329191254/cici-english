@@ -18,6 +18,7 @@ os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_DB_PATH.as_posix()}"
 os.environ["OSS_USE_INTERNAL"] = "false"
 os.environ["SECRET_KEY"] = "test-secret-for-pytest"
 os.environ["DEBUG"] = "false"
+os.environ["SEED_DEMO_ACCOUNTS"] = "true"
 
 _SERVER_ROOT = _TEST_ROOT.parent
 if str(_SERVER_ROOT) not in sys.path:

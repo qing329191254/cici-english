@@ -535,7 +535,11 @@ def _http_create_student(base: str, nickname: str) -> dict[str, Any]:
     return body
 
 
-def test_blast_timer_broadcasts_result_on_real_websocket() -> None:
+def test_blast_timer_broadcasts_result_on_real_websocket(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Windows 上 httpx / websockets 会读系统代理，本机连 127.0.0.1 也被转发出去。
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
     port = _free_port()
     base = f"http://127.0.0.1:{port}"
     config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")

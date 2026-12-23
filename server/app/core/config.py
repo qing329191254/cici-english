@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     ]
     admin_username: str = "admin"
     admin_password: str = "admin123"
+    # 启动时补建测试学生 1001 / 老师 2001 及其示例积分、作业、词集。
+    # 只给本地开发和测试库用；生产保持 false，删掉的测试号和示例数据不会在重启后复活。
+    seed_demo_accounts: bool = False
 
     # 阿里云 OSS（私有 Bucket；读写默认走同城内网，对外经 /api/v1/media 反代）
     oss_endpoint: str = "https://oss-cn-qingdao.aliyuncs.com"

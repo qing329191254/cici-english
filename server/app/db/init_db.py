@@ -38,7 +38,8 @@ async def init_db() -> None:
                 )
             )
 
-        for username, role, nickname in _DEMO_USERS:
+        demo_users = _DEMO_USERS if settings.seed_demo_accounts else ()
+        for username, role, nickname in demo_users:
             exists = await session.execute(select(User).where(User.username == username))
             if exists.scalar_one_or_none() is None:
                 session.add(

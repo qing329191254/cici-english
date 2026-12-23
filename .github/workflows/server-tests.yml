@@ -1,4 +1,4 @@
-# 改 server/ 时跑后端 pytest（Python 3.11）。与 Deploy ECS 独立，本轮不拦截部署。
+# 改 server/ 时跑后端 pytest（Python 3.11），含 PR。发版闸门在 Deploy ECS 里另跑一遍，不过不部署。
 
 name: Server Tests
 

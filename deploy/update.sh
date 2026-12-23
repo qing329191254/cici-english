@@ -23,3 +23,5 @@ if [ "$ok" -ne 1 ]; then
 fi
 curl -fsS http://127.0.0.1/api/v1/health || curl -fsS http://127.0.0.1:8000/api/v1/health
 echo
+# 健康检查只说明进程活着；第三方云服务是否真的可用另行自检，失败让发版标红。
+python scripts/selfcheck_third_party.py
