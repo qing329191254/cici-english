@@ -189,6 +189,13 @@ Future<void> ensureWordSetMemoryLoaded() async {
   }
 }
 
+/// 学习页刚点开的词集，只记在内存里。
+/// 要先读完盘再写，否则之后的首次读盘会把它清掉。
+Future<void> noteStudiedWordSet(String wordSetId) async {
+  await ensureWordSetMemoryLoaded();
+  lastPlayedWordSetId = wordSetId;
+}
+
 Future<void> rememberWordSetForGame(String gameKey, String wordSetId) async {
   lastPlayedWordSetIdByGame[gameKey] = wordSetId;
   lastPlayedWordSetId = wordSetId;

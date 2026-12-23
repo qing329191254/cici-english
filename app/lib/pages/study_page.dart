@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/demo_word_sets.dart';
@@ -176,7 +178,7 @@ class _StudyPageState extends State<StudyPage> {
       return;
     }
     StudyProgressService.instance.markOpened(set.id);
-    lastPlayedWordSetId = set.id;
+    unawaited(noteStudiedWordSet(set.id));
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => WordSetHubPage(

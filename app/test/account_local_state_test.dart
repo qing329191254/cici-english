@@ -90,6 +90,15 @@ void main() {
     expect(progress.wrongCount(setId, 'apple'), 0);
   });
 
+  test('首次读盘前在学习页点开的词集，读盘后仍是默认选中', () async {
+    enterAccountLocalState(_student('13800000041'));
+
+    await noteStudiedWordSet('set-studied');
+    await ensureWordSetMemoryLoaded();
+
+    expect(lastPlayedWordSetId, 'set-studied');
+  });
+
   test('升级前不分账号存的旧数据不会归给登录的人', () async {
     final stamp = DateTime.now().microsecondsSinceEpoch;
     final line = 'legacy-$stamp';
