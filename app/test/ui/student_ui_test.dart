@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:cici_english_app/pages/study/word_pronounce_bar.dart';
 import 'package:cici_english_app/widgets/favorite_star_button.dart';
 import 'package:cici_english_app/widgets/word_tap_text.dart';
@@ -238,7 +236,6 @@ void main() {
   });
 
   testWidgets('学生可打开对话入口、话题、场景和最近练习', (tester) async {
-    final aiError = await localAiChatError();
     await loginAsStudent(tester);
     await openTab(tester, '对话');
     await pumpUntil(tester, find.text('自由对话'));
@@ -250,10 +247,13 @@ void main() {
 
     await tapVisible(tester, find.text('自由对话'));
     await tester.pump(const Duration(milliseconds: 600));
-    await pumpUntil(tester, find.text('发送'));
+    final freeTalkOpenerFailure = await waitForChatPageResult(tester);
     expect(find.text('自由对话'), findsWidgets);
     expect(find.text('用英文回复…'), findsOneWidget);
-    await sendFreeTalkAndSeeResult(tester, aiError);
+    await sendFreeTalkAndSeeResult(
+      tester,
+      openerFailure: freeTalkOpenerFailure,
+    );
     await goBack(tester);
     await pumpUntil(tester, find.text('自由对话'));
 
@@ -264,11 +264,15 @@ void main() {
     await tester.pump();
     await tapVisible(tester, find.widgetWithText(ListTile, seedHomeworkTitle));
     await pumpUntilGone(tester, find.text('带着这组词自由聊，对话里会提醒你使用'));
-    await pumpUntil(tester, find.text('发送'));
+    final wordsOpenerFailure = await waitForChatPageResult(tester);
     expect(find.text('带着词集聊'), findsWidgets);
     expect(find.textContaining(seedHomeworkTitle), findsWidgets);
     expect(find.text(seedHomeworkTitle2), findsNothing);
-    await sendFreeTalkAndSeeResult(tester, aiError, sent: 'zebracici-words');
+    await sendFreeTalkAndSeeResult(
+      tester,
+      sent: 'zebracici-words',
+      openerFailure: wordsOpenerFailure,
+    );
     await goBack(tester);
     await pumpUntil(tester, find.text('带着词集聊'));
 
@@ -278,10 +282,14 @@ void main() {
     expect(find.text('兴趣爱好'), findsWidgets);
     await pumpUntil(tester, find.text('业余爱好'));
     await tapVisible(tester, find.text('业余爱好'));
-    await pumpUntil(tester, find.text('发送'));
+    final topicOpenerFailure = await waitForChatPageResult(tester);
     expect(find.text('业余爱好').hitTestable(), findsWidgets);
     expect(find.text('用英文回复…'), findsOneWidget);
-    await sendFreeTalkAndSeeResult(tester, aiError, sent: 'zebracici-topic');
+    await sendFreeTalkAndSeeResult(
+      tester,
+      sent: 'zebracici-topic',
+      openerFailure: topicOpenerFailure,
+    );
     await goBack(tester);
     await pumpUntil(tester, find.text('选择话题'));
     await goBack(tester);
@@ -291,8 +299,12 @@ void main() {
     await pumpUntil(tester, find.text('选择场景'));
     expect(find.text('随机场景'), findsOneWidget);
     await tapVisible(tester, find.text('问路'));
-    await expectSceneChatReady(tester, aiError);
-    await sendFreeTalkAndSeeResult(tester, aiError, sent: 'zebracici-scene');
+    final sceneOpenerFailure = await expectSceneChatReady(tester);
+    await sendFreeTalkAndSeeResult(
+      tester,
+      sent: 'zebracici-scene',
+      openerFailure: sceneOpenerFailure,
+    );
     await goBack(tester);
     await pumpUntil(tester, find.text('选择场景'));
     await goBack(tester);
@@ -935,70 +947,114 @@ Future<void> answerOpenReview(WidgetTester tester) async {
   expect(find.text('答对了'), findsOneWidget);
 }
 
-Future<String?> localAiChatError() async {
-  final session = await apiLogin(studentUser);
-  final resp = await apiPostRaw(
-    '/ai/chat',
-    session['access_token'] as String,
-    {
-      'messages': [
-        {'role': 'user', 'content': 'hi'},
-      ],
-    },
-  );
-  if (resp.statusCode == 200) return null;
-  final decoded = jsonDecode(resp.body);
-  final detail = decoded is Map ? '${decoded['detail'] ?? ''}'.trim() : '';
-  if (detail.isEmpty) {
-    fail('对话接口 ${resp.statusCode} 没有失败说明: ${resp.body}');
+List<String> _chatBubbleTexts(WidgetTester tester) {
+  return tester
+      .widgetList<WordTapText>(find.byType(WordTapText))
+      .map((widget) => widget.text.trim())
+      .where((text) => text.isNotEmpty)
+      .toList();
+}
+
+String? _textFromToastWidget(Widget? widget) {
+  if (widget == null) return null;
+  if (widget is Text) {
+    final value = (widget.data ?? widget.textSpan?.toPlainText() ?? '').trim();
+    return value.isEmpty ? null : value;
   }
-  return detail;
+  if (widget is SnackBar) return _textFromToastWidget(widget.content);
+  if (widget is Center) return _textFromToastWidget(widget.child);
+  if (widget is Material) return _textFromToastWidget(widget.child);
+  if (widget is ConstrainedBox) return _textFromToastWidget(widget.child);
+  if (widget is DecoratedBox) return _textFromToastWidget(widget.child);
+  if (widget is Padding) return _textFromToastWidget(widget.child);
+  if (widget is IgnorePointer) return _textFromToastWidget(widget.child);
+  if (widget is Positioned) return _textFromToastWidget(widget.child);
+  return null;
+}
+
+bool _isAppToastText(Text widget) {
+  final style = widget.style;
+  return widget.textAlign == TextAlign.center &&
+      style?.color == Colors.white &&
+      style?.fontSize == 14 &&
+      style?.fontWeight == FontWeight.w600;
+}
+
+String? visibleChatFailureToast() {
+  for (final element in find.byType(SnackBar, skipOffstage: false).evaluate()) {
+    final widget = element.widget;
+    if (widget is! SnackBar) continue;
+    final value = _textFromToastWidget(widget);
+    if (value != null) return value;
+  }
+  for (final element in find.byType(Text, skipOffstage: false).evaluate()) {
+    final widget = element.widget;
+    if (widget is! Text || !_isAppToastText(widget)) continue;
+    final value = (widget.data ?? widget.textSpan?.toPlainText() ?? '').trim();
+    if (value.isNotEmpty) return value;
+  }
+  return null;
+}
+
+/// 进入对话后立刻盯着当次界面：开场回复，或约 1.8 秒的失败 toast。
+/// 不拿事先请求到的欠费原文（含每次不同的 Request id）去对页面。
+Future<String?> waitForChatPageResult(WidgetTester tester) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 60));
+  String? failure;
+  var sawSend = false;
+  while (DateTime.now().isBefore(deadline)) {
+    await pumpCycle(tester);
+    if (find.text('发送').evaluate().isNotEmpty) sawSend = true;
+    failure ??= visibleChatFailureToast();
+    if (sawSend && _chatBubbleTexts(tester).isNotEmpty) return null;
+    if (sawSend && failure != null) {
+      expect(failure, isNotEmpty);
+      expect(find.byType(WordTapText), findsNothing);
+      return failure;
+    }
+  }
+  fail('进入对话后没有看到开场回复或失败提示。当前可见文字: ${visibleTexts()}');
 }
 
 Future<void> sendFreeTalkAndSeeResult(
-  WidgetTester tester,
-  String? aiError, {
+  WidgetTester tester, {
   String sent = 'zebracici',
+  String? openerFailure,
 }) async {
-  if (aiError != null) {
-    await pumpUntil(tester, find.text(aiError));
-  } else {
-    await pumpUntil(
+  if (openerFailure != null) {
+    expect(openerFailure, isNotEmpty);
+    await pumpUntilGone(
       tester,
-      find.byType(WordTapText),
-      timeout: const Duration(seconds: 50),
+      find.byType(SnackBar),
+      timeout: const Duration(seconds: 4),
     );
   }
-  final before = tester
-      .widgetList<WordTapText>(find.byType(WordTapText))
-      .map((widget) => widget.text)
-      .toList();
-  await _sendUntilBubble(tester, sent);
-  if (aiError != null) {
-    await pumpUntil(tester, find.text(aiError));
-    final added = tester
-        .widgetList<WordTapText>(find.byType(WordTapText))
-        .map((widget) => widget.text)
-        .where((text) => text != sent && !before.contains(text));
-    expect(added, isEmpty);
-    return;
-  }
+  final before = _chatBubbleTexts(tester);
+  var failure = await _sendUntilBubble(tester, sent);
   final deadline = DateTime.now().add(const Duration(seconds: 50));
   while (DateTime.now().isBefore(deadline)) {
     await pumpCycle(tester);
-    final reply = tester
-        .widgetList<WordTapText>(find.byType(WordTapText))
-        .map((widget) => widget.text.trim())
-        .where((text) => text.isNotEmpty && text != sent && !before.contains(text));
+    failure ??= visibleChatFailureToast();
+    if (failure != null) {
+      expect(failure, isNotEmpty);
+      final added = _chatBubbleTexts(tester)
+          .where((text) => text != sent && !before.contains(text));
+      expect(added, isEmpty);
+      return;
+    }
+    final reply = _chatBubbleTexts(tester)
+        .where((text) => text != sent && !before.contains(text));
     if (reply.isNotEmpty) return;
   }
-  fail('发送「$sent」后没有看到回复。当前可见文字: ${visibleTexts()}');
+  fail('发送「$sent」后没有看到回复或失败提示。当前可见文字: ${visibleTexts()}');
 }
 
-Future<void> _sendUntilBubble(WidgetTester tester, String sent) async {
+Future<String?> _sendUntilBubble(WidgetTester tester, String sent) async {
   final deadline = DateTime.now().add(const Duration(seconds: 20));
+  String? failure;
   while (DateTime.now().isBefore(deadline)) {
-    if (find.text(sent).evaluate().isNotEmpty) return;
+    failure ??= visibleChatFailureToast();
+    if (find.text(sent).evaluate().isNotEmpty) return failure;
     final fields = find.byType(TextField).hitTestable();
     if (fields.evaluate().isNotEmpty) {
       final field = tester.widget<TextField>(fields.last);
@@ -1018,25 +1074,17 @@ Future<void> _sendUntilBubble(WidgetTester tester, String sent) async {
   fail('发送「$sent」后输入没有出现在对话里。当前可见文字: ${visibleTexts()}');
 }
 
-Future<void> expectSceneChatReady(WidgetTester tester, String? aiError) async {
-  await pumpUntil(tester, find.text('发送'));
+Future<String?> expectSceneChatReady(WidgetTester tester) async {
+  final failure = await waitForChatPageResult(tester);
   expect(find.text('问路'), findsWidgets);
   expect(find.text('用英文回复…'), findsOneWidget);
-  if (aiError != null) {
-    await pumpUntil(tester, find.text(aiError));
+  if (failure != null) {
+    expect(failure, isNotEmpty);
     expect(find.byType(WordTapText), findsNothing);
-    return;
+    return failure;
   }
-  await pumpUntil(
-    tester,
-    find.byType(WordTapText),
-    timeout: const Duration(seconds: 50),
-  );
-  final opener = tester
-      .widgetList<WordTapText>(find.byType(WordTapText))
-      .map((widget) => widget.text.trim())
-      .where((text) => text.isNotEmpty);
-  expect(opener, isNotEmpty);
+  expect(_chatBubbleTexts(tester), isNotEmpty);
+  return null;
 }
 
 Future<void> expectRecentPracticeHasSession(WidgetTester tester) async {

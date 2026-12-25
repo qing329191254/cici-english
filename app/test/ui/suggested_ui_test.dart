@@ -161,6 +161,8 @@ void main() {
     await tester.pump();
     await pumpUntil(tester, find.text('$setTitle · 学习'));
     expect(find.text('认识 0 / $wordCount'), findsWidgets);
+    await goBack(tester);
+    await pumpUntilHit(tester, find.text('我的'));
     await logoutFromMine(tester);
 
     final after = await apiLogin(studentUser);
@@ -811,9 +813,13 @@ Future<void> loginFromCurrentPage(
   required String username,
   required String password,
 }) async {
-  if (hasFinder(find.text('提示'))) {
+  // 退出确认框标题也是「提示」，关闭动画期间还在树上，不能当成登录协议框。
+  await pumpUntilGone(tester, find.text('您确定要退出登录吗？'));
+  final agreement = find.textContaining('请阅读并同意');
+  if (hasFinder(agreement)) {
+    await pumpUntilHit(tester, find.widgetWithText(FilledButton, '再想想'));
     await tester.tap(find.widgetWithText(FilledButton, '再想想'));
-    await pumpUntilGone(tester, find.text('提示'));
+    await pumpUntilGone(tester, agreement);
   }
   final fields = find.byType(TextFormField);
   expect(fields, findsNWidgets(2));

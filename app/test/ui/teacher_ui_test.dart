@@ -80,7 +80,7 @@ void main() {
     await pumpUntil(tester, find.text('布置'));
   });
 
-  testWidgets('老师可打开点评待办、历史和用户名册', (tester) async {
+  testWidgets('老师可打开点评待办和历史', (tester) async {
     final teacher = await apiLogin(teacherUser);
     final student = await apiLogin(studentUser);
     final homeworkId = await findHomeworkId(
@@ -146,7 +146,10 @@ void main() {
     await goBack(tester);
     await goBack(tester);
     await pumpUntil(tester, find.text('历史批次'));
+  }, skip: skipOssTests); // CI 无 OSS：需要上传跟读录音
 
+  testWidgets('老师可打开用户名册并筛选', (tester) async {
+    await loginAsTeacher(tester);
     await openTab(tester, '用户');
     await searchRoster(tester, studentNickname);
     expect(find.textContaining('全员'), findsWidgets);
@@ -199,7 +202,7 @@ void main() {
       await tapVisible(tester, find.text('取消选择'));
       await pumpUntilGone(tester, find.text('取消选择'));
     }
-  }, skip: skipOssTests); // CI 无 OSS：需要上传跟读录音
+  });
 
   testWidgets('老师我的页菜单都能打开', (tester) async {
     await loginAsTeacher(tester);
