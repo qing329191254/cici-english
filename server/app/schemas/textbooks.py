@@ -48,10 +48,16 @@ class TextbookUnitUpdate(BaseModel):
     sort_order: int | None = None
 
 
+class BookImportSampleItem(BaseModel):
+    en: str
+    zh: str = ""
+
+
 class BookImportUnitPreview(BaseModel):
     title: str
     entry_count: int
     sample_ens: list[str] = Field(default_factory=list)
+    sample_items: list[BookImportSampleItem] = Field(default_factory=list)
     existing_count: int = 0
     incoming_count: int = 0
     will_conflict: bool = False
@@ -65,6 +71,7 @@ class BookImportPreview(BaseModel):
     unit_count: int
     units: list[BookImportUnitPreview] = Field(default_factory=list)
     conflict_unit_count: int = 0
+    warning: str = ""
 
 
 class BookImportResult(BaseModel):

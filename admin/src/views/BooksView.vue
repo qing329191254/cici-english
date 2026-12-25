@@ -203,6 +203,8 @@
           <el-radio value="auto">自动识别</el-radio>
           <el-radio value="word_list">单词表</el-radio>
           <el-radio value="lesson_dialog">课文翻译</el-radio>
+          <el-radio value="recite_list">背诵清单</el-radio>
+          <el-radio value="exam_list">考点清单</el-radio>
           <el-radio value="csv">CSV</el-radio>
           <el-radio value="flashcard_xlsx">闪卡 Excel</el-radio>
         </el-radio-group>
@@ -241,7 +243,7 @@
     </el-form>
     <p class="muted" style="margin: 0 0 10px">
       先预览再写入。新建教材可避免导错书；导错后 30 分钟内可撤销本次导入。开启自动例句时导入会更慢。
-      闪卡 Excel 会自动补全中文释义；有嵌入图才上传图片，页码列忽略。
+      闪卡 Excel 会自动补全中文释义，预览里能看到补出的中文；有嵌入图才上传图片，页码列忽略。
     </p>
     <el-input
       v-if="importFormat !== 'flashcard_xlsx'"
@@ -269,13 +271,14 @@
           · {{ importPreview.conflict_unit_count }} 个单元已有内容
         </span>
       </div>
-      <el-table :data="importPreview.units" size="small" max-height="220">
-        <el-table-column prop="title" label="单元" min-width="160" />
+      <div v-if="importPreview.warning" class="warn">{{ importPreview.warning }}</div>
+      <el-table :data="importPreview.units" size="small" max-height="280">
+        <el-table-column prop="title" label="单元" min-width="140" />
         <el-table-column prop="incoming_count" label="本次" width="70" />
         <el-table-column prop="existing_count" label="已有" width="70" />
-        <el-table-column label="示例" min-width="180">
+        <el-table-column label="示例" min-width="240">
           <template #default="{ row }">
-            {{ (row.sample_ens || []).join(' / ') }}
+            {{ previewSampleText(row) }}
           </template>
         </el-table-column>
       </el-table>
@@ -300,6 +303,7 @@ import type {
   BookImportDestination,
   BookImportFormat,
   BookImportPreview,
+  BookImportUnitPreview,
   BookImportStrategy,
   BookImportTarget,
 } from '../api/books'
@@ -786,12 +790,28 @@ const undoing = ref(false)
 const latestUndoBatch = ref<BookImportBatch | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 
+function previewSampleText(row: BookImportUnitPreview) {
+  const items = row.sample_items || []
+  if (items.length) {
+    return items
+      .map((item) => (item.zh ? `${item.en} ${item.zh}` : item.en))
+      .join(' / ')
+  }
+  return (row.sample_ens || []).join(' / ')
+}
+
 const importPlaceholder = computed(() => {
   if (importFormat.value === 'lesson_dialog') {
     return 'Unit 1 Greetings\nLi Ming: Hello!\nLi Ming：你好！'
   }
   if (importFormat.value === 'word_list') {
     return 'Unit 1\n1.hello /həˈləʊ/  1. 你好\n2.How are you?  2. 你好吗？'
+  }
+  if (importFormat.value === 'recite_list') {
+    return '必背单词\nfull /fʊl/ adj. 完整的；满的\n核心短语\n交朋友 make friends'
+  }
+  if (importFormat.value === 'exam_list') {
+    return '名词：husband, wife\n短语\nplay chess, have fun\n句型\n1.They have fun every day.'
   }
   if (importFormat.value === 'flashcard_xlsx') {
     return '请上传闪卡 .xlsx（列：图片 / 英文 / 页码可忽略）'
@@ -823,7 +843,7 @@ function openImportDialog() {
   importText.value = ''
   importFile.value = null
   importFormat.value = 'auto'
-  importDestination.value = 'new_book'
+  importDestination.value = activeBook.value ? 'existing_book' : 'new_book'
   importStrategy.value = 'overwrite_units'
   importTarget.value = 'split_units'
   importFillExamples.value = true
@@ -856,8 +876,6 @@ function onFile(e: Event) {
     if (importFormat.value === 'auto') {
       if (file.name.includes('课文') || file.name.includes('翻译')) {
         importFormat.value = 'lesson_dialog'
-      } else if (file.name.includes('单词') || file.name.includes('词表')) {
-        importFormat.value = 'word_list'
       }
     }
     return
@@ -1150,7 +1168,8 @@ async function onUndoImport() {
   font-weight: 600;
   margin-bottom: 8px;
 }
-.import-preview__title .warn {
+.import-preview__title .warn,
+.import-preview .warn {
   color: #e6a23c;
   font-weight: 500;
 }

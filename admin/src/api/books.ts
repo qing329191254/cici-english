@@ -1,15 +1,28 @@
 import { apiFetch, apiUpload } from './client'
 import type { BookUnit, Textbook, WordEntry, WordKind } from '../types'
 
-export type BookImportFormat = 'auto' | 'csv' | 'word_list' | 'lesson_dialog' | 'flashcard_xlsx'
+export type BookImportFormat =
+  | 'auto'
+  | 'csv'
+  | 'word_list'
+  | 'lesson_dialog'
+  | 'recite_list'
+  | 'exam_list'
+  | 'flashcard_xlsx'
 export type BookImportTarget = 'split_units' | 'current_unit'
 export type BookImportDestination = 'new_book' | 'existing_book'
 export type BookImportStrategy = 'overwrite_units' | 'append' | 'skip_existing'
+
+export interface BookImportSampleItem {
+  en: string
+  zh: string
+}
 
 export interface BookImportUnitPreview {
   title: string
   entry_count: number
   sample_ens: string[]
+  sample_items?: BookImportSampleItem[]
   existing_count: number
   incoming_count: number
   will_conflict: boolean
@@ -23,6 +36,7 @@ export interface BookImportPreview {
   unit_count: number
   units: BookImportUnitPreview[]
   conflict_unit_count: number
+  warning?: string
 }
 
 export interface BookImportResult {

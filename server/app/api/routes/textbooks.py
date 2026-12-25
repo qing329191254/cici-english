@@ -41,7 +41,8 @@ from app.services.content_import import (
     unit_match_key,
 )
 from app.services.example_gen import ExampleNeed
-from app.services.zh_enrich import enrich_parsed_entries
+from app.services import zh_enrich
+from app.services.zh_enrich import enrich_parsed_units
 
 logger = logging.getLogger(__name__)
 
@@ -443,6 +444,12 @@ async def _read_import_payload(
     return raw, filename
 
 
+def _parsed_needs_zh(parsed: ParsedBookContent) -> bool:
+    if parsed.format is ImportFormat.flashcard_xlsx:
+        return True
+    return any(not (e.zh or "").strip() for unit in parsed.units for e in unit.entries)
+
+
 def _parse_import_payload(
     raw: bytes,
     filename: str,
@@ -473,7 +480,15 @@ def _parse_import_payload(
         raise HTTPException(status_code=400, detail=f"无法读取文件: {exc}") from exc
     if not lines:
         raise HTTPException(status_code=400, detail="文件没有可解析内容")
-    parsed = parse_content(lines, fmt, default_unit_title=default_unit_title)
+    try:
+        parsed = parse_content(
+            lines,
+            fmt,
+            default_unit_title=default_unit_title,
+            filename=filename,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not parsed.units or parsed.entry_count == 0:
         raise HTTPException(status_code=400, detail="没有解析到可导入词条")
     return parsed
@@ -608,6 +623,11 @@ async def preview_book_import(
 ):
     raw, filename = await _read_import_payload(file=file, text=text)
     parsed = _parse_import_payload(raw, filename, format)
+    if _parsed_needs_zh(parsed):
+        try:
+            await enrich_parsed_units(parsed.units)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("import preview enrich failed: %s", exc)
     existing_by_key: dict[str, TextbookUnit] = {}
     if book_id is not None:
         await _get_book(db, book_id)
@@ -635,11 +655,28 @@ async def preview_book_import(
                 title=unit.title,
                 entry_count=len(unit.entries),
                 sample_ens=[e.en for e in unit.entries[:3]],
+                sample_items=[
+                    {"en": e.en, "zh": (e.zh or "").strip()}
+                    for e in unit.entries[:6]
+                ],
                 existing_count=existing_count,
                 incoming_count=len(unit.entries),
                 will_conflict=will_conflict,
             )
         )
+
+    missing_zh = [
+        e.en
+        for unit in parsed.units
+        for e in unit.entries
+        if not (e.zh or "").strip()
+    ]
+    warning = ""
+    if missing_zh:
+        sample = "、".join(missing_zh[:5])
+        warning = f"仍有 {len(missing_zh)} 条缺少中文释义（如 {sample}）"
+        if zh_enrich.last_error:
+            warning += f"。{zh_enrich.last_error}"
 
     return BookImportPreview(
         format=parsed.format.value,
@@ -649,6 +686,7 @@ async def preview_book_import(
         unit_count=len(parsed.units),
         units=previews,
         conflict_unit_count=conflict_unit_count,
+        warning=warning,
     )
 
 
@@ -710,16 +748,18 @@ async def commit_book_import(
     parsed = _parse_import_payload(
         raw, filename, format, default_unit_title=default_unit_title
     )
-    if parsed.format is ImportFormat.flashcard_xlsx:
+    if _parsed_needs_zh(parsed):
         all_entries = [e for u in parsed.units for e in u.entries]
-        await enrich_parsed_entries(all_entries)
+        await enrich_parsed_units(parsed.units)
         missing_zh = [e.en for e in all_entries if not (e.zh or "").strip()]
         if missing_zh:
             sample = "、".join(missing_zh[:5])
-            raise HTTPException(
-                status_code=400,
-                detail=f"仍有 {len(missing_zh)} 条缺少中文释义（如 {sample}），请配置大模型或手工填写后重试",
-            )
+            detail = f"仍有 {len(missing_zh)} 条缺少中文释义（如 {sample}）"
+            if zh_enrich.last_error:
+                detail += f"。{zh_enrich.last_error}"
+            else:
+                detail += "，请配置大模型或手工填写后重试"
+            raise HTTPException(status_code=400, detail=detail)
 
     existing_units = list(
         (
