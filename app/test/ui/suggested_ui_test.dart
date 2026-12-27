@@ -714,6 +714,70 @@ void main() {
     await pumpUntilCatalogCached(tester, username, homeworkTitle: second);
   }, timeout: const Timeout(Duration(minutes: 2)));
 
+  testWidgets('学习页下拉刷新失败：弹出失败提示，上次的作业和份数都留着；恢复后再下拉出现新作业', (tester) async {
+    final account = await apiCreateStudent(nickname: '刷新失败学生');
+    final username = account['username'] as String;
+    final teacher = await apiLogin(teacherUser);
+    final stamp = DateTime.now().millisecondsSinceEpoch % 100000;
+    final first = 'UI刷新作业A-$stamp';
+    final second = 'UI刷新作业B-$stamp';
+    const failText = 'UI 测试注入的失败';
+    final teacherToken = teacher['access_token'] as String;
+    Future<void> assign(String title) async {
+      final created = await apiPost(
+        '/teacher/homework',
+        teacherToken,
+        {
+          'title': title,
+          'subtitle': 'catalog-refresh-fail',
+          'words': [
+            {'en': 'cat', 'zh': '猫'},
+          ],
+          'recipients': [
+            {'student_id': account['id'], 'modes': ['cards']},
+          ],
+        },
+        expectStatus: 201,
+      );
+      addTearDown(() => apiDeleteHomework(teacherToken, created['id'] as int));
+    }
+
+    Future<void> pullToRefresh() async {
+      await tester.fling(
+        find.text(first).hitTestable(),
+        const Offset(0, 400),
+        1000,
+      );
+    }
+
+    await assign(first);
+    await loginAsStudentAccount(
+      tester,
+      username: username,
+      password: demoPassword,
+    );
+    await pumpUntil(tester, find.text(first));
+    expect(find.text('1 份'), findsOneWidget);
+    await pumpUntilCatalogCached(tester, username, homeworkTitle: first);
+
+    await assign(second);
+    addTearDown(() => setApiFailure('/books', 0));
+    await setApiFailure('/books', 503);
+    await pullToRefresh();
+    await pumpUntil(tester, find.text(failText));
+    expect(find.text(first), findsOneWidget, reason: '刷新失败把上次的作业清掉了');
+    expect(find.text('1 份'), findsOneWidget, reason: '刷新失败改了作业份数');
+    expect(find.text(second), findsNothing, reason: '刷新失败不应当成成功显示新作业');
+    expect(find.text('加载中'), findsNothing, reason: '刷新失败不应退回骨架屏');
+    await pumpUntilGone(tester, find.text(failText));
+
+    await setApiFailure('/books', 0);
+    await pullToRefresh();
+    await pumpUntil(tester, find.text(second));
+    expect(find.text('2 份'), findsOneWidget);
+    expect(find.text(failText), findsNothing);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
   testWidgets('同一台设备换账号后看不到上一个人的最近练习，换回来仍在', (tester) async {
     final other = await apiCreateStudent(nickname: '换号学生');
     final sentence =
