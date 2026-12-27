@@ -28,6 +28,7 @@ export interface ApiMallOrder {
   user_id?: number | null
   username?: string
   nickname?: string
+  user_deleted?: boolean
 }
 
 export function mapGift(g: ApiMallGift): MallGift {
@@ -56,6 +57,7 @@ export function mapOrder(o: ApiMallOrder): MallOrder {
     code: o.verify_code,
     username: o.username || '',
     nickname: o.nickname || '',
+    userDeleted: Boolean(o.user_deleted),
     createdAt: o.created_at,
     verifiedAt: o.verified_at || undefined,
   }

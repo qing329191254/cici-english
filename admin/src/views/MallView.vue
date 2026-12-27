@@ -82,6 +82,9 @@
             <template #default="{ row }">
               {{ row.nickname || row.username || '—' }}
               <span v-if="row.username" class="muted"> · {{ row.username }}</span>
+              <el-tag v-if="row.userDeleted" type="info" size="small" style="margin-left: 6px">
+                账号已删除
+              </el-tag>
             </template>
           </el-table-column>
           <el-table-column prop="giftTitle" label="礼品" min-width="140" />

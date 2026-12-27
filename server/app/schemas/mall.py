@@ -131,6 +131,7 @@ class MallOrderOut(BaseModel):
     user_id: int | None = None
     username: str = ""
     nickname: str = ""
+    user_deleted: bool = False
 
     model_config = {"from_attributes": True}
 

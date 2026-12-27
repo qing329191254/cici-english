@@ -1500,7 +1500,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
             ),
             const SizedBox(height: 14),
             const Text(
-              '注销后将删除账号及学习进度、录音、积分等个人数据，且不可恢复。请输入登录密码确认。',
+              '注销后将删除账号及学习进度、录音、积分等个人数据，且不可恢复；兑换订单会保留账号与昵称，用于礼品发放。请输入登录密码确认。',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 14,

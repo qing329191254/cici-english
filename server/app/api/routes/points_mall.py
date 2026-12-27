@@ -215,13 +215,18 @@ def _order_out(
         user_id=order.user_id,
         username=username,
         nickname=nickname,
+        user_deleted=order.user_id is None,
     )
 
 
-async def _user_label(db: AsyncSession, user_id: int) -> tuple[str, str]:
-    row = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+async def _user_label(db: AsyncSession, order: MallOrder) -> tuple[str, str]:
+    row = None
+    if order.user_id is not None:
+        row = (
+            await db.execute(select(User).where(User.id == order.user_id))
+        ).scalar_one_or_none()
     if row is None:
-        return "", ""
+        return order.user_username, order.user_nickname or order.user_username
     return row.username, row.nickname or row.username
 
 
@@ -328,6 +333,8 @@ async def redeem_gift(
     code = f"CICI-{secrets.token_hex(3).upper()}"
     order = MallOrder(
         user_id=user.id,
+        user_username=user.username,
+        user_nickname=user.nickname or user.username,
         gift_id=gift.id,
         gift_title=gift.title,
         cost=gift.cost,
@@ -367,7 +374,7 @@ async def _fulfill_order(db: AsyncSession, order_id: int, actor: User) -> MallOr
     await db.commit()
     await db.refresh(order)
     gift = (await db.execute(select(MallGift).where(MallGift.id == order.gift_id))).scalar_one_or_none()
-    username, nickname = await _user_label(db, order.user_id)
+    username, nickname = await _user_label(db, order)
     return _order_out(
         order,
         gift_slug=gift.slug if gift else "",
@@ -697,7 +704,7 @@ async def admin_list_orders(
     out: list[MallOrderOut] = []
     for o in rows:
         gift = (await db.execute(select(MallGift).where(MallGift.id == o.gift_id))).scalar_one_or_none()
-        username, nickname = await _user_label(db, o.user_id)
+        username, nickname = await _user_label(db, o)
         out.append(
             _order_out(
                 o,

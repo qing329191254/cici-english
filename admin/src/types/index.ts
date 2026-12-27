@@ -67,6 +67,7 @@ export interface MallOrder {
   code: string
   username?: string
   nickname?: string
+  userDeleted?: boolean
   createdAt: string
   verifiedAt?: string
 }

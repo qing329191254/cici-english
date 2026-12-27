@@ -529,7 +529,14 @@ class MallOrder(Base):
     __tablename__ = "mall_orders"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # 学生被删后订单保留，user_id 置空，靠下面的快照识别兑换人
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    user_username: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    user_nickname: Mapped[str] = mapped_column(String(64), default="", server_default="")
     gift_id: Mapped[int] = mapped_column(ForeignKey("mall_gifts.id", ondelete="RESTRICT"), index=True)
     gift_title: Mapped[str] = mapped_column(String(128))
     cost: Mapped[int] = mapped_column(Integer)
