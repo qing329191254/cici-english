@@ -166,7 +166,18 @@ jobs:
           script_stop: true
           script: |
             set -euo pipefail
-            nginx -t
+            conf_src=/opt/cici-english/deploy/nginx.conf
+            if [ -f /etc/nginx/ssl/cicilongkou.cn.fullchain.cer ]; then
+              conf_src=/opt/cici-english/deploy/nginx-ssl.conf
+            fi
+            conf_dst=/etc/nginx/conf.d/cici-api.conf
+            cp -a "$conf_dst" /tmp/cici-api.conf.bak
+            cp "$conf_src" "$conf_dst"
+            if ! nginx -t; then
+              cp -a /tmp/cici-api.conf.bak "$conf_dst"
+              echo "nginx -t failed, restored previous $conf_dst" >&2
+              exit 1
+            fi
             systemctl reload nginx
             curl -fsS http://127.0.0.1/api/v1/health
             echo

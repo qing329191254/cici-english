@@ -26,6 +26,7 @@
 | 删除与级联 | 适用 | 删作业、删词集、删教材、删用户、撤销导入 | `test_delivery_homework.py`、`test_delivery_import.py`、后台一次性增删 |
 | 时间规则 | 适用 | 在线 TTL 60s、导入撤销 30 分钟、App 版本比较、已完成作业 30 天归档 | `test_delivery_session.py`、`test_delivery_import.py`、`test_delivery_admin_ops.py` |
 | 限流 | 不纳入 | 需求与实现均未做接口限流 | — |
+| 传输体积 | 适用 | 学习页首屏要拉全部课本（生产约 2MB JSON），`/api/` 不压缩时冷启动慢 | `server/tests/test_deploy_nginx.py`：两份 nginx 配置的 `/api/` 都对 `application/json` 开 gzip、不压 APK；Deploy ECS 会把仓库配置装到 `/etc/nginx`，`nginx -t` 不过就还原 |
 
 性能压测、容量规划默认不纳入。
 
