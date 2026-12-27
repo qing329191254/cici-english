@@ -94,6 +94,20 @@ class PracticeSettings(Base):
     )
 
 
+class PointsSettings(Base):
+    """单行配置：积分规则。"""
+
+    __tablename__ = "points_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    homework_submit_points: Mapped[int] = mapped_column(Integer, default=5)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+
 class PracticeCategory(Base):
     __tablename__ = "practice_categories"
 

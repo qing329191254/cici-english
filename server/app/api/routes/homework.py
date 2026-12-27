@@ -52,13 +52,13 @@ from app.services.homework_mastery import (
     speak_unpassed_count,
     waive_speak_for_student,
 )
+from app.services.points_rules import homework_submit_points
 
 teacher_router = APIRouter(prefix="/teacher/homework", tags=["teacher-homework"])
 student_router = APIRouter(prefix="/homework", tags=["homework"])
 teacher_reviews_router = APIRouter(prefix="/teacher/reviews", tags=["teacher-reviews"])
 
 _DONE_RECENT_DAYS = 30
-HOMEWORK_SUBMIT_POINTS = 5
 
 
 async def _speak_stats_by_homework(
@@ -731,20 +731,21 @@ async def complete_homework(
         )
     )
     if award_result.rowcount == 1:
-        awarded = HOMEWORK_SUBMIT_POINTS
-        await db.execute(
-            update(User)
-            .where(User.id == user.id)
-            .values(points=User.points + awarded)
-        )
-        db.add(
-            PointsLedger(
-                user_id=user.id,
-                delta=awarded,
-                title=f"交作业 · {row.title}",
-                actor_user_id=None,
+        awarded = await homework_submit_points(db)
+        if awarded > 0:
+            await db.execute(
+                update(User)
+                .where(User.id == user.id)
+                .values(points=User.points + awarded)
             )
-        )
+            db.add(
+                PointsLedger(
+                    user_id=user.id,
+                    delta=awarded,
+                    title=f"交作业 · {row.title}",
+                    actor_user_id=None,
+                )
+            )
     else:
         prog.done = True
         prog.completed_at = now

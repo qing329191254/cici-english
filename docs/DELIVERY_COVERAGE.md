@@ -12,7 +12,7 @@
 | 登录与会话 | 适用 | 学生/老师单设备 JWT；管理员可多端；禁用与改密作废会话 | `server/tests/test_auth.py`、`server/tests/test_delivery_session.py`、App `login_ui_test.dart`、后台 `login.spec.ts` |
 | 角色权限 | 适用 | 学生 / 老师 / 运营后台三种角色 | `server/tests/test_delivery_gaps.py`、`test_delivery_session.py`、后台登录越权 |
 | 多租户 / 数据隔离 | 适用（按账号隔离，无班级租户） | 学生只能看自己的作业、积分、兑换；老师只管自己发出的作业 | `test_homework.py`、`test_delivery_homework.py`、`test_delivery_mall.py` |
-| 数量 / 账务 | 适用 | 积分余额、流水、作业交卷 +5、商城扣分与库存 | `test_points.py`、`test_homework_points.py`、`test_delivery_mall.py` |
+| 数量 / 账务 | 适用 | 积分余额、流水、作业交卷按配置发分（默认 +5）、商城扣分与库存 | `test_points.py`、`test_homework_points.py`、`test_delivery_mall.py` |
 | 并发与超卖 | 适用 | 礼品库存、积分余额、交作业只发一次分、唯一手机号 | `server/tests/test_delivery_concurrency.py` |
 | 幂等 / 重复提交 | 适用 | 交作业重复提交、兑换库存耗尽、订单重复发放 | `test_homework_points.py`、`test_delivery_mall.py`、`test_delivery_concurrency.py` |
 | 支付或外部回调 | 不纳入 | 需求明确不做 App 内支付开通 | — |
@@ -50,7 +50,7 @@
 | 老师词集 | 创建词集、写入词条、再读仍在 | 布置作业时可选用该词集 | 学生不能进老师词集；空收件人不能布置 | 角色权限；删除与级联 | `test_delivery_gaps.py` `test_delivery_homework.py` | 词集管理里新建、加词、改名后能看到词和改名，确认删除后列表不再有该词集 | 已覆盖 |
 | 作业布置 / 完成 / 进度 | 老师布置后学生列表出现；交作业后老师完成人数 +1 | 学生再拉列表 `done=true`；老师详情 `completed_count` | 未布置给你 403；学生不能布置；空学生 422 | 角色隔离；幂等 | `test_homework.py` `test_delivery_homework.py` | `z_closed_loop_ui_test.dart` | 已覆盖 |
 | 作业过关 | 按老师开放的模式逐词过关（选择题答对、拼写答对、跟读服务端评测 ≥80；只开卡片时过完卡片）后才能交 | 老师详情 `mastered_count` / `mastery_word_count` 与学生列表一致；老师可豁免跟读 | 只答错选择题仍未过关、交作业 400；跟读 79 不过 80 过；`word-progress` 老师 403、未布置 403、无 token 401、作业不存在 404、词不在作业 400、未知类型 400 | 角色权限；数量 | `test_homework_mastery.py` | 只开卡片的作业走完后交作业，先点「再想想」弹框关闭、仍未交；只开选择题的作业答错的词本轮再次出现，回 Hub 看到「已掌握 2/3」点交作业被拦且不弹确认框，再进只练这个词，答对后看到「全部单词已过关，可以交作业」并交上，老师侧已完成、过关 3/3 | 接口与 UI 已覆盖；真机跟读 80 分门槛未覆盖 |
-| 交作业积分 | 首次 +5，流水一条「交作业 · …」 | 学生 `/auth/me` 与流水一致；撤回再交不加第二次 | 并发连交仍只发一次分 | 数量/账务；幂等；并发 | `test_homework_points.py` `test_delivery_concurrency.py` | 学生交作业 UI | 已覆盖 |
+| 交作业积分 | 首次按运营后台「积分规则」发分（默认 +5），流水一条「交作业 · …」；配 0 不发分不记流水 | 学生 `/auth/me` 与流水一致；撤回再交不加第二次 | 并发连交仍只发一次分；配置超出 0–100 返回 422、老师改配置 403 | 数量/账务；幂等；并发 | `test_homework_points.py` `test_delivery_concurrency.py` | 学生交作业 UI | 已覆盖 |
 | 跟读录音与点评 | 录音进入待点评；老师写评语并发回 | 老师待办减少；学生积分按点评变动 | 未布置不能交录音；其他老师不能点评；OSS 未配置 503 | 上传；角色权限；数量 | `test_delivery_homework.py` `test_delivery_media.py` | `suggested_ui_test.dart` 老师提交点评；历史批次点进学生后看到词和「待点评」；真机录音 | 接口与老师点评 UI 已覆盖；真机录音未覆盖 |
 | 学习记录 / 收藏 / 口语报告 | 写事件后学习记录页看到标题和结果；低分词和分数出现在口语报告 | 刷新列表仍在；取消收藏后消失 | 未登录 401；无匹配文案 | 删除与级联 | `test_study.py` `test_delivery_study.py` | 学习记录搜索与回读；口语报告看到词和分数 | 已覆盖 |
 | 老师调分 | 余额与流水同时变化 | 学生再读余额；老师调分记录可见 | 学生不能调分；扣成负数失败 | 数量/账务；角色权限 | `test_points.py` `test_delivery_mall.py` | 老师提交大额扣分看到「积分不足」；搜索无结果看到「没有匹配的调整记录」 | 已覆盖 |

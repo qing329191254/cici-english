@@ -37,9 +37,12 @@ from app.schemas.mall import (
     PointsAdjustRequest,
     PointsLedgerOut,
     PointsLedgerPageOut,
+    PointsSettingsOut,
+    PointsSettingsUpdate,
     TeacherPointsAdjustOut,
     TeacherPointsAdjustPageOut,
 )
+from app.services.points_rules import ensure_points_settings, homework_submit_points
 
 _ALLOWED_ICON_TYPES = {
     "image/jpeg": ".jpg",
@@ -444,6 +447,26 @@ async def admin_adjust_points(
     student = await _resolve_student(db, body)
     await _apply_points_adjust(db, student=student, delta=body.delta, title=body.title, actor=actor)
     return {"ok": True, "points": student.points}
+
+
+@admin_points_router.get("/settings", response_model=PointsSettingsOut)
+async def admin_get_points_settings(
+    _: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    return PointsSettingsOut(homework_submit_points=await homework_submit_points(db))
+
+
+@admin_points_router.put("/settings", response_model=PointsSettingsOut)
+async def admin_update_points_settings(
+    body: PointsSettingsUpdate,
+    _: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    row = await ensure_points_settings(db)
+    row.homework_submit_points = body.homework_submit_points
+    await db.commit()
+    return PointsSettingsOut(homework_submit_points=body.homework_submit_points)
 
 
 @admin_points_router.get("/ledger", response_model=AdminPointsLedgerPageOut)

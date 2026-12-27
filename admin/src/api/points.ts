@@ -19,6 +19,22 @@ export interface PointsLedgerPage {
   points: number
 }
 
+export interface PointsSettings {
+  homework_submit_points: number
+}
+
+export function fetchPointsSettings(token: string) {
+  return apiFetch<PointsSettings>('/admin/points/settings', { token })
+}
+
+export function updatePointsSettings(token: string, body: PointsSettings) {
+  return apiFetch<PointsSettings>('/admin/points/settings', {
+    method: 'PUT',
+    token,
+    body: JSON.stringify(body),
+  })
+}
+
 export function adjustPoints(
   token: string,
   body: { user_id?: number; username?: string; delta: number; title: string },

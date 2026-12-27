@@ -122,6 +122,27 @@
         </div>
         <p class="muted-note">学生兑换后为「待发放」；后台标记发放后，学生 App 会同步为「已发放」。</p>
       </el-tab-pane>
+
+      <el-tab-pane label="积分规则" name="rules">
+        <el-form v-loading="rulesLoading" label-width="110px" class="rules-form">
+          <el-form-item label="交作业积分">
+            <el-input-number
+              v-model="rulesForm.homeworkSubmitPoints"
+              :min="0"
+              :max="100"
+              :step="1"
+              step-strictly
+            />
+            <span class="unit">分 / 次</span>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" :loading="rulesSaving" @click="saveRules">保存</el-button>
+          </el-form-item>
+        </el-form>
+        <p class="muted-note">
+          学生每份作业首次交卷时发放，撤回后再交不重复发；填 0 则交作业不加分。修改只影响之后交的作业。
+        </p>
+      </el-tab-pane>
     </el-tabs>
   </el-card>
 
@@ -192,10 +213,17 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { fetchPointsSettings, updatePointsSettings } from '../api/points'
+import { useAuthStore } from '../stores/auth'
 import { useMallStore } from '../stores/mall'
 import type { MallGift, MallOrder, OrderStatus } from '../types'
 
 const mall = useMallStore()
+const auth = useAuthStore()
+
+const rulesLoading = ref(false)
+const rulesSaving = ref(false)
+const rulesForm = reactive({ homeworkSubmitPoints: 5 })
 
 onMounted(async () => {
   try {
@@ -203,7 +231,37 @@ onMounted(async () => {
   } catch (e) {
     ElMessage.error(e instanceof Error ? e.message : '加载商城失败')
   }
+  await loadRules()
 })
+
+async function loadRules() {
+  if (!auth.state.token) return
+  rulesLoading.value = true
+  try {
+    const s = await fetchPointsSettings(auth.state.token)
+    rulesForm.homeworkSubmitPoints = s.homework_submit_points
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : '加载积分规则失败')
+  } finally {
+    rulesLoading.value = false
+  }
+}
+
+async function saveRules() {
+  if (!auth.state.token) return
+  rulesSaving.value = true
+  try {
+    const s = await updatePointsSettings(auth.state.token, {
+      homework_submit_points: Math.floor(rulesForm.homeworkSubmitPoints ?? 0),
+    })
+    rulesForm.homeworkSubmitPoints = s.homework_submit_points
+    ElMessage.success('积分规则已保存')
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : '保存失败')
+  } finally {
+    rulesSaving.value = false
+  }
+}
 
 const tab = ref('gifts')
 const giftKeyword = ref('')
@@ -434,5 +492,13 @@ function formatTime(iso: string) {
 }
 .hidden-input {
   display: none;
+}
+.rules-form {
+  max-width: 420px;
+  padding-top: 8px;
+}
+.unit {
+  margin-left: 10px;
+  color: #606266;
 }
 </style>

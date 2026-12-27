@@ -11,6 +11,7 @@ from app.db.migrate import ensure_schema_patches
 from app.db.mine_seed import ensure_mine_seed
 from app.db.practice_seed import ensure_practice_seed
 from app.db.session import AsyncSessionLocal, Base, engine
+from app.services.points_rules import ensure_points_settings
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +80,7 @@ async def init_db() -> None:
                     )
                 )
 
+        await ensure_points_settings(session)
         await session.commit()
         await ensure_practice_seed(session)
         await ensure_game_catalog_seed(session)

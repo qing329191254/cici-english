@@ -48,6 +48,14 @@ class PointsAdjustRequest(BaseModel):
     title: str = Field(min_length=1, max_length=128)
 
 
+class PointsSettingsOut(BaseModel):
+    homework_submit_points: int
+
+
+class PointsSettingsUpdate(BaseModel):
+    homework_submit_points: int = Field(ge=0, le=100)
+
+
 class TeacherPointsAdjustOut(BaseModel):
     id: int
     student_user_id: int
