@@ -348,3 +348,78 @@ test('后台清空交作业积分点保存会提示且不改配置，离开再�
     expect(reset.ok()).toBeTruthy()
   }
 })
+
+test('后台把交作业积分设成 0 能保存，离开再进仍是 0，学生交作业不加分', async ({ page, request }) => {
+  const api = 'http://127.0.0.1:8000/api/v1'
+  const admin = await apiLogin(request, 'admin', 'test-only-pass')
+  const adminAuth = { Authorization: `Bearer ${admin.access_token}` }
+  try {
+    const preset = await request.put(`${api}/admin/points/settings`, {
+      headers: adminAuth,
+      data: { homework_submit_points: 9 },
+    })
+    expect(preset.ok()).toBeTruthy()
+
+    await loginAsAdmin(page)
+    await openMenu(page, '积分商城')
+    await page.getByRole('tab', { name: '积分规则' }).click()
+    const pane = page.locator('.el-tab-pane').filter({ hasText: '交作业积分' })
+    const input = pane.locator('.el-input-number input')
+    await expect(input).toHaveValue('9')
+    await input.fill('0')
+    await input.blur()
+    await expect(input).toHaveValue('0')
+    await pane.getByRole('button', { name: '保存' }).click()
+    await expectToast(page, '积分规则已保存')
+    await expect(page.locator('.el-message').getByText('请填写交作业积分（0–100）')).toHaveCount(0)
+    const saved = await request.get(`${api}/admin/points/settings`, { headers: adminAuth })
+    expect((await saved.json()).homework_submit_points).toBe(0)
+
+    await openMenu(page, '概览')
+    await expect(page.getByRole('heading', { name: '概览' })).toBeVisible()
+    await openMenu(page, '积分商城')
+    await page.getByRole('tab', { name: '积分规则' }).click()
+    await expect(input).toHaveValue('0')
+
+    const username = `1995${Date.now().toString().slice(-7)}`
+    const created = await request.post(`${api}/admin/users`, {
+      headers: adminAuth,
+      data: { username, password: '123456', role: 'student', nickname: '零积分规则学生' },
+    })
+    expect(created.status()).toBe(201)
+    const studentId = (await created.json()).id as number
+    const teacher = await apiLogin(request, '2001', '123456')
+    const hw = await request.post(`${api}/teacher/homework`, {
+      headers: { Authorization: `Bearer ${teacher.access_token}` },
+      data: {
+        title: uniqueLabel('零积分规则作业'),
+        words: [{ en: 'cat', zh: '猫' }],
+        recipients: [{ student_id: studentId, modes: ['cards'] }],
+      },
+    })
+    expect(hw.status()).toBe(201)
+    const hwId = (await hw.json()).id as number
+
+    const student = await apiLogin(request, username, '123456')
+    const studentAuth = { Authorization: `Bearer ${student.access_token}` }
+    const before = (await (await request.get(`${api}/auth/me`, { headers: studentAuth })).json())
+      .points as number
+    const cards = await request.post(`${api}/homework/${hwId}/word-progress`, {
+      headers: studentAuth,
+      data: { word: 'cat', kind: 'cards' },
+    })
+    expect(cards.ok()).toBeTruthy()
+    const done = await request.post(`${api}/homework/${hwId}/complete`, { headers: studentAuth })
+    expect(done.ok()).toBeTruthy()
+    expect((await done.json()).submit_points_delta).toBe(0)
+    const after = (await (await request.get(`${api}/auth/me`, { headers: studentAuth })).json())
+      .points as number
+    expect(after).toBe(before)
+  } finally {
+    const reset = await request.put(`${api}/admin/points/settings`, {
+      headers: adminAuth,
+      data: { homework_submit_points: 5 },
+    })
+    expect(reset.ok()).toBeTruthy()
+  }
+})
