@@ -71,14 +71,13 @@ class _UsersPageState extends State<UsersPage> {
       _loading = true;
       _loadError = null;
     });
+    // 分组失败不阻断名册
+    final groupsFuture = _groupsApi
+        .listGroups()
+        .catchError((_) => const <TeacherGroup>[]);
     try {
       final directory = await UserDirectoryService.instance.fetchDirectory();
-      List<TeacherGroup> groups = const [];
-      try {
-        groups = await _groupsApi.listGroups();
-      } catch (_) {
-        // 分组失败不阻断名册
-      }
+      final groups = await groupsFuture;
       if (!mounted) return;
       setState(() {
         _directory = directory;
@@ -536,6 +535,10 @@ class _UsersPageState extends State<UsersPage> {
                       setState(() {});
                       _onSearchChanged(v);
                     },
+                    // 手机上默认点外面不失焦；留着焦点的话，从布置作业等子页返回时
+                    // Flutter 会把焦点还给搜索框并弹出键盘，挡住轻提示。
+                    onTapOutside: (_) =>
+                        FocusManager.instance.primaryFocus?.unfocus(),
                   ),
                   const SizedBox(height: 10),
                   SingleChildScrollView(

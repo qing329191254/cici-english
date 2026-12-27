@@ -118,8 +118,8 @@ class TeacherHomeworkService extends ChangeNotifier {
 
   Future<void> loadAssignableWordSets() async {
     try {
-      final mine = await _wordSets.listMine();
-      final textbooks = await _books.listTextbookWordSets();
+      final (mine, textbooks) =
+          await (_wordSets.listMine(), _books.listTextbookWordSets()).wait;
       _assignableSets = [...mine, ...textbooks];
       notifyListeners();
     } catch (_) {

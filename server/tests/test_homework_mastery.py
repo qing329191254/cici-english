@@ -17,6 +17,7 @@ async def _create(
     student_id: int,
     modes: list[str],
     title: str,
+    words: list[dict] | None = None,
 ) -> dict:
     teacher = await login(client, "2001")
     created = await client.post(
@@ -24,7 +25,7 @@ async def _create(
         headers=auth_headers(teacher["access_token"]),
         json={
             "title": title,
-            "words": [{"en": "cat", "zh": "猫"}, {"en": "dog", "zh": "狗"}],
+            "words": words or [{"en": "cat", "zh": "猫"}, {"en": "dog", "zh": "狗"}],
             "recipients": [{"student_id": student_id, "modes": modes}],
         },
     )
@@ -382,3 +383,192 @@ async def test_teacher_sees_mastery_and_can_waive_speak(client: AsyncClient) -> 
     cat = next(row for row in match["word_mastery"] if row["word"] == "cat")
     assert cat["speak_waived"] is True
     assert cat["mastered"] is True
+
+
+async def _student_view(client: AsyncClient, token: str, hw_id: int) -> dict:
+    listed = await client.get(f"{API}/homework", headers=auth_headers(token))
+    assert listed.status_code == 200, listed.text
+    return next(row for row in listed.json() if row["id"] == hw_id)
+
+
+async def test_speak_waive_rejects_outsiders_and_keeps_mastery(client: AsyncClient) -> None:
+    student = await create_user(client, nickname="pytest-waive-guard")
+    stranger = await create_user(client, nickname="pytest-waive-stranger")
+    other_teacher = await create_user(client, role="teacher", nickname="pytest-waive-teacher")
+    hw = await _create(
+        client,
+        student_id=student["id"],
+        modes=["speak"],
+        title="pytest-waive-guard",
+    )
+    choice_hw = await _create(
+        client,
+        student_id=student["id"],
+        modes=["meaningChoice"],
+        title="pytest-waive-no-speak",
+    )
+    hw_id = hw["id"]
+    token = student["access_token"]
+    url = f"{API}/teacher/homework/{hw_id}/students/{student['id']}/speak-waive"
+    teacher = await login(client, "2001")
+
+    async def recipient_counts() -> tuple[int, int]:
+        detail = await client.get(
+            f"{API}/teacher/homework/{hw_id}",
+            headers=auth_headers(teacher["access_token"]),
+        )
+        assert detail.status_code == 200, detail.text
+        row = next(
+            r for r in detail.json()["recipients"] if r["student_id"] == student["id"]
+        )
+        return row["mastered_count"], row["speak_unpassed_count"]
+
+    by_other_teacher = await client.post(
+        url, headers=auth_headers(other_teacher["access_token"])
+    )
+    assert by_other_teacher.status_code == 403, by_other_teacher.text
+    assert by_other_teacher.json()["detail"] == "无权操作此作业"
+
+    by_student = await client.post(url, headers=auth_headers(token))
+    assert by_student.status_code == 403, by_student.text
+
+    anonymous = await client.post(url)
+    assert anonymous.status_code == 401, anonymous.text
+
+    not_recipient = await client.post(
+        f"{API}/teacher/homework/{hw_id}/students/{stranger['id']}/speak-waive",
+        headers=auth_headers(teacher["access_token"]),
+    )
+    assert not_recipient.status_code == 404, not_recipient.text
+    assert not_recipient.json()["detail"] == "该学生不在这份作业里"
+
+    no_speak = await client.post(
+        f"{API}/teacher/homework/{choice_hw['id']}/students/{student['id']}/speak-waive",
+        headers=auth_headers(teacher["access_token"]),
+    )
+    assert no_speak.status_code == 400, no_speak.text
+    assert no_speak.json()["detail"] == "这份作业没有开放跟读"
+
+    missing = await client.post(
+        f"{API}/teacher/homework/{hw_id + 100000}/students/{student['id']}/speak-waive",
+        headers=auth_headers(teacher["access_token"]),
+    )
+    assert missing.status_code == 404, missing.text
+
+    assert await recipient_counts() == (0, 2)
+    view = await _student_view(client, token, hw_id)
+    assert view["mastery_ready"] is False
+    assert view["mastered_count"] == 0
+    assert all(row["speak_waived"] is False for row in view["word_mastery"])
+    choice_view = await _student_view(client, token, choice_hw["id"])
+    assert all(row["speak_waived"] is False for row in choice_view["word_mastery"])
+    blocked = await client.post(
+        f"{API}/homework/{hw_id}/complete", headers=auth_headers(token)
+    )
+    assert blocked.status_code == 400, blocked.text
+
+    waived = await client.post(url, headers=auth_headers(teacher["access_token"]))
+    assert waived.status_code == 200, waived.text
+    assert await recipient_counts() == (2, 0)
+
+
+async def test_spelling_wrong_does_not_pass(client: AsyncClient) -> None:
+    student = await create_user(client, nickname="pytest-mastery-spell")
+    hw = await _create(
+        client,
+        student_id=student["id"],
+        modes=["spelling"],
+        title="pytest-mastery-spell-only",
+    )
+    token = student["access_token"]
+    hw_id = hw["id"]
+    url = f"{API}/homework/{hw_id}/word-progress"
+
+    for word in ("cat", "dog"):
+        wrong = await client.post(
+            url,
+            headers=auth_headers(token),
+            json={"word": word, "kind": "spelling", "correct": False},
+        )
+        assert wrong.status_code == 200, wrong.text
+        assert wrong.json()["mastered_count"] == 0
+        assert wrong.json()["mastery_ready"] is False
+
+    view = await _student_view(client, token, hw_id)
+    assert all(row["spell_passed"] is False for row in view["word_mastery"])
+    blocked = await client.post(
+        f"{API}/homework/{hw_id}/complete", headers=auth_headers(token)
+    )
+    assert blocked.status_code == 400, blocked.text
+    assert "0/2" in blocked.json()["detail"]
+
+    first = await client.post(
+        url,
+        headers=auth_headers(token),
+        json={"word": "cat", "kind": "spelling", "correct": True},
+    )
+    assert first.status_code == 200, first.text
+    assert first.json()["mastered_count"] == 1
+    assert first.json()["mastery_ready"] is False
+    still_blocked = await client.post(
+        f"{API}/homework/{hw_id}/complete", headers=auth_headers(token)
+    )
+    assert still_blocked.status_code == 400, still_blocked.text
+
+    second = await client.post(
+        url,
+        headers=auth_headers(token),
+        json={"word": "dog", "kind": "spelling", "correct": True},
+    )
+    assert second.json()["mastery_ready"] is True
+    complete = await client.post(
+        f"{API}/homework/{hw_id}/complete", headers=auth_headers(token)
+    )
+    assert complete.status_code == 200, complete.text
+    assert complete.json()["done"] is True
+
+
+async def test_example_spelling_wrong_does_not_pass(client: AsyncClient) -> None:
+    student = await create_user(client, nickname="pytest-mastery-example-spell")
+    hw = await _create(
+        client,
+        student_id=student["id"],
+        modes=["exampleSpelling"],
+        title="pytest-mastery-example-spell",
+        words=[
+            {"en": "cat", "zh": "猫", "example_en": "The cat is cute.", "example_zh": "猫很可爱。"},
+            {"en": "dog", "zh": "狗", "example_en": "I walk my dog.", "example_zh": "我遛狗。"},
+        ],
+    )
+    token = student["access_token"]
+    hw_id = hw["id"]
+    url = f"{API}/homework/{hw_id}/word-progress"
+
+    for word in ("cat", "dog"):
+        wrong = await client.post(
+            url,
+            headers=auth_headers(token),
+            json={"word": word, "kind": "exampleSpelling", "correct": False},
+        )
+        assert wrong.status_code == 200, wrong.text
+        assert wrong.json()["mastered_count"] == 0
+
+    blocked = await client.post(
+        f"{API}/homework/{hw_id}/complete", headers=auth_headers(token)
+    )
+    assert blocked.status_code == 400, blocked.text
+
+    for word in ("cat", "dog"):
+        ok = await client.post(
+            url,
+            headers=auth_headers(token),
+            json={"word": word, "kind": "exampleSpelling", "correct": True},
+        )
+        assert ok.status_code == 200, ok.text
+    view = await _student_view(client, token, hw_id)
+    assert view["mastered_count"] == 2
+    assert view["mastery_ready"] is True
+    complete = await client.post(
+        f"{API}/homework/{hw_id}/complete", headers=auth_headers(token)
+    )
+    assert complete.status_code == 200, complete.text

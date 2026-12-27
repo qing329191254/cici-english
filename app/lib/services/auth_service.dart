@@ -388,7 +388,10 @@ class AuthService {
               )
               .timeout(const Duration(seconds: 12));
           if (response.statusCode == 401) {
-            await SessionGuard.onUnauthorized(detail: parseApiDetail(response));
+            await SessionGuard.onUnauthorized(
+              detail: parseApiDetail(response),
+              requestToken: session.token,
+            );
             throw AuthException(SessionGuard.messageForDetail(parseApiDetail(response)));
           }
           if (response.statusCode < 200 || response.statusCode >= 300) {

@@ -11,7 +11,9 @@ import 'package:cici_english_app/services/points_mall_service.dart';
 import 'package:cici_english_app/services/presence_service.dart';
 import 'package:cici_english_app/services/study_catalog_cache.dart';
 import 'package:cici_english_app/services/study_catalog_service.dart';
+import 'package:cici_english_app/services/teacher_groups_api_service.dart';
 import 'package:cici_english_app/services/teacher_homework_service.dart';
+import 'package:cici_english_app/services/user_directory_service.dart';
 import 'package:cici_english_app/pages/study/word_set_hub_page.dart';
 import 'package:cici_english_app/services/teacher_review_service.dart';
 import 'package:flutter/material.dart';
@@ -492,6 +494,8 @@ Future<void> launchLoggedOutApp(WidgetTester tester) async {
   PointsMallService.instance.resetLocalState();
   TeacherHomeworkService.instance.resetLocalState();
   TeacherReviewService.instance.resetLocalState();
+  UserDirectoryService.instance.resetLocalState();
+  TeacherGroupsApiService.instance.resetLocalState();
   await configurePhoneSurface(tester);
   // 冷启动：先卸掉上一棵树，否则 AuthGate 状态会复用，启动检查不会再跑。
   await tester.pumpWidget(const SizedBox.shrink());
@@ -1094,6 +1098,7 @@ Future<http.Response> apiGetRaw(String path, String token) async {
 }
 
 /// 让隔离 API 里以 [pathSuffix] 结尾的接口延迟 [ms] 毫秒返回；ms 为 0 时恢复。
+/// 多个接口可同时设置，各自独立。
 /// 只有 server/scripts/run_ui_test_api.py 提供该能力。
 Future<void> setApiDelay(String pathSuffix, int ms) async {
   final uri = ApiConfig.uri('/__ui_test__/slow').replace(

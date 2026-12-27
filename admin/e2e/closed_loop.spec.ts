@@ -1,4 +1,12 @@
-import { confirmMessageBox, expect, loginAsAdmin, openMenu, test, uniqueLabel } from './helpers'
+import {
+  confirmMessageBox,
+  expect,
+  expectToast,
+  loginAsAdmin,
+  openMenu,
+  test,
+  uniqueLabel,
+} from './helpers'
 
 async function apiLogin(request: { post: Function }, username: string, password: string) {
   const resp = await request.post('http://127.0.0.1:8000/api/v1/auth/login', {
@@ -55,6 +63,88 @@ test('学生兑换后后台能看到待发放并标记已发放', async ({ page,
   const body = await orders.json()
   const mine = (body.items as Array<{ id: number; status: string }>).find((item) => item.id === order.id)
   expect(mine?.status).toBe('verified')
+})
+
+test('删除学生后兑换订单仍在，标账号已删除并能标记已发放', async ({ page, request }) => {
+  const api = 'http://127.0.0.1:8000/api/v1'
+  const admin = await apiLogin(request, 'admin', 'test-only-pass')
+  const adminAuth = { Authorization: `Bearer ${admin.access_token}` }
+  const giftTitle = uniqueLabel('删号礼品')
+  const nickname = uniqueLabel('删号学生')
+  const username = `1995${Date.now().toString().slice(-7)}`
+
+  const created = await request.post(`${api}/admin/users`, {
+    headers: adminAuth,
+    data: { username, password: '123456', role: 'student', nickname },
+  })
+  expect(created.status()).toBe(201)
+  const studentId = (await created.json()).id as number
+  const gift = await request.post(`${api}/admin/mall/gifts`, {
+    headers: adminAuth,
+    data: { title: giftTitle, cost: 10, stock: 2, enabled: true },
+  })
+  expect(gift.status()).toBe(201)
+  const giftId = (await gift.json()).id as number
+  const funded = await request.post(`${api}/admin/points/adjust`, {
+    headers: adminAuth,
+    data: { user_id: studentId, delta: 10, title: '删号兑换垫资' },
+  })
+  expect(funded.ok()).toBeTruthy()
+  const student = await apiLogin(request, username, '123456')
+  const redeem = await request.post(`${api}/mall/redeem`, {
+    headers: { Authorization: `Bearer ${student.access_token}` },
+    data: { gift_id: giftId },
+  })
+  expect(redeem.status()).toBe(201)
+  const orderId = (await redeem.json()).id as number
+
+  await loginAsAdmin(page)
+  await openMenu(page, '积分商城')
+  await page.getByRole('tab', { name: /兑换发放/ }).click()
+  const ordersPane = page.locator('.el-tab-pane').filter({
+    has: page.getByPlaceholder('礼品 / 账号 / 昵称'),
+  })
+  await ordersPane.getByPlaceholder('礼品 / 账号 / 昵称').fill(giftTitle)
+  const row = ordersPane.locator('.el-table__row', { hasText: giftTitle })
+  await expect(row).toBeVisible()
+  await expect(row.getByText(nickname)).toBeVisible()
+  await expect(row.getByText('账号已删除')).toHaveCount(0)
+
+  await openMenu(page, '账号管理')
+  await page.getByPlaceholder('搜索手机号 / 昵称 / 班级').fill(username)
+  const userRow = page.locator('.el-table__row', { hasText: username })
+  await userRow.getByRole('button', { name: '删除' }).click()
+  await confirmMessageBox(page)
+  await expect(page.locator('.el-table__row', { hasText: username })).toHaveCount(0)
+
+  await openMenu(page, '积分商城')
+  await page.getByRole('tab', { name: /兑换发放/ }).click()
+  await ordersPane.getByPlaceholder('礼品 / 账号 / 昵称').fill(giftTitle)
+  await expect(row).toBeVisible()
+  await expect(row.getByText(nickname)).toBeVisible()
+  await expect(row.getByText(username)).toBeVisible()
+  await expect(row.getByText('账号已删除')).toBeVisible()
+  await expect(row.getByText('待发放')).toBeVisible()
+  await row.getByRole('button', { name: '标记已发放' }).click()
+  await expect(page.getByText(`确认已向 ${nickname} 发放「${giftTitle}」？`)).toBeVisible()
+  await confirmMessageBox(page)
+  await expectToast(page, '已标记发放')
+  await expect(row.getByText('已发放')).toBeVisible()
+  await expect(row.getByRole('button', { name: '标记已发放' })).toHaveCount(0)
+  await expect(row.getByText('账号已删除')).toBeVisible()
+
+  const orders = await request.get(`${api}/admin/mall/orders`, { headers: adminAuth })
+  expect(orders.ok()).toBeTruthy()
+  const order = ((await orders.json()) as Array<Record<string, unknown>>).find(
+    (item) => item.id === orderId,
+  )
+  expect(order).toMatchObject({
+    status: 'verified',
+    user_id: null,
+    user_deleted: true,
+    username,
+    nickname,
+  })
 })
 
 test('后台导入教材后学生接口能读到，坏文件不会新建教材', async ({ page, request }) => {
@@ -142,4 +232,71 @@ test('禁用一次性账号后该账号不能再登录', async ({ page, request 
   await row.getByRole('button', { name: '删除' }).click()
   await page.locator('.el-message-box').getByRole('button', { name: '确定' }).click()
   await expect(page.getByText(username)).toHaveCount(0)
+})
+
+test('后台改交作业积分后离开再进仍是新值，学生交作业按新值发分', async ({ page, request }) => {
+  const api = 'http://127.0.0.1:8000/api/v1'
+  const admin = await apiLogin(request, 'admin', 'test-only-pass')
+  const adminAuth = { Authorization: `Bearer ${admin.access_token}` }
+  try {
+    await loginAsAdmin(page)
+    await openMenu(page, '积分商城')
+    await page.getByRole('tab', { name: '积分规则' }).click()
+    const pane = page.locator('.el-tab-pane').filter({ hasText: '交作业积分' })
+    const input = pane.locator('.el-input-number input')
+    await expect(input).toHaveValue('5')
+    await input.fill('9')
+    await input.blur()
+    await pane.getByRole('button', { name: '保存' }).click()
+    await expectToast(page, '积分规则已保存')
+    const saved = await request.get(`${api}/admin/points/settings`, { headers: adminAuth })
+    expect((await saved.json()).homework_submit_points).toBe(9)
+
+    await openMenu(page, '概览')
+    await expect(page.getByRole('heading', { name: '概览' })).toBeVisible()
+    await openMenu(page, '积分商城')
+    await page.getByRole('tab', { name: '积分规则' }).click()
+    await expect(input).toHaveValue('9')
+
+    const username = `1996${Date.now().toString().slice(-7)}`
+    const created = await request.post(`${api}/admin/users`, {
+      headers: adminAuth,
+      data: { username, password: '123456', role: 'student', nickname: '积分规则学生' },
+    })
+    expect(created.status()).toBe(201)
+    const studentId = (await created.json()).id as number
+    const teacher = await apiLogin(request, '2001', '123456')
+    const hw = await request.post(`${api}/teacher/homework`, {
+      headers: { Authorization: `Bearer ${teacher.access_token}` },
+      data: {
+        title: uniqueLabel('积分规则作业'),
+        words: [{ en: 'cat', zh: '猫' }],
+        recipients: [{ student_id: studentId, modes: ['cards'] }],
+      },
+    })
+    expect(hw.status()).toBe(201)
+    const hwId = (await hw.json()).id as number
+
+    const student = await apiLogin(request, username, '123456')
+    const studentAuth = { Authorization: `Bearer ${student.access_token}` }
+    const before = (await (await request.get(`${api}/auth/me`, { headers: studentAuth })).json())
+      .points as number
+    const cards = await request.post(`${api}/homework/${hwId}/word-progress`, {
+      headers: studentAuth,
+      data: { word: 'cat', kind: 'cards' },
+    })
+    expect(cards.ok()).toBeTruthy()
+    const done = await request.post(`${api}/homework/${hwId}/complete`, { headers: studentAuth })
+    expect(done.ok()).toBeTruthy()
+    expect((await done.json()).submit_points_delta).toBe(9)
+    const after = (await (await request.get(`${api}/auth/me`, { headers: studentAuth })).json())
+      .points as number
+    expect(after).toBe(before + 9)
+  } finally {
+    const reset = await request.put(`${api}/admin/points/settings`, {
+      headers: adminAuth,
+      data: { homework_submit_points: 5 },
+    })
+    expect(reset.ok()).toBeTruthy()
+  }
 })

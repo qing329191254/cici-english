@@ -38,11 +38,19 @@ class SessionGuard {
   }
 
   /// 幂等：并发 401 只处理一次。
-  static Future<void> onUnauthorized({String? detail}) async {
+  /// [requestToken] 不是当前登录的 token 时忽略：退出或重登前发出的请求迟到，
+  /// 不能把现在这个号踢下线。
+  static Future<void> onUnauthorized({
+    String? detail,
+    String? requestToken,
+  }) async {
     if (_handling) return;
     _handling = true;
     try {
       final prefs = await SharedPreferences.getInstance();
+      if (requestToken != null && prefs.getString('auth_token') != requestToken) {
+        return;
+      }
       for (final key in _authKeys) {
         await prefs.remove(key);
       }

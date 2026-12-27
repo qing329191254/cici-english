@@ -180,10 +180,8 @@ class _AuthGateState extends State<AuthGate> {
   Future<void> _onLoggedIn(UserSession session) async {
     enterAccountLocalState(session);
     PointsMallService.instance.syncBalanceFromServer(session.points);
-    if (session.role == UserRole.student) {
-      await PointsMallService.instance.refreshFromServer();
-    }
-    await FavoriteWordsService.instance.ensureLoaded(force: true);
+    // 和冷启动一致：首页用不到的数据不挡着进首页；礼品等打开积分商城再拉。
+    unawaited(FavoriteWordsService.instance.ensureLoaded(force: true));
     setState(() => _session = session);
   }
 

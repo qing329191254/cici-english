@@ -53,19 +53,25 @@ if not any(getattr(route, "name", None) == "ui-e2e-legal" for route in app.route
     )
 
 # 仅测试用：让指定接口临时变慢，复现「请求还没返回」的窗口（如连点兑换）。
+# 可同时拖慢多个接口（验证两个请求是并行还是串行）；ms=0 取消该接口的延迟。
 # 默认不延迟；只存在于这个隔离脚本，不属于线上代码。
-_slow = {"suffix": "", "ms": 0}
+_slow: dict[str, int] = {}
 
 
 @app.middleware("http")
 async def _ui_test_slow_api(request, call_next):  # type: ignore[no-untyped-def]
     path = request.url.path
     if path.endswith("/__ui_test__/slow"):
-        _slow["suffix"] = request.query_params.get("path", "")
-        _slow["ms"] = int(request.query_params.get("ms", "0") or 0)
-        return JSONResponse({"suffix": _slow["suffix"], "ms": _slow["ms"]})
-    if _slow["ms"] > 0 and _slow["suffix"] and path.endswith(_slow["suffix"]):
-        await asyncio.sleep(_slow["ms"] / 1000)
+        suffix = request.query_params.get("path", "")
+        ms = int(request.query_params.get("ms", "0") or 0)
+        if suffix and ms > 0:
+            _slow[suffix] = ms
+        else:
+            _slow.pop(suffix, None)
+        return JSONResponse({"suffix": suffix, "ms": ms})
+    delay = max((ms for suffix, ms in _slow.items() if path.endswith(suffix)), default=0)
+    if delay:
+        await asyncio.sleep(delay / 1000)
     return await call_next(request)
 
 

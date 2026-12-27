@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../config/api_config.dart';
 import '../models/online_user.dart';
 import '../models/user_session.dart';
+import 'account_scope.dart';
 import 'auth_service.dart';
 
 class UserDirectoryService {
@@ -13,7 +14,22 @@ class UserDirectoryService {
 
   final AuthService _auth = AuthService();
 
+  List<OnlineUser>? _cache;
+  String? _cacheOwner;
+
+  /// 当前账号上次拉到的名册；换号后为 null。
+  List<OnlineUser>? get cachedDirectory {
+    final owner = AccountScope.owner;
+    return owner != null && owner == _cacheOwner ? _cache : null;
+  }
+
+  void resetLocalState() {
+    _cache = null;
+    _cacheOwner = null;
+  }
+
   Future<List<OnlineUser>> fetchDirectory() async {
+    final owner = AccountScope.owner;
     final session = await _auth.restoreSession();
     final token = session?.token;
     if (token == null || token.isEmpty) {
@@ -57,6 +73,10 @@ class UserDirectoryService {
           className: className != null && className.isNotEmpty ? className : null,
         ),
       );
+    }
+    if (owner != null && owner == AccountScope.owner) {
+      _cache = List.unmodifiable(out);
+      _cacheOwner = owner;
     }
     return out;
   }

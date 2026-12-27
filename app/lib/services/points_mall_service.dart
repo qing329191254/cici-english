@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../config/api_config.dart';
+import '../models/user_session.dart';
 import '../utils/signed_url_cache.dart';
 import 'api_http.dart';
 import 'auth_service.dart';
@@ -237,8 +238,11 @@ class PointsMallService extends ChangeNotifier {
     // 默认不在开始时 notify：避免打开商城时把底下「我的」整页刷掉。
     String? err;
     try {
-      err = await _loadGifts(token, query: giftQuery) ??
-          await _refreshPendingCount(token);
+      final results = await Future.wait([
+        _loadGifts(token, query: giftQuery),
+        _refreshPendingCount(token),
+      ]);
+      err = results[0] ?? results[1];
       _mallError = err;
       if (err == null) {
         _lastGiftQuery = giftQuery;
@@ -458,9 +462,12 @@ class PointsMallService extends ChangeNotifier {
       if (order != null && order.status == MallOrderStatus.pending) {
         _pendingCount += 1;
       }
-      // 兑换后库存可能变化，轻量刷新礼物列表
-      await _loadGifts(token);
-      final me = await _auth.fetchMe(session!);
+      // 兑换后库存和余额都变了，两边一起刷新
+      final results = await Future.wait<Object?>([
+        _loadGifts(token),
+        _auth.fetchMe(session!),
+      ]);
+      final me = results[1] as UserSession?;
       if (me != null) {
         syncBalanceFromServer(me.points);
         await _auth.saveSession(me);

@@ -40,11 +40,12 @@ class AppToast {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
     _removeOverlay();
+    // Scaffold 里的浮动 SnackBar 自己会避开键盘；Overlay 这条路要手动加上键盘高度。
     final entry = OverlayEntry(
       builder: (context) => Positioned(
         left: 24,
         right: 24,
-        bottom: 64,
+        bottom: 64 + MediaQuery.viewInsetsOf(context).bottom,
         child: IgnorePointer(
           child: Center(child: _ToastCapsule(message: message)),
         ),

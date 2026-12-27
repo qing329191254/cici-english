@@ -535,9 +535,9 @@ class _TeacherHomeworkListPageState extends State<TeacherHomeworkListPage> {
     _searchCtrl.text = service.query;
     _refreshing = true;
     _scrollCtrl.addListener(_onScroll);
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await _loadFilterOptions();
-      await _refreshLatest();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_loadFilterOptions());
+      unawaited(_refreshLatest());
     });
   }
 
@@ -1169,55 +1169,68 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
       _modesByStudentId[id] = Set<HomeworkMode>.from(_defaultModes);
     }
     _sets = TeacherHomeworkService.instance.assignableWordSets();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await TeacherHomeworkService.instance.loadAssignableWordSets();
-      await _loadStudents();
-      if (!mounted) return;
-      setState(() {
-        _sets = TeacherHomeworkService.instance.assignableWordSets();
-      });
+    final cachedDirectory = UserDirectoryService.instance.cachedDirectory;
+    final cachedGroups = TeacherGroupsApiService.instance.cachedGroups;
+    if (cachedDirectory != null && cachedGroups != null) {
+      _applyStudents(cachedDirectory, cachedGroups);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_loadWordSets());
+      unawaited(_loadStudents(silent: !_loadingStudents));
     });
   }
 
-  Future<void> _loadStudents() async {
+  Future<void> _loadWordSets() async {
+    await TeacherHomeworkService.instance.loadAssignableWordSets();
+    if (!mounted) return;
     setState(() {
-      _loadingStudents = true;
-      _studentLoadError = null;
+      _sets = TeacherHomeworkService.instance.assignableWordSets();
     });
+  }
+
+  /// [silent] 时已有缓存在显示：不转圈，刷新失败也保留缓存。
+  Future<void> _loadStudents({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loadingStudents = true;
+        _studentLoadError = null;
+      });
+    }
+    final groupsApi = TeacherGroupsApiService.instance;
+    final groupsFuture = groupsApi.listGroups().catchError(
+      (_) => groupsApi.cachedGroups ?? const <TeacherGroup>[],
+    );
     try {
       final list = await UserDirectoryService.instance.fetchDirectory();
-      final students = list.where((u) => u.isStudent).toList();
-      students.sort((a, b) => a.displayName.compareTo(b.displayName));
-      List<TeacherGroup> groups = const [];
-      try {
-        groups = await TeacherGroupsApiService.instance.listGroups();
-      } catch (_) {}
+      final groups = await groupsFuture;
       if (!mounted) return;
-      setState(() {
-        _students = students;
-        _studentSections = _buildStudentSections(students, groups);
-        _loadingStudents = false;
-        _selectedStudentIds.removeWhere(
-          (id) => !students.any((s) => s.id == id),
-        );
-        _modesByStudentId.removeWhere(
-          (id, _) => !_selectedStudentIds.contains(id),
-        );
-        for (final id in _selectedStudentIds) {
-          _modesByStudentId.putIfAbsent(
-            id,
-            () => Set<HomeworkMode>.from(_defaultModes),
-          );
-        }
-      });
+      setState(() => _applyStudents(list, groups));
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || silent) return;
       setState(() {
         _students = const [];
         _studentSections = const [];
         _loadingStudents = false;
         _studentLoadError = e.toString();
       });
+    }
+  }
+
+  void _applyStudents(List<OnlineUser> directory, List<TeacherGroup> groups) {
+    final students = directory.where((u) => u.isStudent).toList()
+      ..sort((a, b) => a.displayName.compareTo(b.displayName));
+    final ids = {for (final s in students) s.id};
+    _students = students;
+    _studentSections = _buildStudentSections(students, groups);
+    _loadingStudents = false;
+    _studentLoadError = null;
+    _selectedStudentIds.removeWhere((id) => !ids.contains(id));
+    _modesByStudentId.removeWhere((id, _) => !_selectedStudentIds.contains(id));
+    for (final id in _selectedStudentIds) {
+      _modesByStudentId.putIfAbsent(
+        id,
+        () => Set<HomeworkMode>.from(_defaultModes),
+      );
     }
   }
 
@@ -1618,27 +1631,10 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
                     else
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final student in section.$2)
-                              FilterChip(
-                                showCheckmark: false,
-                                selected:
-                                    _selectedStudentIds.contains(student.id),
-                                label: Text(
-                                  '${student.displayName} · ${student.points}',
-                                ),
-                                avatar: ProfileAvatar(
-                                  avatarId: student.avatarId,
-                                  avatarUrl: student.avatarUrl,
-                                  size: 28,
-                                ),
-                                onSelected: (_) =>
-                                    _toggleStudent(student.id),
-                              ),
-                          ],
+                        child: _StudentPickGrid(
+                          students: section.$2,
+                          selectedIds: _selectedStudentIds,
+                          onToggle: _toggleStudent,
                         ),
                       ),
                   ],
@@ -1912,6 +1908,109 @@ class _StudentModesSheetState extends State<_StudentModesSheet> {
                       ),
                     ),
                     child: const Text('保存'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 等宽网格：名字长短不一也每行同样列数，长名省略。
+class _StudentPickGrid extends StatelessWidget {
+  const _StudentPickGrid({
+    required this.students,
+    required this.selectedIds,
+    required this.onToggle,
+  });
+
+  final List<OnlineUser> students;
+  final Set<String> selectedIds;
+  final ValueChanged<String> onToggle;
+
+  static const _gap = 8.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth < 300 ? 2 : 3;
+        // 向下取整：浮点误差让三格之和略超宽度时，Wrap 会掉成一行两个。
+        final cellWidth =
+            ((constraints.maxWidth - _gap * (columns - 1)) / columns)
+                .floorToDouble();
+        return Wrap(
+          spacing: _gap,
+          runSpacing: _gap,
+          children: [
+            for (final student in students)
+              SizedBox(
+                key: ValueKey('assign-student-${student.id}'),
+                width: cellWidth,
+                child: _StudentPickCell(
+                  student: student,
+                  selected: selectedIds.contains(student.id),
+                  onTap: () => onToggle(student.id),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _StudentPickCell extends StatelessWidget {
+  const _StudentPickCell({
+    required this.student,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final OnlineUser student;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? const Color(0xFFE6EDFC) : Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: selected ? AppTheme.primary : const Color(0xFFE3E7EF),
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            child: Row(
+              children: [
+                ProfileAvatar(
+                  avatarId: student.avatarId,
+                  avatarUrl: student.avatarUrl,
+                  size: 28,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    student.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? AppTheme.primary : AppTheme.ink,
+                    ),
                   ),
                 ),
               ],

@@ -146,6 +146,9 @@ class FavoriteWordsService extends ChangeNotifier {
   bool _loaded = false;
   String? _error;
 
+  /// 退出 / 换号时 +1；登录后在后台加载的收藏若回来时代数变了，说明已不是这个账号，丢弃。
+  int _generation = 0;
+
   bool get isLoading => _loading;
   bool get isLoaded => _loaded;
   String? get loadError => _error;
@@ -174,40 +177,49 @@ class FavoriteWordsService extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
+    final generation = _generation;
     _loading = true;
     _error = null;
     notifyListeners();
     try {
       final page = await fetchPage(limit: 100, offset: 0);
-      _byKey
-        ..clear()
-        ..addEntries(page.items.map((e) => MapEntry(e.wordKey, e)));
-      _total = page.total;
+      final byKey = <String, FavoriteWord>{
+        for (final e in page.items) e.wordKey: e,
+      };
+      var total = page.total;
       var offset = page.items.length;
       var hasMore = page.hasMore;
       // 预拉全量 key 便于星标状态；分组页另走分页搜索。
       while (hasMore && offset < 500) {
         final next = await fetchPage(limit: 100, offset: offset);
         for (final item in next.items) {
-          _byKey[item.wordKey] = item;
+          byKey[item.wordKey] = item;
         }
-        _total = next.total;
+        total = next.total;
         offset += next.items.length;
         hasMore = next.hasMore;
         if (next.items.isEmpty) break;
       }
+      if (generation != _generation) return;
+      _byKey
+        ..clear()
+        ..addAll(byKey);
+      _total = total;
       _loaded = true;
     } on ApiHttpException catch (e) {
-      _error = e.message;
+      if (generation == _generation) _error = e.message;
     } catch (_) {
-      _error = '收藏加载失败';
+      if (generation == _generation) _error = '收藏加载失败';
     } finally {
-      _loading = false;
-      notifyListeners();
+      if (generation == _generation) {
+        _loading = false;
+        notifyListeners();
+      }
     }
   }
 
   void resetLocalState() {
+    _generation++;
     _byKey.clear();
     _total = 0;
     _loaded = false;

@@ -707,7 +707,7 @@ void main() {
     await pumpUntil(tester, find.text('确认兑换'));
     await tester.tap(find.widgetWithText(OutlinedButton, '确认兑换'));
     await pumpUntil(tester, _mallFailureToast('库存不足'));
-    expect(find.text('确认兑换'), findsNothing);
+    await pumpUntilGone(tester, find.text('确认兑换'));
     expect(find.text(emptyTitle), findsWidgets);
     await tester.tap(find.byIcon(Icons.close_rounded).hitTestable().last);
     await pumpUntil(tester, find.text('积分商城'));
@@ -718,7 +718,7 @@ void main() {
     await pumpUntil(tester, find.text('确认兑换'));
     await tester.tap(find.widgetWithText(OutlinedButton, '确认兑换'));
     await pumpUntil(tester, _mallFailureToast('商品不存在'));
-    expect(find.text('确认兑换'), findsNothing);
+    await pumpUntilGone(tester, find.text('确认兑换'));
     expect(find.text(offTitle), findsWidgets);
 
     final prefs = await SharedPreferences.getInstance();

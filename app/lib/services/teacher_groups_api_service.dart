@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../config/api_config.dart';
+import 'account_scope.dart';
 import 'api_http.dart';
 import 'auth_service.dart';
 
@@ -37,6 +38,26 @@ class TeacherGroupsApiService {
 
   final AuthService _auth = AuthService();
 
+  List<TeacherGroup>? _cache;
+  String? _cacheOwner;
+
+  /// 当前账号上次拉到的分组；换号后为 null。增删改成功后同步更新。
+  List<TeacherGroup>? get cachedGroups {
+    final owner = AccountScope.owner;
+    return owner != null && owner == _cacheOwner ? _cache : null;
+  }
+
+  void resetLocalState() {
+    _cache = null;
+    _cacheOwner = null;
+  }
+
+  void _patchCache(List<TeacherGroup> Function(List<TeacherGroup>) edit) {
+    final current = cachedGroups;
+    if (current == null) return;
+    _cache = List.unmodifiable(edit(current));
+  }
+
   Future<String> _token() async {
     final session = await _auth.restoreSession();
     final token = session?.token;
@@ -47,6 +68,7 @@ class TeacherGroupsApiService {
   }
 
   Future<List<TeacherGroup>> listGroups() async {
+    final owner = AccountScope.owner;
     final token = await _token();
     final response = await apiGet(token, ApiConfig.uri('/teacher/groups'));
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -62,6 +84,10 @@ class TeacherGroupsApiService {
       if (item is! Map<String, dynamic>) continue;
       final parsed = _parseGroup(item);
       if (parsed != null) out.add(parsed);
+    }
+    if (owner != null && owner == AccountScope.owner) {
+      _cache = List.unmodifiable(out);
+      _cacheOwner = owner;
     }
     return out;
   }
@@ -93,6 +119,7 @@ class TeacherGroupsApiService {
     }
     final group = _parseGroup(decoded);
     if (group == null) throw ApiHttpException('创建分组失败');
+    _patchCache((groups) => [...groups, group]);
     return group;
   }
 
@@ -118,6 +145,7 @@ class TeacherGroupsApiService {
     }
     final group = _parseGroup(decoded);
     if (group == null) throw ApiHttpException('重命名失败');
+    _replaceCached(group);
     return group;
   }
 
@@ -133,6 +161,7 @@ class TeacherGroupsApiService {
         statusCode: response.statusCode,
       );
     }
+    _patchCache((groups) => [for (final g in groups) if (g.id != groupId) g]);
   }
 
   Future<TeacherGroup> setMembers({
@@ -161,7 +190,14 @@ class TeacherGroupsApiService {
     }
     final group = _parseGroup(decoded);
     if (group == null) throw ApiHttpException('更新组员失败');
+    _replaceCached(group);
     return group;
+  }
+
+  void _replaceCached(TeacherGroup group) {
+    _patchCache(
+      (groups) => [for (final g in groups) g.id == group.id ? group : g],
+    );
   }
 
   TeacherGroup? _parseGroup(Map<String, dynamic> item) {

@@ -1,3 +1,4 @@
+import 'package:cici_english_app/pages/study/speak_score_panel.dart';
 import 'package:cici_english_app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -201,6 +202,148 @@ void main() {
     expect(recipient['done'], isTrue);
     expect(recipient['mastered_count'], 3);
     expect(recipient['mastery_word_count'], 3);
+  });
+
+  testWidgets('老师放行跟读：取消后不变，确认后过关 2/2 且学生能交作业', (tester) async {
+    final stamp = DateTime.now().millisecondsSinceEpoch % 100000;
+    final account = await apiCreateStudent(nickname: 'UI放行$stamp');
+    final studentId = account['id'] as int;
+    final nickname = account['nickname'] as String;
+    final teacher = await apiLogin(teacherUser);
+    final admin = await apiLogin('admin', password: 'test-only-pass');
+    final adminToken = admin['access_token'] as String;
+    final title = 'UI放行跟读-$stamp';
+    final created = await apiPost(
+      '/teacher/homework',
+      teacher['access_token'] as String,
+      {
+        'title': title,
+        'subtitle': 'speak-waive',
+        'words': [
+          {'en': 'cat', 'zh': '猫'},
+          {'en': 'dog', 'zh': '狗'},
+        ],
+        'recipients': [
+          {'student_id': studentId, 'modes': ['speak']},
+        ],
+      },
+      expectStatus: 201,
+    );
+    final hwId = created['id'] as int;
+
+    await loginAsTeacher(tester);
+    await openTeacherHomeworkByTitle(tester, title);
+    await pumpUntil(tester, find.text('学生进度'));
+    final name = find.byWidgetPredicate((w) => w is Text && w.data == nickname);
+    await scrollTo(tester, name);
+    final card = find.ancestor(of: name, matching: find.byType(CartoonCard)).first;
+    Finder inCard(Finder finder) => find.descendant(of: card, matching: finder);
+    expect(inCard(find.textContaining('已过关 0/2')), findsOneWidget);
+    final waive = inCard(find.text('放行跟读（还剩 2 词）'));
+    expect(waive, findsOneWidget);
+
+    await tapVisible(tester, waive);
+    await pumpUntil(tester, find.text('确认放行'));
+    expect(find.text('放行跟读'), findsOneWidget);
+    expect(find.textContaining('确认放行「$nickname」'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '再想想'));
+    await pumpUntilGone(tester, find.text('确认放行'));
+    expect(find.text('已放行该生未过关的跟读'), findsNothing);
+    expect(inCard(find.textContaining('已过关 0/2')), findsOneWidget);
+    expect(waive, findsOneWidget);
+    final kept = await homeworkRecipient(adminToken, hwId, studentId);
+    expect(kept['mastered_count'], 0);
+    expect(kept['speak_unpassed_count'], 2);
+
+    await tapVisible(tester, waive);
+    await pumpUntil(tester, find.text('确认放行'));
+    await tester.tap(find.widgetWithText(OutlinedButton, '确认放行'));
+    await pumpUntil(tester, find.text('已放行该生未过关的跟读'));
+    await pumpUntil(tester, inCard(find.textContaining('已过关 2/2')));
+    expect(inCard(find.textContaining('放行跟读（')), findsNothing);
+    final waived = await homeworkRecipient(adminToken, hwId, studentId);
+    expect(waived['mastered_count'], 2);
+    expect(waived['speak_unpassed_count'], 0);
+    expect(waived['done'], isFalse);
+
+    await loginAsStudentAccount(
+      tester,
+      username: account['username'] as String,
+      password: account['password'] as String,
+    );
+    await pumpUntil(tester, find.text(title));
+    await tapVisible(tester, find.text(title));
+    await pumpUntil(tester, find.text('全部单词已过关，可以交作业'));
+    await tapVisible(tester, find.widgetWithText(FilledButton, '交作业'));
+    await pumpUntil(tester, find.text('确认交作业'));
+    await tester.tap(find.widgetWithText(OutlinedButton, '确认交作业'));
+    await pumpUntil(tester, find.textContaining('已交作业'));
+    expect((await homeworkRecipient(adminToken, hwId, studentId))['done'], isTrue);
+  });
+
+  testWidgets('作业跟读连续两次失败后可先练下一个，该词仍未过关、交作业被拦', (tester) async {
+    final stamp = DateTime.now().millisecondsSinceEpoch % 100000;
+    final account = await apiCreateStudent(nickname: 'UI跟读跳过$stamp');
+    final studentId = account['id'] as int;
+    final teacher = await apiLogin(teacherUser);
+    final teacherToken = teacher['access_token'] as String;
+    final title = 'UI跟读跳过-$stamp';
+    final created = await apiPost(
+      '/teacher/homework',
+      teacherToken,
+      {
+        'title': title,
+        'subtitle': 'speak-skip',
+        'words': [
+          {'en': 'cat', 'zh': '猫'},
+          {'en': 'dog', 'zh': '狗'},
+        ],
+        'recipients': [
+          {'student_id': studentId, 'modes': ['speak']},
+        ],
+      },
+      expectStatus: 201,
+    );
+    final hwId = created['id'] as int;
+
+    await loginAsStudentAccount(
+      tester,
+      username: account['username'] as String,
+      password: account['password'] as String,
+    );
+    await pumpUntil(tester, find.text(title));
+    await tapVisible(tester, find.text(title));
+    await pumpUntil(tester, find.text('已掌握 0/2，过关后才能交作业'));
+    await tapVisible(tester, find.text('开始作业'));
+    await pumpUntil(tester, find.widgetWithText(FilledButton, '开始学习'));
+    await tapVisible(tester, find.widgetWithText(FilledButton, '开始学习'));
+    await pumpUntil(tester, find.text('跟读 1/2'));
+    expect(find.text('cat'), findsWidgets);
+
+    await failHomeworkSpeakAttempt(tester);
+    expect(find.text('跟读 1/2'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, '先练下一个'), findsNothing);
+    expect(find.widgetWithText(FilledButton, '下一个'), findsNothing);
+
+    await failHomeworkSpeakAttempt(tester);
+    final skip = find.widgetWithText(FilledButton, '先练下一个');
+    await pumpUntil(tester, skip);
+    await tester.tap(skip);
+    await tester.pump();
+    await pumpUntil(tester, find.text('这个词还没过关，可以稍后再练'));
+    await pumpUntil(tester, find.text('跟读 2/2'));
+    expect(find.text('dog'), findsWidgets);
+    expect(skip, findsNothing);
+
+    await goBack(tester);
+    await pumpUntil(tester, find.text('已掌握 0/2，过关后才能交作业'));
+    await tapVisible(tester, find.widgetWithText(FilledButton, '交作业'));
+    await pumpUntil(tester, find.text('还有单词未过关（0/2），请先完成作业练习'));
+    expect(find.text('确认交作业'), findsNothing);
+    final recipient = await homeworkRecipient(teacherToken, hwId, studentId);
+    expect(recipient['done'], isFalse);
+    expect(recipient['mastered_count'], 0);
+    expect(recipient['speak_unpassed_count'], 2);
   });
 
   testWidgets('学生兑换礼品后积分减少且我的兑换可见', (tester) async {
@@ -559,6 +702,36 @@ Future<Map<String, dynamic>> homeworkRecipient(
   return (detail['recipients'] as List<dynamic>)
       .cast<Map<String, dynamic>>()
       .firstWhere((row) => row['student_id'] == studentId);
+}
+
+const _speakFailureToasts = [
+  '无法开始录音',
+  '请先允许麦克风权限',
+  '录音失败，请重试',
+  '录音文件不存在',
+  '录音太短，请再说一次',
+  '评测失败，请重试',
+];
+
+/// 测试里没有麦克风，录音或评测必然失败；有的环境在开始时失败，有的在结束录音后失败。
+Future<void> failHomeworkSpeakAttempt(WidgetTester tester) async {
+  final failure = [for (final text in _speakFailureToasts) find.text(text)];
+  for (final finder in failure) {
+    await pumpUntilGone(tester, finder, timeout: const Duration(seconds: 5));
+  }
+  final start = find.widgetWithText(FilledButton, '开始跟读');
+  await pumpUntilHit(tester, start);
+  await tester.tap(start.hitTestable().first);
+  await tester.pump();
+  final stop = find.widgetWithText(FilledButton, '结束录音');
+  await pumpUntilAny(tester, [stop, ...failure]);
+  if (hasFinder(stop)) {
+    await tester.tap(stop.hitTestable().first);
+    await tester.pump();
+    await pumpUntilAny(tester, failure);
+  }
+  await pumpUntilGone(tester, find.text('正在评分…'));
+  expect(find.byType(SpeakScorePanel), findsNothing);
 }
 
 Future<bool> recipientDone(String teacherToken, int hwId, int studentId) async {

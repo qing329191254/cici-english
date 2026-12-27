@@ -37,9 +37,15 @@ String parseApiDetail(http.Response response) {
   return '请求失败（${response.statusCode}）';
 }
 
-Future<void> _handleUnauthorizedIfNeeded(http.Response response) async {
+Future<void> _handleUnauthorizedIfNeeded(
+  http.Response response,
+  String token,
+) async {
   if (response.statusCode != 401) return;
-  await SessionGuard.onUnauthorized(detail: parseApiDetail(response));
+  await SessionGuard.onUnauthorized(
+    detail: parseApiDetail(response),
+    requestToken: token,
+  );
 }
 
 Future<http.Response> apiGet(String token, Uri uri) async {
@@ -119,7 +125,7 @@ Future<http.Response> apiMultipart(
     final streamed =
         await request.send().timeout(const Duration(seconds: 60));
     final response = await http.Response.fromStream(streamed);
-    await _handleUnauthorizedIfNeeded(response);
+    await _handleUnauthorizedIfNeeded(response, token);
     return response;
   } on ApiHttpException {
     rethrow;
@@ -142,7 +148,7 @@ Future<http.Response> _withAuth(
   }
   try {
     final response = await call().timeout(const Duration(seconds: 20));
-    await _handleUnauthorizedIfNeeded(response);
+    await _handleUnauthorizedIfNeeded(response, token);
     return response;
   } on ApiHttpException {
     rethrow;
