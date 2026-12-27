@@ -252,10 +252,15 @@ async function loadRules() {
 
 async function saveRules() {
   if (!auth.state.token) return
+  const value = rulesForm.homeworkSubmitPoints
+  if (value == null || Number.isNaN(value)) {
+    ElMessage.warning('请填写交作业积分（0–100）')
+    return
+  }
   rulesSaving.value = true
   try {
     const s = await updatePointsSettings(auth.state.token, {
-      homework_submit_points: Math.floor(rulesForm.homeworkSubmitPoints ?? 0),
+      homework_submit_points: Math.floor(value),
     })
     rulesForm.homeworkSubmitPoints = s.homework_submit_points
     ElMessage.success('积分规则已保存')

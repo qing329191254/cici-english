@@ -300,3 +300,51 @@ test('后台改交作业积分后离开再进仍是新值，学生交作业按�
     expect(reset.ok()).toBeTruthy()
   }
 })
+
+test('后台清空交作业积分点保存会提示且不改配置，离开再进仍是原值', async ({ page, request }) => {
+  const api = 'http://127.0.0.1:8000/api/v1'
+  const admin = await apiLogin(request, 'admin', 'test-only-pass')
+  const adminAuth = { Authorization: `Bearer ${admin.access_token}` }
+  try {
+    const preset = await request.put(`${api}/admin/points/settings`, {
+      headers: adminAuth,
+      data: { homework_submit_points: 9 },
+    })
+    expect(preset.ok()).toBeTruthy()
+
+    await loginAsAdmin(page)
+    await openMenu(page, '积分商城')
+    await page.getByRole('tab', { name: '积分规则' }).click()
+    const pane = page.locator('.el-tab-pane').filter({ hasText: '交作业积分' })
+    const input = pane.locator('.el-input-number input')
+    await expect(input).toHaveValue('9')
+
+    const settingsWrites: string[] = []
+    page.on('request', (req) => {
+      if (req.method() === 'PUT' && req.url().includes('/admin/points/settings')) {
+        settingsWrites.push(req.postData() ?? '')
+      }
+    })
+    await input.fill('')
+    await input.blur()
+    await expect(input).toHaveValue('')
+    await pane.getByRole('button', { name: '保存' }).click()
+    await expectToast(page, '请填写交作业积分（0–100）')
+    await expect(page.locator('.el-message').getByText('积分规则已保存')).toHaveCount(0)
+    expect(settingsWrites).toEqual([])
+    const kept = await request.get(`${api}/admin/points/settings`, { headers: adminAuth })
+    expect((await kept.json()).homework_submit_points).toBe(9)
+
+    await openMenu(page, '概览')
+    await expect(page.getByRole('heading', { name: '概览' })).toBeVisible()
+    await openMenu(page, '积分商城')
+    await page.getByRole('tab', { name: '积分规则' }).click()
+    await expect(input).toHaveValue('9')
+  } finally {
+    const reset = await request.put(`${api}/admin/points/settings`, {
+      headers: adminAuth,
+      data: { homework_submit_points: 5 },
+    })
+    expect(reset.ok()).toBeTruthy()
+  }
+})
