@@ -1,3 +1,4 @@
+import pytest
 from httpx import AsyncClient
 
 from tests.helpers import (
@@ -203,6 +204,79 @@ async def test_speak_only_homework_ignores_choice(client: AsyncClient) -> None:
         headers=auth_headers(token),
     )
     assert complete.status_code == 200, complete.text
+
+
+async def test_speak_score_must_come_from_homework_word(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    student = await create_user(client, nickname="pytest-mastery-speak-ref")
+    hw = await _create(
+        client,
+        student_id=student["id"],
+        modes=["speak"],
+        title="pytest-mastery-speak-ref",
+    )
+    token = student["access_token"]
+    hw_id = hw["id"]
+    url = f"{API}/speech/evaluate"
+    audio = ("audio.wav", b"SCORE:095" + b"\x00" * 64, "audio/wav")
+
+    from app.api.routes import speech
+
+    stub = speech.oral_eval.evaluate_audio
+    seen: list[dict] = []
+
+    async def _spy(**kwargs):
+        seen.append(kwargs)
+        return await stub(**kwargs)
+
+    monkeypatch.setattr(speech.oral_eval, "evaluate_audio", _spy)
+
+    swapped = await client.post(
+        url,
+        headers=auth_headers(token),
+        data={"ref_text": "a", "homework_id": str(hw_id), "word": "cat"},
+        files={"audio": audio},
+    )
+    assert swapped.status_code == 400, swapped.text
+    assert swapped.json()["detail"] == "评测文本与作业单词不一致"
+    assert seen == []
+
+    foreign = await client.post(
+        url,
+        headers=auth_headers(token),
+        data={"ref_text": "planet", "homework_id": str(hw_id), "word": "planet"},
+        files={"audio": audio},
+    )
+    assert foreign.status_code == 400, foreign.text
+    assert foreign.json()["detail"] == "单词不在这份作业里"
+    assert seen == []
+
+    listed = await client.get(f"{API}/homework", headers=auth_headers(token))
+    match = next(row for row in listed.json() if row["id"] == hw_id)
+    assert match["mastered_count"] == 0
+
+    ok = await client.post(
+        url,
+        headers=auth_headers(token),
+        data={
+            "ref_text": " Cat ",
+            "homework_id": str(hw_id),
+            "word": "cat",
+            "core_type": "en.sent.score",
+        },
+        files={"audio": audio},
+    )
+    assert ok.status_code == 200, ok.text
+    assert len(seen) == 1
+    assert seen[0]["ref_text"] == "cat"
+    assert seen[0]["core_type"] is None
+
+    listed = await client.get(f"{API}/homework", headers=auth_headers(token))
+    match = next(row for row in listed.json() if row["id"] == hw_id)
+    assert match["mastered_count"] == 1
+    cat = next(row for row in match["word_mastery"] if row["word"] == "cat")
+    assert cat["mastered"] is True
 
 
 async def test_word_progress_rejects_outsiders_and_bad_input(client: AsyncClient) -> None:

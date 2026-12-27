@@ -139,14 +139,24 @@ async def create_warrant(request: Request, user: User = Depends(get_current_user
     return SpeechWarrantOut(warrant_id=warrant_id, expire_at=expire_at)
 
 
-async def _record_homework_speak_score(
+def _norm_speak_text(text: str | None) -> str:
+    return " ".join((text or "").split()).lower()
+
+
+async def _homework_speak_word(
     db: AsyncSession,
     *,
     user: User,
     homework_id: int,
-    word: str,
-    score: float,
-) -> None:
+    word: str | None,
+    ref_text: str,
+) -> str:
+    """校验作业跟读请求，返回作业里的原词；评测文本必须就是这个词。"""
+    speak_word = (word or ref_text or "").strip()
+    if not speak_word:
+        raise HTTPException(status_code=400, detail="单词不能为空")
+    if _norm_speak_text(ref_text) != _norm_speak_text(speak_word):
+        raise HTTPException(status_code=400, detail="评测文本与作业单词不一致")
     if user.role != UserRole.student:
         raise HTTPException(status_code=403, detail="仅学生可提交作业跟读")
     hw = (await db.execute(select(Homework).where(Homework.id == homework_id))).scalar_one_or_none()
@@ -165,16 +175,9 @@ async def _record_homework_speak_score(
     if "speak" not in modes_or_all(prog.allowed_modes):
         raise HTTPException(status_code=400, detail="老师未开放这项练习")
     words = await homework_words(db, homework_id)
-    if word not in {item.en for item in words}:
+    if speak_word not in {item.en for item in words}:
         raise HTTPException(status_code=400, detail="单词不在这份作业里")
-    await record_speak_score(
-        db,
-        homework_id=homework_id,
-        student_id=user.id,
-        word=word,
-        score=score,
-    )
-    await db.commit()
+    return speak_word
 
 
 @router.post("/evaluate", response_model=SpeechEvalOut)
@@ -194,6 +197,18 @@ async def evaluate(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="口语评测未配置，请在服务端填写 AICONTENT_APP_ID / AICONTENT_APP_SECRET",
         )
+
+    speak_word: str | None = None
+    if homework_id is not None:
+        speak_word = await _homework_speak_word(
+            db,
+            user=user,
+            homework_id=int(homework_id),
+            word=word,
+            ref_text=ref_text,
+        )
+        ref_text = speak_word
+        core_type = None
 
     audio_bytes = await audio.read()
     try:
@@ -224,17 +239,15 @@ async def evaluate(
         if isinstance(inner, dict):
             details = inner.get("details")
 
-    if homework_id is not None:
-        speak_word = (word or ref_text or "").strip()
-        if not speak_word:
-            raise HTTPException(status_code=400, detail="单词不能为空")
-        await _record_homework_speak_score(
+    if homework_id is not None and speak_word is not None:
+        await record_speak_score(
             db,
-            user=user,
             homework_id=int(homework_id),
+            student_id=user.id,
             word=speak_word,
             score=float(result.overall),
         )
+        await db.commit()
 
     return SpeechEvalOut(
         overall=result.overall,
