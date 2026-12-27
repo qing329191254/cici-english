@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 
 import '../../data/demo_word_sets.dart';
 import '../../data/demo_words.dart';
+import '../../data/homework_modes.dart';
 import '../../data/word_entry_adapter.dart';
 import '../../services/api_http.dart';
 import '../../services/homework_api_service.dart';
@@ -51,7 +53,7 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
   bool _includeSpeak = true;
   LearnStage _stage = LearnStage.setup;
 
-  late final List<DemoWord> _cards;
+  late List<DemoWord> _cards;
   final _swipe = SwipeRateCardController();
   int _cardIndex = 0;
   bool _flipped = false;
@@ -77,10 +79,111 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
   int _speakSum = 0;
   int _speakCount = 0;
 
+  static const int _speakPassScore = 80;
+  static const int _speakSkipAfterFails = 3;
+  static const int _speakSkipAfterEvalFails = 2;
+  final Set<String> _choicePassed = {};
+  final Set<String> _spellPassed = {};
+  final Set<String> _speakPassed = {};
+  bool _homeworkCards = true;
+  bool _homeworkMasteryLoaded = true;
+  int _speakLowAttempts = 0;
+  int _speakEvalFails = 0;
+  final List<Future<void>> _pendingReports = [];
+
+  bool get _isHomework => widget.wordSet.source == WordSetSource.homework;
+
+  Set<HomeworkMode> get _allowedModes =>
+      widget.wordSet.allowedModes ?? Set<HomeworkMode>.from(kAllHomeworkModes);
+
+  bool get _needChoice => _allowedModes.any(
+        (mode) =>
+            mode == HomeworkMode.meaningChoice ||
+            mode == HomeworkMode.zhToEn ||
+            mode == HomeworkMode.listenMeaning,
+      );
+
+  bool get _needSpell => _allowedModes.any(
+        (mode) =>
+            mode == HomeworkMode.spelling ||
+            mode == HomeworkMode.exampleSpelling,
+      );
+
+  bool get _needSpeak => _allowedModes.contains(HomeworkMode.speak);
+
+  ReviewKind? _reviewKindFor(HomeworkMode mode) => switch (mode) {
+        HomeworkMode.meaningChoice => ReviewKind.meaningChoice,
+        HomeworkMode.zhToEn => ReviewKind.zhToEn,
+        HomeworkMode.spelling => ReviewKind.spelling,
+        HomeworkMode.listenMeaning => ReviewKind.listenMeaning,
+        HomeworkMode.exampleSpelling => ReviewKind.exampleSpelling,
+        HomeworkMode.cards || HomeworkMode.speak => null,
+      };
+
+  bool _isSpellKind(ReviewKind kind) =>
+      kind == ReviewKind.spelling || kind == ReviewKind.exampleSpelling;
+
   @override
   void initState() {
     super.initState();
     _cards = List<DemoWord>.from(widget.wordSet.words);
+    if (_isHomework) {
+      _enabledReviewKinds
+        ..clear()
+        ..addAll([
+          for (final mode in kAllHomeworkModes)
+            if (_allowedModes.contains(mode) && _reviewKindFor(mode) != null)
+              _reviewKindFor(mode)!,
+        ]);
+      _includeSpeak = _needSpeak;
+      _homeworkCards = _allowedModes.contains(HomeworkMode.cards);
+      _homeworkMasteryLoaded = false;
+      unawaited(_loadHomeworkMastery());
+    }
+  }
+
+  Future<void> _loadHomeworkMastery() async {
+    final hwId = parseHomeworkId(widget.wordSet.id);
+    if (hwId == null) {
+      _homeworkMasteryLoaded = true;
+      return;
+    }
+    try {
+      final items = await HomeworkApiService().listStudent();
+      StudentHomeworkItem? match;
+      for (final item in items) {
+        if (item.homeworkId == hwId) {
+          match = item;
+          break;
+        }
+      }
+      if (match != null) {
+        _applyHomeworkMastery(match.wordSet);
+      }
+    } catch (_) {
+      // 拉不到过关记录时仍练全部词，交作业仍由服务端拦截。
+    }
+    if (!mounted) return;
+    setState(() => _homeworkMasteryLoaded = true);
+  }
+
+  void _applyHomeworkMastery(DemoWordSet wordSet) {
+    _choicePassed.clear();
+    _spellPassed.clear();
+    _speakPassed.clear();
+    final mastered = <String>{};
+    for (final row in wordSet.homeworkWordMastery) {
+      if (row.choicePassed) _choicePassed.add(row.word);
+      if (row.spellPassed) _spellPassed.add(row.word);
+      if (row.speakPassed) _speakPassed.add(row.word);
+      if (row.mastered) mastered.add(row.word);
+    }
+    final remaining = widget.wordSet.words
+        .where((word) => !mastered.contains(word.en))
+        .toList();
+    _cards = remaining.isEmpty
+        ? List<DemoWord>.from(widget.wordSet.words)
+        : remaining;
   }
 
   @override
@@ -97,6 +200,15 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
   DemoWord get _currentSpeakWord => _focusWords[_speakIndex];
 
   void _startLearning() {
+    if (_isHomework && !_homeworkMasteryLoaded) return;
+    if (_isHomework && !_homeworkCards) {
+      if (_enabledReviewKinds.isNotEmpty) {
+        _prepareReview(finalRound: true);
+        return;
+      }
+      _prepareSpeakOrDone(_cards);
+      return;
+    }
     setState(() {
       _stage = LearnStage.cards;
       _cardIndex = 0;
@@ -105,9 +217,36 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
     scheduleAutoDemoPronunciation(context, word: _currentCard.en);
   }
 
+  Future<void> _reportHomeworkProgress({
+    required String word,
+    required String kind,
+    bool? correct,
+    int? score,
+  }) async {
+    final hwId = parseHomeworkId(widget.wordSet.id);
+    if (hwId == null) return;
+    try {
+      await HomeworkApiService().reportWordProgress(
+        homeworkId: hwId,
+        word: word,
+        kind: kind,
+        correct: correct,
+        score: score,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      AppToast.show(context, '练习结果未同步：$e');
+    }
+  }
+
   void _rateCard(CardFamiliarity value) {
     final current = _currentCard;
     StudyProgressService.instance.rate(widget.wordSet.id, current.en, value);
+    if (_isHomework) {
+      _pendingReports.add(
+        _reportHomeworkProgress(word: current.en, kind: 'cards'),
+      );
+    }
     _cardBusy = false;
     if (_cardIndex >= _cards.length - 1) {
       _prepareReview(finalRound: true);
@@ -158,6 +297,7 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
   }
 
   bool _shouldInjectReview(int nextIndex) {
+    if (_isHomework) return false;
     if (nextIndex <= 0 || nextIndex >= _cards.length) return false;
     if (nextIndex % 3 != 0) return false;
     if (_enabledReviewKinds.isEmpty) return false;
@@ -188,7 +328,20 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
   bool _hasMetReviewTarget(DemoWord word) =>
       (_reviewPassCounts[word.en] ?? 0) >= _targetPassesFor(word);
 
+  bool _homeworkReviewDone(DemoWord word) {
+    if (_needChoice && !_choicePassed.contains(word.en)) return false;
+    if (_needSpell && !_spellPassed.contains(word.en)) {
+      if (word.hasExample || _allowedModes.contains(HomeworkMode.spelling)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   List<DemoWord> _wordsNeedingReview() {
+    if (_isHomework) {
+      return _cards.where((word) => !_homeworkReviewDone(word)).toList();
+    }
     final weak = _currentWeakWords();
     return weak.where((word) => !_hasMetReviewTarget(word)).toList();
   }
@@ -233,8 +386,11 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
   }
 
   void _prepareSpeakOrDone(List<DemoWord> focus) {
-    _focusWords = focus;
-    if (_includeSpeak && focus.isNotEmpty) {
+    final speakWords = _isHomework
+        ? _cards.where((word) => !_speakPassed.contains(word.en)).toList()
+        : focus;
+    _focusWords = speakWords;
+    if (_includeSpeak && speakWords.isNotEmpty) {
       _speakIndex = 0;
       _recording = false;
       _scoring = false;
@@ -244,10 +400,15 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
       scheduleAutoDemoPronunciation(context, word: _currentSpeakWord.en);
       return;
     }
-    _finishRound();
+    unawaited(_finishRound());
   }
 
-  void _finishRound() {
+  Future<void> _finishRound() async {
+    if (_pendingReports.isNotEmpty) {
+      await Future.wait(_pendingReports);
+      _pendingReports.clear();
+    }
+    if (!mounted) return;
     final progress = StudyProgressService.instance;
     final known = progress.countOf(widget.wordSet.id, CardFamiliarity.known) +
         progress.countOf(widget.wordSet.id, CardFamiliarity.mastered);
@@ -273,6 +434,48 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
     List<ReviewKind> kinds,
     {int? maxTasks}
   ) {
+    if (_isHomework) {
+      final tasks = <_ReviewTask>[];
+      for (final word in focus) {
+        if (_needChoice && !_choicePassed.contains(word.en)) {
+          final choiceKinds = kinds
+              .where((kind) => !_isSpellKind(kind))
+              .toList();
+          if (choiceKinds.isNotEmpty) {
+            tasks.add(
+              _ReviewTask(
+                kind: choiceKinds[_rnd.nextInt(choiceKinds.length)],
+                word: word,
+              ),
+            );
+          }
+        }
+        if (_needSpell && !_spellPassed.contains(word.en)) {
+          final spellKinds = kinds.where((kind) {
+            if (!_isSpellKind(kind)) return false;
+            if (kind == ReviewKind.exampleSpelling) return word.hasExample;
+            return true;
+          }).toList();
+          if (spellKinds.isNotEmpty) {
+            tasks.add(
+              _ReviewTask(
+                kind: spellKinds[_rnd.nextInt(spellKinds.length)],
+                word: word,
+              ),
+            );
+          } else {
+            // 没有可用拼写题时，不把这个词卡死。
+            _spellPassed.add(word.en);
+          }
+        }
+      }
+      tasks.shuffle(_rnd);
+      if (maxTasks != null && tasks.length > maxTasks) {
+        return tasks.take(maxTasks).toList();
+      }
+      return tasks;
+    }
+
     final progress = StudyProgressService.instance;
     final weightedWords = <DemoWord>[];
     for (final word in focus) {
@@ -331,7 +534,7 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
 
   List<String> _choiceOptions(DemoWord word, {required bool ofZh}) {
     final correct = ofZh ? word.zh : word.en;
-    final pool = _focusWords
+    final pool = (_isHomework ? _cards : _focusWords)
         .map((w) => ofZh ? w.zh : w.en)
         .where((v) => v != correct)
         .toSet()
@@ -357,10 +560,20 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
       _reviewSelected = value;
       if (ok) {
         _reviewPassCounts[word.en] = (_reviewPassCounts[word.en] ?? 0) + 1;
+        if (_isHomework) _choicePassed.add(word.en);
       } else {
         StudyProgressService.instance.markWrong(widget.wordSet.id, word.en);
       }
     });
+    if (_isHomework) {
+      _pendingReports.add(
+        _reportHomeworkProgress(
+          word: word.en,
+          kind: _currentReviewKind.name,
+          correct: ok,
+        ),
+      );
+    }
   }
 
   void _submitReviewSpell() {
@@ -372,10 +585,20 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
       _reviewWasCorrect = ok;
       if (ok) {
         _reviewPassCounts[word.en] = (_reviewPassCounts[word.en] ?? 0) + 1;
+        if (_isHomework) _spellPassed.add(word.en);
       } else {
         StudyProgressService.instance.markWrong(widget.wordSet.id, word.en);
       }
     });
+    if (_isHomework) {
+      _pendingReports.add(
+        _reportHomeworkProgress(
+          word: word.en,
+          kind: _currentReviewKind.name,
+          correct: ok,
+        ),
+      );
+    }
   }
 
   void _nextReviewQuestion() {
@@ -414,10 +637,16 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
         await _speech.startRecording();
       } on SpeechEvalException catch (e) {
         if (!mounted) return;
+        if (_isHomework) {
+          setState(() => _speakEvalFails += 1);
+        }
         AppToast.show(context, e.message);
         return;
       } catch (_) {
         if (!mounted) return;
+        if (_isHomework) {
+          setState(() => _speakEvalFails += 1);
+        }
         AppToast.show(context, '无法开始录音');
         return;
       }
@@ -436,8 +665,12 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
     });
 
     try {
-      final outcome =
-          await _speech.stopAndEvaluate(refText: _currentSpeakWord.en);
+      final hwId = parseHomeworkId(widget.wordSet.id);
+      final outcome = await _speech.stopAndEvaluate(
+        refText: _currentSpeakWord.en,
+        homeworkId: _isHomework ? hwId : null,
+        homeworkWord: _isHomework ? _currentSpeakWord.en : null,
+      );
       if (!mounted) return;
       final result = outcome.result;
       final score = result.overall;
@@ -454,6 +687,13 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
         score: score,
         audioBytes: outcome.audioBytes,
       );
+      if (_isHomework) {
+        if (score >= _speakPassScore) {
+          _speakPassed.add(_currentSpeakWord.en);
+        } else {
+          _speakLowAttempts += 1;
+        }
+      }
       if (!mounted) return;
       setState(() {
         _scoring = false;
@@ -464,11 +704,17 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
       });
     } on SpeechEvalException catch (e) {
       if (!mounted) return;
-      setState(() => _scoring = false);
+      setState(() {
+        _scoring = false;
+        if (_isHomework) _speakEvalFails += 1;
+      });
       AppToast.show(context, e.message);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _scoring = false);
+      setState(() {
+        _scoring = false;
+        if (_isHomework) _speakEvalFails += 1;
+      });
       AppToast.show(context, '评测失败，请重试');
     }
   }
@@ -497,12 +743,36 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
     }
   }
 
+  bool get _canAdvanceHomeworkSpeak {
+    if (!_isHomework) return _lastSpeakScore != null;
+    if (_speakPassed.contains(_currentSpeakWord.en)) return true;
+    if (_lastSpeakScore != null && _lastSpeakScore! >= _speakPassScore) {
+      return true;
+    }
+    if (_speakLowAttempts >= _speakSkipAfterFails) return true;
+    if (_speakEvalFails >= _speakSkipAfterEvalFails) return true;
+    return false;
+  }
+
+  bool get _homeworkSpeakSkippedWithoutPass =>
+      _isHomework &&
+      !_speakPassed.contains(_currentSpeakWord.en) &&
+      (_lastSpeakScore == null || _lastSpeakScore! < _speakPassScore);
+
   Future<void> _nextSpeak() async {
     if (_recording) {
       await _speech.cancelRecording();
     }
+    if (_isHomework && !_canAdvanceHomeworkSpeak) {
+      if (!mounted) return;
+      AppToast.show(context, '跟读未达到 $_speakPassScore 分，请再读一次');
+      return;
+    }
+    if (_homeworkSpeakSkippedWithoutPass && mounted) {
+      AppToast.show(context, '这个词还没过关，可以稍后再练');
+    }
     if (_speakIndex >= _focusWords.length - 1) {
-      _finishRound();
+      unawaited(_finishRound());
       return;
     }
     setState(() {
@@ -511,6 +781,8 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
       _scoring = false;
       _lastSpeakScore = null;
       _lastSpeakPhonemes = const [];
+      _speakLowAttempts = 0;
+      _speakEvalFails = 0;
     });
     if (!mounted) return;
     scheduleAutoDemoPronunciation(context, word: _currentSpeakWord.en);
@@ -631,64 +903,84 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
                 style: TextStyle(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 8),
-              const Text(
-                '卡片识记 → 穿插复习 → 可选跟读',
-                style: TextStyle(color: AppTheme.muted, height: 1.45),
+              Text(
+                _isHomework
+                    ? '按老师布置的项目练习，不会的词会反复出现，全部过关后才能交作业'
+                    : '卡片识记 → 穿插复习 → 可选跟读',
+                style: const TextStyle(color: AppTheme.muted, height: 1.45),
               ),
             ],
           ),
         ),
         const SizedBox(height: 18),
-        const Text(
-          '复习题型',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 8),
-        CartoonCard(
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              for (final kind in ReviewKind.values)
-                _ModeSelectChip(
-                  label: kind.title,
-                  selected: _enabledReviewKinds.contains(kind),
-                  colors: kind.colors,
-                  onTap: () {
-                    setState(() {
-                      if (_enabledReviewKinds.contains(kind)) {
-                        if (_enabledReviewKinds.length > 1) {
-                          _enabledReviewKinds.remove(kind);
+        if (_isHomework) ...[
+          const Text(
+            '过关项目',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          CartoonCard(
+            child: Text(
+              homeworkModesSummary(_allowedModes),
+              style: const TextStyle(
+                color: AppTheme.muted,
+                height: 1.45,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ] else ...[
+          const Text(
+            '复习题型',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          CartoonCard(
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final kind in ReviewKind.values)
+                  _ModeSelectChip(
+                    label: kind.title,
+                    selected: _enabledReviewKinds.contains(kind),
+                    colors: kind.colors,
+                    onTap: () {
+                      setState(() {
+                        if (_enabledReviewKinds.contains(kind)) {
+                          if (_enabledReviewKinds.length > 1) {
+                            _enabledReviewKinds.remove(kind);
+                          }
+                        } else {
+                          _enabledReviewKinds.add(kind);
                         }
-                      } else {
-                        _enabledReviewKinds.add(kind);
-                      }
-                    });
-                  },
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        CartoonCard(
-          child: SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _includeSpeak,
-            onChanged: (value) => setState(() => _includeSpeak = value),
-            title: const Text(
-              '本轮带跟读测评',
-              style: TextStyle(fontWeight: FontWeight.w800),
-            ),
-            subtitle: const Text(
-              '复习完成后自动进入跟读打分',
-              style: TextStyle(color: AppTheme.muted, fontSize: 12),
+                      });
+                    },
+                  ),
+              ],
             ),
           ),
-        ),
+          const SizedBox(height: 14),
+          CartoonCard(
+            child: SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _includeSpeak,
+              onChanged: (value) => setState(() => _includeSpeak = value),
+              title: const Text(
+                '本轮带跟读测评',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+              subtitle: const Text(
+                '复习完成后自动进入跟读打分',
+                style: TextStyle(color: AppTheme.muted, fontSize: 12),
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 24),
         FilledButton(
-          onPressed: _startLearning,
-          child: const Text('开始学习'),
+          onPressed: _homeworkMasteryLoaded ? _startLearning : null,
+          child: Text(_homeworkMasteryLoaded ? '开始学习' : '正在读取进度…'),
         ),
       ],
     );
@@ -1253,7 +1545,12 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
                           ),
                         ),
                       ),
-                      if (_lastSpeakScore != null) ...[
+                      if ((!_isHomework && _lastSpeakScore != null) ||
+                          (_isHomework &&
+                              _canAdvanceHomeworkSpeak &&
+                              (_lastSpeakScore != null ||
+                                  _speakEvalFails >=
+                                      _speakSkipAfterEvalFails))) ...[
                         const SizedBox(width: 10),
                         Expanded(
                           child: SizedBox(
@@ -1261,9 +1558,11 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
                             child: FilledButton(
                               onPressed: _nextSpeak,
                               child: Text(
-                                _speakIndex == _focusWords.length - 1
-                                    ? '完成本轮'
-                                    : '下一个',
+                                _homeworkSpeakSkippedWithoutPass
+                                    ? '先练下一个'
+                                    : (_speakIndex == _focusWords.length - 1
+                                        ? '完成本轮'
+                                        : '下一个'),
                               ),
                             ),
                           ),
@@ -1325,9 +1624,30 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  _reviewPlan.isEmpty
-                      ? '本轮仅完成了卡片学习'
-                      : '薄弱词已达到本轮过关条件${avgSpeak != null ? '，跟读均分 $avgSpeak' : ''}',
+                  _isHomework
+                      ? (_cards.every((word) {
+                            if (_needChoice &&
+                                !_choicePassed.contains(word.en)) {
+                              return false;
+                            }
+                            if (_needSpell &&
+                                !_spellPassed.contains(word.en) &&
+                                (word.hasExample ||
+                                    _allowedModes
+                                        .contains(HomeworkMode.spelling))) {
+                              return false;
+                            }
+                            if (_needSpeak &&
+                                !_speakPassed.contains(word.en)) {
+                              return false;
+                            }
+                            return true;
+                          })
+                          ? '本轮单词已过关，可以返回交作业'
+                          : '还有单词未过关，可以返回后再练')
+                      : (_reviewPlan.isEmpty
+                          ? '本轮仅完成了卡片学习'
+                          : '薄弱词已达到本轮过关条件${avgSpeak != null ? '，跟读均分 $avgSpeak' : ''}'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: AppTheme.muted),
                 ),

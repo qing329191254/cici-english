@@ -652,11 +652,30 @@ Future<String> openSeedHomeworkHub(WidgetTester tester) async {
   }
   await tapVisible(tester, tile);
   await pumpUntilAny(tester, [
-    find.text('只看卡片'),
-    find.text('跟读测评'),
+    find.text('开始作业'),
     find.text('内容预览'),
   ]);
   return title;
+}
+
+Future<void> finishCardsOnlyHomeworkFlow(WidgetTester tester) async {
+  await tapVisible(tester, find.text('开始作业'));
+  await pumpUntil(tester, find.widgetWithText(FilledButton, '开始学习'));
+  await tapVisible(tester, find.widgetWithText(FilledButton, '开始学习'));
+  for (var i = 0; i < 12; i++) {
+    if (hasFinder(find.text('本轮学习完成'))) break;
+    final known = find.text('认识').hitTestable();
+    if (known.evaluate().isEmpty) {
+      await tester.pump(const Duration(milliseconds: 300));
+      continue;
+    }
+    await tester.tap(known.last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+  await pumpUntil(tester, find.text('本轮学习完成'));
+  await tapVisible(tester, find.text('返回词集'));
+  await pumpUntil(tester, find.text('开始作业'));
 }
 
 Future<void> dismissModal(WidgetTester tester) async {

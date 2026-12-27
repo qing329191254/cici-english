@@ -389,6 +389,36 @@ class HomeworkProgress(Base):
     submit_points_awarded: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
+class HomeworkWordMastery(Base):
+    """学生在一份作业里每个词的过关记录，交作业前由系统核对。"""
+
+    __tablename__ = "homework_word_mastery"
+    __table_args__ = (
+        UniqueConstraint(
+            "homework_id",
+            "student_id",
+            "word",
+            name="uq_hw_student_word_mastery",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    homework_id: Mapped[int] = mapped_column(
+        ForeignKey("homework.id", ondelete="CASCADE"),
+        index=True,
+    )
+    student_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+    )
+    word: Mapped[str] = mapped_column(String(256))
+    cards_done: Mapped[bool] = mapped_column(Boolean, default=False)
+    choice_passed: Mapped[bool] = mapped_column(Boolean, default=False)
+    spell_passed: Mapped[bool] = mapped_column(Boolean, default=False)
+    speak_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    speak_waived: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
 class HomeworkSpeakReviewStatus(str, enum.Enum):
     pending = "pending"
     done = "done"

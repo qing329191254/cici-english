@@ -5,6 +5,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_admin, require_teacher
+from app.db.cascade import delete_cascade
 from app.db.models import TeacherWordEntry, TeacherWordSet, User, UserRole
 from app.db.session import get_db
 from app.schemas.word_sets import (
@@ -108,7 +109,7 @@ async def delete_word_set(
     db: AsyncSession = Depends(get_db),
 ):
     row = await _get_owned_set(db, set_id, teacher, admin_ok=True)
-    await db.delete(row)
+    await delete_cascade(db, TeacherWordSet.__table__, TeacherWordSet.id == row.id)
     await db.commit()
 
 

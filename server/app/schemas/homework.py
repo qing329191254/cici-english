@@ -12,6 +12,16 @@ class HomeworkWordOut(WordEntryOut):
     pass
 
 
+class HomeworkWordMasteryOut(BaseModel):
+    word: str
+    cards_done: bool = False
+    choice_passed: bool = False
+    spell_passed: bool = False
+    speak_score: float | None = None
+    speak_waived: bool = False
+    mastered: bool = False
+
+
 class HomeworkRecipientOut(BaseModel):
     student_id: int
     username: str
@@ -24,6 +34,9 @@ class HomeworkRecipientOut(BaseModel):
     speak_score: float | None = None
     recording_count: int = 0
     pending_review_count: int = 0
+    mastered_count: int = 0
+    mastery_word_count: int = 0
+    speak_unpassed_count: int = 0
 
 
 class HomeworkOut(BaseModel):
@@ -42,8 +55,20 @@ class HomeworkOut(BaseModel):
     submit_points_delta: int = 0
     # 交作业后学生当前积分（便于 App 同步余额）
     points: int | None = None
+    # 学生视角：是否已达到交作业门槛
+    mastery_ready: bool | None = None
+    mastered_count: int = 0
+    mastery_word_count: int = 0
+    word_mastery: list[HomeworkWordMasteryOut] = Field(default_factory=list)
 
     model_config = {"from_attributes": True}
+
+
+class HomeworkWordProgressIn(BaseModel):
+    word: str = Field(min_length=1, max_length=256)
+    kind: str = Field(min_length=1, max_length=32)
+    correct: bool | None = None
+    score: float | None = None
 
 
 class HomeworkRecipientIn(BaseModel):

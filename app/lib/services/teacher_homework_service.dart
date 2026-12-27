@@ -305,6 +305,26 @@ class TeacherHomeworkService extends ChangeNotifier {
     return detail;
   }
 
+  Future<TeacherHomeworkBatch> waiveStudentSpeak({
+    required String batchId,
+    required String studentId,
+  }) async {
+    final hwId = int.tryParse(
+      RegExp(r'^hw_(\d+)$').firstMatch(batchId)?.group(1) ?? '',
+    );
+    final sid = int.tryParse(studentId);
+    if (hwId == null || sid == null) {
+      throw Exception('无效的作业或学生');
+    }
+    final detail = await _api.waiveStudentSpeak(
+      homeworkId: hwId,
+      studentId: sid,
+    );
+    _upsertLocal(detail);
+    notifyListeners();
+    return detail;
+  }
+
   Future<TeacherHomeworkBatch> assign({
     required DemoWordSet wordSet,
     required List<int> studentIds,

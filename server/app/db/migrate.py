@@ -109,6 +109,12 @@ async def ensure_schema_patches(conn: AsyncConnection) -> None:
         column="image_key",
         ddl="ALTER TABLE homework_words ADD COLUMN image_key VARCHAR(512)",
     )
+    await _ensure_column(
+        conn,
+        table="homework_word_mastery",
+        column="speak_waived",
+        ddl="ALTER TABLE homework_word_mastery ADD COLUMN speak_waived BOOLEAN DEFAULT 0",
+    )
 
 
 async def _ensure_column(
@@ -118,5 +124,7 @@ async def _ensure_column(
         await conn.execute(text(f"PRAGMA table_info({table})"))
     ).mappings().all()
     names = {r["name"] for r in rows}
+    if not names:
+        return
     if column not in names:
         await conn.execute(text(ddl))

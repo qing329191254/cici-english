@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.avatar_util import resolve_avatar_preset, signed_avatar_url
 from app.api.deps import get_current_user, require_teacher
 from app.core import oss
+from app.db.cascade import delete_cascade
 from app.db.models import (
     Homework,
     HomeworkProgress,
@@ -29,6 +30,8 @@ from app.schemas.homework import (
     HomeworkCreate,
     HomeworkOut,
     HomeworkRecipientOut,
+    HomeworkWordMasteryOut,
+    HomeworkWordProgressIn,
     TeacherHomeworkCountsOut,
     TeacherHomeworkListOut,
     TeacherHomeworkSummaryOut,
@@ -40,6 +43,15 @@ from app.schemas.homework_speak import (
     TeacherReviewSubmit,
 )
 from app.schemas.words import WordEntryOut
+from app.services.homework_mastery import (
+    PROGRESS_KINDS,
+    apply_word_progress,
+    homework_words,
+    mastery_summary,
+    mastery_word_rows,
+    speak_unpassed_count,
+    waive_speak_for_student,
+)
 
 teacher_router = APIRouter(prefix="/teacher/homework", tags=["teacher-homework"])
 student_router = APIRouter(prefix="/homework", tags=["homework"])
@@ -127,6 +139,19 @@ async def _recipients_for(
     for prog, student in rows:
         speak = speak_map.get(int(student.id))
         avg_score, rec_count, pending_count = speak or (None, 0, 0)
+        allowed = modes_or_all(prog.allowed_modes)
+        _, mastered_count, mastery_word_count = await mastery_summary(
+            db,
+            homework_id=homework_id,
+            student_id=int(student.id),
+            allowed_modes=allowed,
+        )
+        speak_left = await speak_unpassed_count(
+            db,
+            homework_id=homework_id,
+            student_id=int(student.id),
+            allowed_modes=allowed,
+        )
         out.append(
             HomeworkRecipientOut(
                 student_id=student.id,
@@ -135,10 +160,13 @@ async def _recipients_for(
                 done=bool(prog.done),
                 avatar_id=resolve_avatar_preset(student),
                 avatar_url=signed_avatar_url(student.avatar_key),
-                allowed_modes=modes_or_all(prog.allowed_modes),
+                allowed_modes=allowed,
                 speak_score=avg_score,
                 recording_count=int(rec_count or 0),
                 pending_review_count=int(pending_count or 0),
+                mastered_count=mastered_count,
+                mastery_word_count=mastery_word_count,
+                speak_unpassed_count=speak_left,
             )
         )
     return out
@@ -165,6 +193,11 @@ async def _homework_out(
     recipients: list[HomeworkRecipientOut] = []
     done: bool | None = None
     allowed_modes: list[str] = list(ALL_HOMEWORK_MODES)
+    mastery_ready: bool | None = None
+    mastered_count = 0
+    mastery_word_count = 0
+    word_mastery: list[HomeworkWordMasteryOut] = []
+    prog: HomeworkProgress | None = None
     if include_recipients:
         recipients = await _recipients_for(db, row.id)
         if student_id is not None:
@@ -184,6 +217,22 @@ async def _homework_out(
         done = bool(prog.done) if prog else False
         if prog is not None:
             allowed_modes = modes_or_all(prog.allowed_modes)
+    if student_id is not None:
+        mastery_ready, mastered_count, mastery_word_count = await mastery_summary(
+            db,
+            homework_id=row.id,
+            student_id=student_id,
+            allowed_modes=allowed_modes,
+        )
+        word_mastery = [
+            HomeworkWordMasteryOut.model_validate(item)
+            for item in await mastery_word_rows(
+                db,
+                homework_id=row.id,
+                student_id=student_id,
+                allowed_modes=allowed_modes,
+            )
+        ]
     return HomeworkOut(
         id=row.id,
         teacher_id=row.teacher_id,
@@ -197,6 +246,10 @@ async def _homework_out(
         allowed_modes=allowed_modes,
         submit_points_delta=int(submit_points_delta or 0),
         points=points,
+        mastery_ready=mastery_ready,
+        mastered_count=mastered_count,
+        mastery_word_count=mastery_word_count,
+        word_mastery=word_mastery,
     )
 
 
@@ -561,6 +614,31 @@ async def get_teacher_homework(
     return await _homework_out(db, row, include_recipients=True)
 
 
+@teacher_router.post("/{hw_id}/students/{student_id}/speak-waive", response_model=HomeworkOut)
+async def waive_student_speak(
+    hw_id: int,
+    student_id: int,
+    teacher: User = Depends(require_teacher),
+    db: AsyncSession = Depends(get_db),
+):
+    row = await _get_teacher_homework(db, hw_id, teacher)
+    prog = (
+        await db.execute(
+            select(HomeworkProgress).where(
+                HomeworkProgress.homework_id == hw_id,
+                HomeworkProgress.student_id == student_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if prog is None:
+        raise HTTPException(status_code=404, detail="该学生不在这份作业里")
+    if "speak" not in modes_or_all(prog.allowed_modes):
+        raise HTTPException(status_code=400, detail="这份作业没有开放跟读")
+    await waive_speak_for_student(db, homework_id=hw_id, student_id=student_id)
+    await db.commit()
+    return await _homework_out(db, row, include_recipients=True)
+
+
 @teacher_router.delete("/{hw_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_homework(
     hw_id: int,
@@ -568,7 +646,7 @@ async def delete_homework(
     db: AsyncSession = Depends(get_db),
 ):
     row = await _get_teacher_homework(db, hw_id, teacher)
-    await db.delete(row)
+    await delete_cascade(db, Homework.__table__, Homework.id == row.id)
     await db.commit()
 
 
@@ -627,6 +705,17 @@ async def complete_homework(
     ).scalar_one_or_none()
     if prog is None:
         raise HTTPException(status_code=403, detail="该作业未布置给你")
+    ready, mastered, total = await mastery_summary(
+        db,
+        homework_id=hw_id,
+        student_id=user.id,
+        allowed_modes=prog.allowed_modes,
+    )
+    if not ready:
+        raise HTTPException(
+            status_code=400,
+            detail=f"还有单词未过关（{mastered}/{total}），请先完成作业练习",
+        )
     now = datetime.now(timezone.utc)
     awarded = 0
     award_result = await db.execute(
@@ -699,6 +788,47 @@ async def uncomplete_homework(
     return await _homework_out(
         db, row, student_id=user.id, include_recipients=False
     )
+
+
+@student_router.post("/{hw_id}/word-progress", response_model=HomeworkOut)
+async def report_homework_word_progress(
+    hw_id: int,
+    body: HomeworkWordProgressIn,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if user.role != UserRole.student:
+        raise HTTPException(status_code=403, detail="仅学生可提交作业练习结果")
+    row = (await db.execute(select(Homework).where(Homework.id == hw_id))).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="作业不存在")
+    prog = await _student_assigned(db, hw_id, user.id)
+    kind = (body.kind or "").strip()
+    if kind not in PROGRESS_KINDS:
+        raise HTTPException(status_code=400, detail="不支持的练习类型")
+    if kind == "speak":
+        raise HTTPException(status_code=400, detail="跟读分数以服务端评测为准")
+    allowed = set(modes_or_all(prog.allowed_modes))
+    if kind not in allowed:
+        raise HTTPException(status_code=400, detail="老师未开放这项练习")
+    word = body.word.strip()
+    words = await homework_words(db, hw_id)
+    if word not in {item.en for item in words}:
+        raise HTTPException(status_code=400, detail="单词不在这份作业里")
+    try:
+        await apply_word_progress(
+            db,
+            homework_id=hw_id,
+            student_id=user.id,
+            word=word,
+            kind=kind,
+            correct=body.correct,
+            score=body.score,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    await db.commit()
+    return await _homework_out(db, row, student_id=user.id, include_recipients=False)
 
 
 def _slug_word(word: str) -> str:

@@ -70,6 +70,7 @@ void main() {
     expect(find.text('学生进度'), findsWidgets);
     expect(find.text('完成率'), findsWidgets);
     expect(find.text(studentNickname), findsWidgets);
+    expect(find.textContaining('已过关'), findsWidgets);
     expect(find.textContaining('全部模式'), findsWidgets);
     await tester.tap(find.byTooltip('删除'));
     await pumpUntil(tester, find.text('删除作业'));

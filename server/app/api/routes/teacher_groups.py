@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.avatar_util import resolve_avatar_preset, signed_avatar_url
 from app.api.deps import require_teacher
+from app.db.cascade import delete_cascade
 from app.db.models import TeacherGroup, TeacherGroupMember, User, UserRole
 from app.db.session import get_db
 from app.schemas.teacher_groups import (
@@ -180,7 +181,7 @@ async def delete_group(
     db: AsyncSession = Depends(get_db),
 ):
     row = await _get_owned_group(db, group_id=group_id, teacher_id=teacher.id)
-    await db.delete(row)
+    await delete_cascade(db, TeacherGroup.__table__, TeacherGroup.id == row.id)
     await db.commit()
 
 

@@ -197,6 +197,24 @@ class HomeworkApiService {
     return teacherHomeworkBatchFromJson(data);
   }
 
+  Future<TeacherHomeworkBatch> waiveStudentSpeak({
+    required int homeworkId,
+    required int studentId,
+  }) async {
+    final token = await _requireToken();
+    final response = await apiPost(
+      token,
+      ApiConfig.uri(
+        '/teacher/homework/$homeworkId/students/$studentId/speak-waive',
+      ),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiHttpException(parseApiDetail(response));
+    }
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    return teacherHomeworkBatchFromJson(data);
+  }
+
   Future<void> deleteTeacher(int homeworkId) async {
     final token = await _requireToken();
     final response = await apiDelete(
@@ -226,6 +244,40 @@ class HomeworkApiService {
       done: raw['done'] as bool? ?? true,
       submitPointsDelta: (raw['submit_points_delta'] as num?)?.toInt() ?? 0,
       points: (raw['points'] as num?)?.toInt(),
+    );
+  }
+
+  Future<StudentHomeworkItem> reportWordProgress({
+    required int homeworkId,
+    required String word,
+    required String kind,
+    bool? correct,
+    int? score,
+  }) async {
+    final token = await _requireToken();
+    final body = <String, dynamic>{
+      'word': word.trim(),
+      'kind': kind,
+      'correct': ?correct,
+      'score': ?score,
+    };
+    final response = await apiPost(
+      token,
+      ApiConfig.uri('/homework/$homeworkId/word-progress'),
+      body: body,
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiHttpException(parseApiDetail(response));
+    }
+    final raw = jsonDecode(response.body);
+    if (raw is! Map<String, dynamic>) {
+      throw ApiHttpException('练习结果同步失败');
+    }
+    final id = (raw['id'] as num?)?.toInt() ?? homeworkId;
+    return StudentHomeworkItem(
+      homeworkId: id,
+      done: raw['done'] as bool? ?? false,
+      wordSet: homeworkToWordSet(raw),
     );
   }
 
@@ -349,6 +401,10 @@ TeacherHomeworkBatch teacherHomeworkBatchFromJson(Map<String, dynamic> json) {
           pendingReviewCount:
               (raw['pending_review_count'] as num?)?.toInt() ?? 0,
           allowedModes: parseHomeworkModes(raw['allowed_modes']),
+          masteredCount: (raw['mastered_count'] as num?)?.toInt() ?? 0,
+          masteryWordCount: (raw['mastery_word_count'] as num?)?.toInt() ?? 0,
+          speakUnpassedCount:
+              (raw['speak_unpassed_count'] as num?)?.toInt() ?? 0,
         ),
       );
     }

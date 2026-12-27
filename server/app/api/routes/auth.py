@@ -19,6 +19,7 @@ from app.api.user_out import user_to_out
 from app.core import oss
 from app.core.media_process import compress_image
 from app.core.security import create_access_token, hash_password, verify_password
+from app.db.cascade import delete_cascade
 from app.db.models import User, UserRole
 from app.db.session import get_db
 from app.schemas.users import (
@@ -122,9 +123,9 @@ async def delete_account(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="密码不正确")
 
     avatar_key = (user.avatar_key or "").strip() or None
-    # 作废 token，再删除用户（关联表多为 CASCADE）
     revoke_sessions(user, REVOKE_ACCOUNT_DELETED)
-    await db.delete(user)
+    await db.flush()
+    await delete_cascade(db, User.__table__, User.id == user.id)
     await db.commit()
 
     if avatar_key and oss.is_configured():

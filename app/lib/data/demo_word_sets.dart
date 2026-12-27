@@ -20,6 +20,10 @@ class DemoWordSet {
     this.unitTitle,
     this.allowedModes,
     this.homeworkDone,
+    this.homeworkMasteryReady,
+    this.homeworkMasteredCount,
+    this.homeworkMasteryWordCount,
+    this.homeworkWordMastery = const [],
   });
 
   final String id;
@@ -38,6 +42,12 @@ class DemoWordSet {
 
   /// 仅作业：是否已交作业（老师可见完成态）。
   final bool? homeworkDone;
+
+  /// 仅作业：系统判定是否已全部过关，可以交。
+  final bool? homeworkMasteryReady;
+  final int? homeworkMasteredCount;
+  final int? homeworkMasteryWordCount;
+  final List<HomeworkWordMastery> homeworkWordMastery;
 
   bool allowsMode(HomeworkMode mode) {
     if (source != WordSetSource.homework) return true;
@@ -70,6 +80,10 @@ class DemoWordSet {
     String? unitTitle,
     Set<HomeworkMode>? allowedModes,
     bool? homeworkDone,
+    bool? homeworkMasteryReady,
+    int? homeworkMasteredCount,
+    int? homeworkMasteryWordCount,
+    List<HomeworkWordMastery>? homeworkWordMastery,
   }) {
     return DemoWordSet(
       id: id ?? this.id,
@@ -82,8 +96,37 @@ class DemoWordSet {
       unitTitle: unitTitle ?? this.unitTitle,
       allowedModes: allowedModes ?? this.allowedModes,
       homeworkDone: homeworkDone ?? this.homeworkDone,
+      homeworkMasteryReady: homeworkMasteryReady ?? this.homeworkMasteryReady,
+      homeworkMasteredCount:
+          homeworkMasteredCount ?? this.homeworkMasteredCount,
+      homeworkMasteryWordCount:
+          homeworkMasteryWordCount ?? this.homeworkMasteryWordCount,
+      homeworkWordMastery: homeworkWordMastery ?? this.homeworkWordMastery,
     );
   }
+}
+
+class HomeworkWordMastery {
+  const HomeworkWordMastery({
+    required this.word,
+    this.cardsDone = false,
+    this.choicePassed = false,
+    this.spellPassed = false,
+    this.speakScore,
+    this.speakWaived = false,
+    this.mastered = false,
+  });
+
+  final String word;
+  final bool cardsDone;
+  final bool choicePassed;
+  final bool spellPassed;
+  final double? speakScore;
+  final bool speakWaived;
+  final bool mastered;
+
+  bool get speakPassed =>
+      speakWaived || (speakScore != null && speakScore! >= 80);
 }
 
 /// 教材书本（由单元词集按 bookId 聚合）。

@@ -2197,7 +2197,12 @@ class _HomeworkDetailPageState extends State<HomeworkDetailPage> {
                   )
                 else
                   for (final student in students) ...[
-                    _StudentProgressCard(student: student),
+                    _StudentProgressCard(
+                      student: student,
+                      onWaiveSpeak: student.speakUnpassedCount > 0
+                          ? () => _confirmWaiveSpeak(batch, student)
+                          : null,
+                    ),
                     const SizedBox(height: 10),
                   ],
               ],
@@ -2205,6 +2210,108 @@ class _HomeworkDetailPageState extends State<HomeworkDetailPage> {
           ),
         );
       },
+    );
+  }
+
+  Future<void> _confirmWaiveSpeak(
+    TeacherHomeworkBatch batch,
+    HomeworkStudentProgress student,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => _WaiveSpeakConfirmDialog(name: student.displayName),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await TeacherHomeworkService.instance.waiveStudentSpeak(
+        batchId: batch.id,
+        studentId: student.userId,
+      );
+      if (!mounted) return;
+      AppToast.show(context, '已放行该生未过关的跟读');
+    } catch (e) {
+      if (mounted) AppToast.show(context, e.toString());
+    }
+  }
+}
+
+class _WaiveSpeakConfirmDialog extends StatelessWidget {
+  const _WaiveSpeakConfirmDialog({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 36),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              '放行跟读',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.ink,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              '确认放行「$name」尚未达到 80 分的跟读？放行后这些词的跟读算过关，选择和拼写仍要自己完成。',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.ink,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 28),
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 46,
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.primary,
+                        side: const BorderSide(color: Color(0xFFE6EAF5)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      child: const Text('确认放行'),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: SizedBox(
+                    height: 46,
+                    child: FilledButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      child: const Text('再想想'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -2341,13 +2448,18 @@ class _DetailStat extends StatelessWidget {
 }
 
 class _StudentProgressCard extends StatelessWidget {
-  const _StudentProgressCard({required this.student});
+  const _StudentProgressCard({
+    required this.student,
+    this.onWaiveSpeak,
+  });
 
   final HomeworkStudentProgress student;
+  final VoidCallback? onWaiveSpeak;
 
   @override
   Widget build(BuildContext context) {
     final done = student.completed;
+    final total = student.masteryWordCount;
     return CartoonCard(
       child: Row(
         children: [
@@ -2396,6 +2508,7 @@ class _StudentProgressCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   [
+                    if (total > 0) '已过关 ${student.masteredCount}/$total',
                     if (student.accuracy != null)
                       '正确率 ${(student.accuracy! * 100).round()}%',
                     if (student.speakScore != null)
@@ -2404,7 +2517,8 @@ class _StudentProgressCard extends StatelessWidget {
                       '录音 ${student.recordingCount}',
                     if (student.pendingReviewCount > 0)
                       '待评 ${student.pendingReviewCount}',
-                    if (student.accuracy == null &&
+                    if (total == 0 &&
+                        student.accuracy == null &&
                         student.speakScore == null &&
                         student.recordingCount == 0)
                       '尚未开始',
@@ -2414,6 +2528,16 @@ class _StudentProgressCard extends StatelessWidget {
                     fontSize: 12,
                   ),
                 ),
+                if (onWaiveSpeak != null) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: onWaiveSpeak,
+                      child: Text('放行跟读（还剩 ${student.speakUnpassedCount} 词）'),
+                    ),
+                  ),
+                ],
                 if (student.allowedModes.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(

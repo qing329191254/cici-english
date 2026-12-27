@@ -45,66 +45,47 @@ void main() {
     await loginAsStudent(tester);
     await openSeedHomeworkHub(tester);
     expect(find.text('开始学习'), findsWidgets);
-    expect(find.text('只看卡片'), findsOneWidget);
-    expect(find.text('跟读测评'), findsOneWidget);
-
-    await scrollTo(tester, find.text('复习模式'));
-    expect(find.text('复习模式'), findsOneWidget);
-    expect(find.text('解释选择'), findsOneWidget);
-    expect(find.text('中文选义'), findsOneWidget);
-    expect(find.text('拼写练习'), findsOneWidget);
-    expect(find.text('听音辨意'), findsOneWidget);
-    expect(find.text('例句填空'), findsOneWidget);
+    expect(find.text('开始作业'), findsOneWidget);
+    expect(find.text('只看卡片'), findsNothing);
+    expect(find.text('跟读测评'), findsNothing);
 
     await scrollTo(tester, find.text('交作业'));
     expect(find.text('交作业'), findsOneWidget);
     await tapVisible(tester, find.text('交作业'));
-    await pumpUntil(tester, find.text('确认交作业'));
-    expect(find.textContaining('交了仍可继续练习'), findsOneWidget);
-    await tester.tap(find.text('再想想'));
-    await pumpUntilGone(tester, find.text('确认交作业'));
+    await pumpUntil(tester, find.textContaining('未过关'));
+    expect(find.text('确认交作业'), findsNothing);
 
-    await scrollTo(tester, find.text('跟读测评'));
-    await tapVisible(tester, find.text('跟读测评'));
-    await tester.pump(const Duration(milliseconds: 400));
-    expectPluginSafePage(tester, '跟读测评');
-    await pumpUntil(tester, find.text('听示范后跟读'));
-    expect(find.text('听示范后跟读'), findsOneWidget);
-    await goBack(tester);
-    await pumpUntil(tester, find.text('跟读测评'));
-
-    await scrollTo(tester, find.text('解释选择'));
-    await tapVisible(tester, find.text('解释选择'));
-    await answerOpenReview(tester);
-    expect(find.text('解释选择'), findsWidgets);
-    await goBack(tester);
-    await pumpUntil(tester, find.text('解释选择'));
-
-    await scrollTo(tester, find.text('只看卡片'));
-    await tapVisible(tester, find.text('只看卡片'));
-    await tester.pump(const Duration(milliseconds: 400));
-    expectPluginSafePage(tester, '卡片学习');
-    expect(find.text('不认识'), findsWidgets);
+    await scrollTo(tester, find.text('开始作业'));
+    await tapVisible(tester, find.text('开始作业'));
+    await pumpUntil(tester, find.text('本轮流程'));
+    expect(find.text('过关项目'), findsOneWidget);
+    await tapVisible(tester, find.widgetWithText(FilledButton, '开始学习'));
+    await pumpUntil(tester, find.text('不认识'));
     expect(find.text('模糊'), findsWidgets);
     expect(find.text('认识'), findsWidgets);
     expect(find.text('标已掌握'), findsOneWidget);
-    await tester.tap(find.text('认识').hitTestable().last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    if (hasFinder(find.text('返回词集'))) {
-      await tester.tap(find.text('返回词集'));
-    } else {
-      await goBack(tester);
-    }
-    await pumpUntil(tester, find.text('只看卡片'));
+    await goBack(tester);
+    await pumpUntil(tester, find.text('开始作业'));
     await goBack(tester);
     await pumpUntil(tester, find.text('老师作业'));
   });
 
   testWidgets('学生可打开全部复习模式并看到内容预览', (tester) async {
     await loginAsStudent(tester);
-    final title = await openSeedHomeworkHub(tester);
-    await expectHomeworkPreview(tester, title);
+    if (find.text('更多').evaluate().length > 1) {
+      await tapVisible(tester, find.text('更多').last);
+      await pumpUntil(tester, find.text('搜索教材名称'));
+      await tapVisible(tester, find.text(seedBookTitle));
+    } else {
+      await tapVisible(tester, find.textContaining(seedBookTitle));
+    }
+    await tester.pump(const Duration(milliseconds: 400));
+    if (hasFinder(find.text('搜索单元名称'))) {
+      await tapVisible(tester, find.textContaining('Unit 2'));
+    }
+    await pumpUntil(tester, find.text('只看卡片'));
+    await scrollTo(tester, find.text('内容预览'));
+    expect(find.text('内容预览'), findsOneWidget);
 
     for (final mode in ['中文选义', '拼写练习', '听音辨意', '例句填空']) {
       await scrollTo(tester, find.text(mode));
@@ -114,8 +95,7 @@ void main() {
       await goBack(tester);
       await pumpUntil(tester, find.text(mode));
     }
-    await goBack(tester);
-    await pumpUntil(tester, find.text('老师作业'));
+    await backUntil(tester, find.text('老师作业'));
   });
 
   testWidgets('学生可打开更多作业、教材目录、单元学习和收藏词本', (tester) async {

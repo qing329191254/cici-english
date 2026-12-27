@@ -5,11 +5,18 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 
-from app.db.models import Homework
-from app.db.session import AsyncSessionLocal
-from tests.helpers import API, auth_headers, create_user, login
+from app.db.cascade import purge_orphans
+from app.db.models import (
+    Homework,
+    HomeworkProgress,
+    HomeworkSpeakSubmission,
+    HomeworkWord,
+    HomeworkWordMastery,
+)
+from app.db.session import AsyncSessionLocal, engine
+from tests.helpers import API, auth_headers, create_user, login, pass_homework
 
 
 async def _assign(
@@ -66,6 +73,7 @@ async def test_teacher_assign_student_sees_then_complete_updates_progress(
     )
     assert recipient["done"] is False
 
+    await pass_homework(client, student["access_token"], hw)
     complete = await client.post(
         f"{API}/homework/{hw_id}/complete",
         headers=auth_headers(student["access_token"]),
@@ -115,6 +123,133 @@ async def test_delete_homework_removes_it_from_student_list(client: AsyncClient)
         headers=auth_headers(student["access_token"]),
     )
     assert missing.status_code == 404, missing.text
+
+
+async def test_deleted_homework_data_does_not_leak_into_next_homework(
+    client: AsyncClient,
+) -> None:
+    first_student = await create_user(client, nickname="pytest-hw-reuse-a")
+    other_student = await create_user(client, nickname="pytest-hw-reuse-b")
+    teacher = await login(client, "2001")
+    old = await _assign(
+        client,
+        teacher_token=teacher["access_token"],
+        student_id=first_student["id"],
+        title="pytest-hw-reuse-old",
+    )
+    await pass_homework(client, first_student["access_token"], old)
+    done = await client.post(
+        f"{API}/homework/{old['id']}/complete",
+        headers=auth_headers(first_student["access_token"]),
+    )
+    assert done.status_code == 200, done.text
+    deleted = await client.delete(
+        f"{API}/teacher/homework/{old['id']}",
+        headers=auth_headers(teacher["access_token"]),
+    )
+    assert deleted.status_code == 204, deleted.text
+
+    for_other = await _assign(
+        client,
+        teacher_token=teacher["access_token"],
+        student_id=other_student["id"],
+        title="pytest-hw-reuse-for-b",
+    )
+    first_list = await client.get(
+        f"{API}/homework", headers=auth_headers(first_student["access_token"])
+    )
+    assert first_list.status_code == 200, first_list.text
+    assert all(row["id"] != for_other["id"] for row in first_list.json())
+
+    other_list = await client.get(
+        f"{API}/homework", headers=auth_headers(other_student["access_token"])
+    )
+    other_row = next(row for row in other_list.json() if row["id"] == for_other["id"])
+    assert other_row["done"] is False
+    assert other_row["mastered_count"] == 0
+    assert other_row["mastery_word_count"] == 2
+
+    detail = await client.get(
+        f"{API}/teacher/homework/{for_other['id']}",
+        headers=auth_headers(teacher["access_token"]),
+    )
+    assert [r["student_id"] for r in detail.json()["recipients"]] == [other_student["id"]]
+
+    deleted_again = await client.delete(
+        f"{API}/teacher/homework/{for_other['id']}",
+        headers=auth_headers(teacher["access_token"]),
+    )
+    assert deleted_again.status_code == 204, deleted_again.text
+    again_for_first = await _assign(
+        client,
+        teacher_token=teacher["access_token"],
+        student_id=first_student["id"],
+        title="pytest-hw-reuse-for-a",
+    )
+    first_list = await client.get(
+        f"{API}/homework", headers=auth_headers(first_student["access_token"])
+    )
+    row = next(r for r in first_list.json() if r["id"] == again_for_first["id"])
+    assert row["done"] is False
+    assert row["mastered_count"] == 0
+    assert row["mastery_word_count"] == 2
+    assert [w["en"] for w in row["words"]] == ["cat", "dog"]
+
+
+async def test_startup_purges_rows_left_by_deleted_homework(client: AsyncClient) -> None:
+    student = await create_user(client, nickname="pytest-hw-orphan")
+    teacher = await login(client, "2001")
+    kept = await _assign(
+        client,
+        teacher_token=teacher["access_token"],
+        student_id=student["id"],
+        title="pytest-hw-orphan-kept",
+    )
+    async with AsyncSessionLocal() as session:
+        max_id = (await session.execute(select(func.max(Homework.id)))).scalar_one()
+        orphan_id = int(max_id) + 1000
+        session.add_all(
+            [
+                HomeworkWord(homework_id=orphan_id, en="ghost"),
+                HomeworkProgress(homework_id=orphan_id, student_id=student["id"], done=True),
+                HomeworkWordMastery(
+                    homework_id=orphan_id,
+                    student_id=student["id"],
+                    word="ghost",
+                    cards_done=True,
+                ),
+                HomeworkSpeakSubmission(
+                    homework_id=orphan_id,
+                    student_id=student["id"],
+                    word="ghost",
+                    audio_key="pytest/ghost.m4a",
+                ),
+            ]
+        )
+        await session.commit()
+
+    async with engine.begin() as conn:
+        await purge_orphans(conn)
+
+    async with AsyncSessionLocal() as session:
+        for model in (HomeworkWord, HomeworkProgress, HomeworkWordMastery, HomeworkSpeakSubmission):
+            left = (
+                await session.execute(
+                    select(func.count()).select_from(model).where(model.homework_id == orphan_id)
+                )
+            ).scalar_one()
+            assert left == 0, model.__tablename__
+        kept_words = (
+            await session.execute(
+                select(func.count())
+                .select_from(HomeworkWord)
+                .where(HomeworkWord.homework_id == kept["id"])
+            )
+        ).scalar_one()
+        assert kept_words == 2
+
+    listed = await client.get(f"{API}/homework", headers=auth_headers(student["access_token"]))
+    assert any(row["id"] == kept["id"] for row in listed.json())
 
 
 async def test_other_teacher_cannot_read_or_delete_foreign_homework(
@@ -355,6 +490,7 @@ async def test_done_homework_older_than_30_days_moves_to_older_bucket(
         title="pytest-hw-archive-30d",
     )
     hw_id = hw["id"]
+    await pass_homework(client, student["access_token"], hw)
     complete = await client.post(
         f"{API}/homework/{hw_id}/complete",
         headers=auth_headers(student["access_token"]),

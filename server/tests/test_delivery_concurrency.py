@@ -13,6 +13,7 @@ from tests.helpers import (
     create_user,
     fund_student,
     login,
+    pass_homework,
 )
 
 
@@ -134,6 +135,7 @@ async def test_concurrent_homework_complete_awards_points_once(
     )
     assert created.status_code == 201, created.text
     hw_id = created.json()["id"]
+    await pass_homework(client, student["access_token"], created.json())
 
     async def complete():
         return await client.post(

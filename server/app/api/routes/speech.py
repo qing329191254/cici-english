@@ -2,9 +2,13 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import Response
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
-from app.db.models import User
+from app.db.models import Homework, HomeworkProgress, User, UserRole
+from app.db.session import get_db
+from app.schemas.homework_modes import modes_or_all
 from app.schemas.speech import (
     SpeechAsrOut,
     SpeechEvalOut,
@@ -14,6 +18,7 @@ from app.schemas.speech import (
     SpeechWarrantOut,
 )
 from app.services import oral_eval, volc_asr, volc_tts
+from app.services.homework_mastery import homework_words, record_speak_score
 
 router = APIRouter(prefix="/speech", tags=["speech"])
 
@@ -134,14 +139,55 @@ async def create_warrant(request: Request, user: User = Depends(get_current_user
     return SpeechWarrantOut(warrant_id=warrant_id, expire_at=expire_at)
 
 
+async def _record_homework_speak_score(
+    db: AsyncSession,
+    *,
+    user: User,
+    homework_id: int,
+    word: str,
+    score: float,
+) -> None:
+    if user.role != UserRole.student:
+        raise HTTPException(status_code=403, detail="仅学生可提交作业跟读")
+    hw = (await db.execute(select(Homework).where(Homework.id == homework_id))).scalar_one_or_none()
+    if hw is None:
+        raise HTTPException(status_code=404, detail="作业不存在")
+    prog = (
+        await db.execute(
+            select(HomeworkProgress).where(
+                HomeworkProgress.homework_id == homework_id,
+                HomeworkProgress.student_id == user.id,
+            )
+        )
+    ).scalar_one_or_none()
+    if prog is None:
+        raise HTTPException(status_code=403, detail="该作业未布置给你")
+    if "speak" not in modes_or_all(prog.allowed_modes):
+        raise HTTPException(status_code=400, detail="老师未开放这项练习")
+    words = await homework_words(db, homework_id)
+    if word not in {item.en for item in words}:
+        raise HTTPException(status_code=400, detail="单词不在这份作业里")
+    await record_speak_score(
+        db,
+        homework_id=homework_id,
+        student_id=user.id,
+        word=word,
+        score=score,
+    )
+    await db.commit()
+
+
 @router.post("/evaluate", response_model=SpeechEvalOut)
 async def evaluate(
     request: Request,
     ref_text: str = Form(...),
     core_type: str | None = Form(None),
     sample_rate: int = Form(16000),
+    homework_id: int | None = Form(None),
+    word: str | None = Form(None),
     audio: UploadFile = File(...),
     user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
     if not oral_eval.is_configured():
         raise HTTPException(
@@ -177,6 +223,18 @@ async def evaluate(
         inner = result.raw.get("result")
         if isinstance(inner, dict):
             details = inner.get("details")
+
+    if homework_id is not None:
+        speak_word = (word or ref_text or "").strip()
+        if not speak_word:
+            raise HTTPException(status_code=400, detail="单词不能为空")
+        await _record_homework_speak_score(
+            db,
+            user=user,
+            homework_id=int(homework_id),
+            word=speak_word,
+            score=float(result.overall),
+        )
 
     return SpeechEvalOut(
         overall=result.overall,

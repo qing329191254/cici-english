@@ -6,6 +6,7 @@ from app.core.config import settings
 from app.core.security import hash_password
 from app.db.models import AppReleaseConfig, User, UserRole
 from app.db.game_seed import ensure_game_catalog_seed
+from app.db.cascade import purge_orphans
 from app.db.migrate import ensure_schema_patches
 from app.db.mine_seed import ensure_mine_seed
 from app.db.practice_seed import ensure_practice_seed
@@ -24,6 +25,7 @@ async def init_db() -> None:
         await conn.run_sync(Base.metadata.create_all)
         if settings.database_url.startswith("sqlite"):
             await ensure_schema_patches(conn)
+            await purge_orphans(conn)
 
     async with AsyncSessionLocal() as session:
         result = await session.execute(

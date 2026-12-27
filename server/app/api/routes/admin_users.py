@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import REVOKE_PASSWORD_RESET, require_admin, revoke_sessions
 from app.core.security import hash_password
+from app.db.cascade import delete_cascade
 from app.db.models import User, UserRole
 from app.db.session import get_db
 from app.api.user_out import user_to_out
@@ -142,5 +143,5 @@ async def delete_user(
         raise HTTPException(status_code=404, detail="用户不存在")
     if user.role == UserRole.admin:
         raise HTTPException(status_code=400, detail="不能删除管理员")
-    await db.delete(user)
+    await delete_cascade(db, User.__table__, User.id == user.id)
     await db.commit()

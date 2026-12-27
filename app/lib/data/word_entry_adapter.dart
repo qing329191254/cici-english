@@ -47,7 +47,33 @@ DemoWordSet homeworkToWordSet(Map<String, dynamic> json) {
     words: demoWordsFromJsonList(json['words']),
     allowedModes: parseHomeworkModes(json['allowed_modes']),
     homeworkDone: done,
+    homeworkMasteryReady: json['mastery_ready'] as bool?,
+    homeworkMasteredCount: (json['mastered_count'] as num?)?.toInt(),
+    homeworkMasteryWordCount: (json['mastery_word_count'] as num?)?.toInt(),
+    homeworkWordMastery: homeworkWordMasteryFromJson(json['word_mastery']),
   );
+}
+
+List<HomeworkWordMastery> homeworkWordMasteryFromJson(dynamic raw) {
+  if (raw is! List) return const [];
+  final out = <HomeworkWordMastery>[];
+  for (final item in raw) {
+    if (item is! Map<String, dynamic>) continue;
+    final word = (item['word'] as String?)?.trim() ?? '';
+    if (word.isEmpty) continue;
+    out.add(
+      HomeworkWordMastery(
+        word: word,
+        cardsDone: item['cards_done'] as bool? ?? false,
+        choicePassed: item['choice_passed'] as bool? ?? false,
+        spellPassed: item['spell_passed'] as bool? ?? false,
+        speakScore: (item['speak_score'] as num?)?.toDouble(),
+        speakWaived: item['speak_waived'] as bool? ?? false,
+        mastered: item['mastered'] as bool? ?? false,
+      ),
+    );
+  }
+  return out;
 }
 
 DemoWordSet teacherWordSetToDemo(Map<String, dynamic> json) {

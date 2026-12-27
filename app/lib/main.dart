@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'config/app_info.dart';
 import 'models/user_session.dart';
@@ -57,6 +58,16 @@ class CiciEnglishApp extends StatelessWidget {
         title: 'Cici',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light(),
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: const [
+          Locale('zh', 'CN'),
+          Locale('zh'),
+        ],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
         navigatorKey: appNavigatorKey,
         home: const AuthGate(),
       ),

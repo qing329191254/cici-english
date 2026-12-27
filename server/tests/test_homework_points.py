@@ -1,6 +1,6 @@
 from httpx import AsyncClient
 
-from tests.helpers import API, auth_headers, login
+from tests.helpers import API, auth_headers, login, pass_homework
 
 
 async def test_submit_homework_awards_points_once(client: AsyncClient) -> None:
@@ -23,6 +23,7 @@ async def test_submit_homework_awards_points_once(client: AsyncClient) -> None:
     assert create.status_code == 201, create.text
     hw_id = create.json()["id"]
 
+    await pass_homework(client, student["access_token"], create.json())
     first = await client.post(
         f"{API}/homework/{hw_id}/complete",
         headers=auth_headers(student["access_token"]),

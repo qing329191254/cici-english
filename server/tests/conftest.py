@@ -5,6 +5,7 @@ import sys
 from collections.abc import AsyncIterator
 from pathlib import Path
 
+import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
@@ -30,8 +31,44 @@ if str(_SERVER_ROOT) not in sys.path:
 from app.db.init_db import init_db  # noqa: E402
 from app.db.session import engine  # noqa: E402
 from app.main import app  # noqa: E402
+from app.services.oral_eval import OralEvalResult  # noqa: E402
 
 _db_ready = False
+
+
+def _pytest_oral_score(audio_bytes: bytes) -> int:
+    if audio_bytes.startswith(b"SCORE:"):
+        raw = audio_bytes.split(b":", 1)[1][:3]
+        try:
+            return max(0, min(100, int(raw)))
+        except ValueError:
+            return 90
+    return 90
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def stub_oral_eval(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def _fake_evaluate(**kwargs):
+        audio_bytes = kwargs.get("audio_bytes") or b""
+        score = _pytest_oral_score(audio_bytes)
+        ref_text = str(kwargs.get("ref_text") or "")
+        return OralEvalResult(
+            overall=score,
+            rank=100,
+            accuracy=score,
+            fluency=score,
+            integrity=score,
+            pronunciation=score,
+            rhythm=None,
+            core_type="en.word.score",
+            ref_text=ref_text,
+            warrant_id="pytest",
+            record_id="pytest",
+            raw={},
+        )
+
+    monkeypatch.setattr("app.api.routes.speech.oral_eval.is_configured", lambda: True)
+    monkeypatch.setattr("app.api.routes.speech.oral_eval.evaluate_audio", _fake_evaluate)
 
 
 @pytest_asyncio.fixture

@@ -14,6 +14,9 @@ class HomeworkStudentProgress {
     this.recordingCount = 0,
     this.pendingReviewCount = 0,
     this.allowedModes = const {},
+    this.masteredCount = 0,
+    this.masteryWordCount = 0,
+    this.speakUnpassedCount = 0,
   });
 
   final String userId;
@@ -28,6 +31,9 @@ class HomeworkStudentProgress {
   final int recordingCount;
   final int pendingReviewCount;
   final Set<HomeworkMode> allowedModes;
+  final int masteredCount;
+  final int masteryWordCount;
+  final int speakUnpassedCount;
 
   HomeworkStudentProgress copyWith({
     bool? completed,
@@ -36,6 +42,9 @@ class HomeworkStudentProgress {
     int? recordingCount,
     int? pendingReviewCount,
     Set<HomeworkMode>? allowedModes,
+    int? masteredCount,
+    int? masteryWordCount,
+    int? speakUnpassedCount,
   }) {
     return HomeworkStudentProgress(
       userId: userId,
@@ -48,6 +57,9 @@ class HomeworkStudentProgress {
       recordingCount: recordingCount ?? this.recordingCount,
       pendingReviewCount: pendingReviewCount ?? this.pendingReviewCount,
       allowedModes: allowedModes ?? this.allowedModes,
+      masteredCount: masteredCount ?? this.masteredCount,
+      masteryWordCount: masteryWordCount ?? this.masteryWordCount,
+      speakUnpassedCount: speakUnpassedCount ?? this.speakUnpassedCount,
     );
   }
 }

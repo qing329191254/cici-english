@@ -34,8 +34,21 @@ void main() {
     await loginAsStudent(tester);
     await pumpUntil(tester, find.text(title));
     await tapVisible(tester, find.text(title));
-    await pumpUntil(tester, find.text('交作业'));
-    await tapVisible(tester, find.text('交作业'));
+    await pumpUntil(tester, find.text('开始作业'));
+    await finishCardsOnlyHomeworkFlow(tester);
+    await pumpUntil(tester, find.text('全部单词已过关，可以交作业'));
+    await tapVisible(tester, find.widgetWithText(FilledButton, '交作业'));
+    await pumpUntil(tester, find.text('确认交作业'));
+    await tester.tap(find.widgetWithText(FilledButton, '再想想'));
+    await pumpUntilGone(tester, find.text('确认交作业'));
+    expect(find.widgetWithText(FilledButton, '交作业'), findsOneWidget);
+    expect(find.text('撤回交作业'), findsNothing);
+    expect(find.textContaining('已交作业'), findsNothing);
+    expect(
+      await recipientDone(teacher['access_token'] as String, hwId, student['user_id'] as int),
+      isFalse,
+    );
+    await tapVisible(tester, find.widgetWithText(FilledButton, '交作业'));
     await pumpUntil(tester, find.text('确认交作业'));
     await tester.tap(find.text('确认交作业'));
     await pumpUntil(tester, find.text('已交作业，+5 积分'));
@@ -98,6 +111,96 @@ void main() {
       ),
       isTrue,
     );
+  });
+
+  testWidgets('选择题作业答错的词再次出现，未全对不能交，全对后能交', (tester) async {
+    final account = await apiCreateStudent(nickname: 'UI选择题作业');
+    final studentId = account['id'] as int;
+    final teacher = await apiLogin(teacherUser);
+    final teacherToken = teacher['access_token'] as String;
+    final title = 'UI选择题作业-${DateTime.now().millisecondsSinceEpoch % 100000}';
+    const words = {'cat': '猫', 'dog': '狗', 'bird': '鸟'};
+    final created = await apiPost(
+      '/teacher/homework',
+      teacherToken,
+      {
+        'title': title,
+        'subtitle': 'choice-only',
+        'words': [
+          for (final entry in words.entries) {'en': entry.key, 'zh': entry.value},
+        ],
+        'recipients': [
+          {'student_id': studentId, 'modes': ['meaningChoice']},
+        ],
+      },
+      expectStatus: 201,
+    );
+    final hwId = created['id'] as int;
+
+    await loginAsStudentAccount(
+      tester,
+      username: account['username'] as String,
+      password: account['password'] as String,
+    );
+    await pumpUntil(tester, find.text(title));
+    await tapVisible(tester, find.text(title));
+    await pumpUntil(tester, find.text('已掌握 0/3，过关后才能交作业'));
+
+    await tapVisible(tester, find.text('开始作业'));
+    await pumpUntil(tester, find.text('过关项目'));
+    await pumpUntil(tester, find.widgetWithText(FilledButton, '开始学习'));
+    await tapVisible(tester, find.widgetWithText(FilledButton, '开始学习'));
+
+    final wrongEn = await currentChoiceWord(tester, words);
+    final wrongZh = words.entries.firstWhere((e) => e.key != wrongEn).value;
+    await answerChoice(tester, wrongZh);
+    await pumpUntil(tester, find.text('正确答案：$wrongEn · ${words[wrongEn]}'));
+    expect(find.text('答对了'), findsNothing);
+    await tapNextQuestion(tester);
+
+    final answered = <String>{wrongEn};
+    for (var i = 0; i < 2; i++) {
+      final en = await currentChoiceWord(tester, words);
+      expect(answered.contains(en), isFalse, reason: '第一轮同一个词出了两次：$en');
+      answered.add(en);
+      await answerChoice(tester, words[en]!);
+      await pumpUntil(tester, find.text('答对了'));
+      await tapNextQuestion(tester);
+    }
+
+    expect(await currentChoiceWord(tester, words), wrongEn);
+    expect(find.text('本轮学习完成'), findsNothing);
+    await waitTeacherSeesMastered(tester, teacherToken, hwId, studentId, 2);
+
+    await goBack(tester);
+    await pumpUntil(tester, find.text('已掌握 2/3，过关后才能交作业'));
+    await tapVisible(tester, find.widgetWithText(FilledButton, '交作业'));
+    await pumpUntil(tester, find.text('还有单词未过关（2/3），请先完成作业练习'));
+    expect(find.text('确认交作业'), findsNothing);
+    expect(await recipientDone(teacherToken, hwId, studentId), isFalse);
+
+    await tapVisible(tester, find.text('开始作业'));
+    await pumpUntil(tester, find.widgetWithText(FilledButton, '开始学习'));
+    await tapVisible(tester, find.widgetWithText(FilledButton, '开始学习'));
+    expect(await currentChoiceWord(tester, words), wrongEn);
+    await answerChoice(tester, words[wrongEn]!);
+    await pumpUntil(tester, find.text('答对了'));
+    await tapNextQuestion(tester);
+    await pumpUntil(tester, find.text('本轮学习完成'));
+    expect(find.text('本轮单词已过关，可以返回交作业'), findsOneWidget);
+    await tapVisible(tester, find.text('返回词集'));
+
+    await pumpUntil(tester, find.text('全部单词已过关，可以交作业'));
+    await tapVisible(tester, find.widgetWithText(FilledButton, '交作业'));
+    await pumpUntil(tester, find.text('确认交作业'));
+    await tester.tap(find.widgetWithText(OutlinedButton, '确认交作业'));
+    await pumpUntil(tester, find.text('已交作业，+5 积分'));
+    expect(find.text('撤回交作业'), findsWidgets);
+
+    final recipient = await homeworkRecipient(teacherToken, hwId, studentId);
+    expect(recipient['done'], isTrue);
+    expect(recipient['mastered_count'], 3);
+    expect(recipient['mastery_word_count'], 3);
   });
 
   testWidgets('学生兑换礼品后积分减少且我的兑换可见', (tester) async {
@@ -445,6 +548,68 @@ void main() {
     },
     timeout: const Timeout(Duration(minutes: 3)),
   );
+}
+
+Future<Map<String, dynamic>> homeworkRecipient(
+  String teacherToken,
+  int hwId,
+  int studentId,
+) async {
+  final detail = await apiGet('/teacher/homework/$hwId', teacherToken);
+  return (detail['recipients'] as List<dynamic>)
+      .cast<Map<String, dynamic>>()
+      .firstWhere((row) => row['student_id'] == studentId);
+}
+
+Future<bool> recipientDone(String teacherToken, int hwId, int studentId) async {
+  final row = await homeworkRecipient(teacherToken, hwId, studentId);
+  return row['done'] == true;
+}
+
+Future<void> waitTeacherSeesMastered(
+  WidgetTester tester,
+  String teacherToken,
+  int hwId,
+  int studentId,
+  int expected,
+) async {
+  var seen = -1;
+  for (var i = 0; i < 40; i++) {
+    final row = await homeworkRecipient(teacherToken, hwId, studentId);
+    seen = row['mastered_count'] as int;
+    if (seen == expected) return;
+    await pumpCycle(tester);
+  }
+  fail('老师侧过关数应为 $expected，实际 $seen');
+}
+
+Future<String> currentChoiceWord(
+  WidgetTester tester,
+  Map<String, String> words,
+) async {
+  for (var i = 0; i < 80; i++) {
+    for (final en in words.keys) {
+      if (hasFinder(find.text(en).hitTestable())) return en;
+    }
+    await pumpCycle(tester);
+  }
+  fail('作业选择题没有出现词表里的单词。当前可见文字: ${visibleTexts()}');
+}
+
+Future<void> answerChoice(WidgetTester tester, String zh) async {
+  final option = find.widgetWithText(OutlinedButton, zh).hitTestable();
+  await pumpUntil(tester, option);
+  await tester.tap(option.first);
+  await tester.pump();
+}
+
+Future<void> tapNextQuestion(WidgetTester tester) async {
+  final next = find.widgetWithText(FilledButton, '下一题').hitTestable();
+  final finish = find.widgetWithText(FilledButton, '完成本轮').hitTestable();
+  await pumpUntilAny(tester, [next, finish]);
+  await tester.tap(hasFinder(next) ? next.first : finish.first);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
 }
 
 Future<void> expectHomeworkAward(

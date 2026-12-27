@@ -45,6 +45,9 @@ class _WordSetHubPageState extends State<WordSetHubPage> {
   void initState() {
     super.initState();
     _wordSet = widget.wordSet;
+    if (_wordSet.source == WordSetSource.homework) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reloadHomework());
+    }
   }
 
   @override
@@ -78,9 +81,33 @@ class _WordSetHubPageState extends State<WordSetHubPage> {
     return ok == true;
   }
 
+  Future<void> _reloadHomework() async {
+    final hwId = _homeworkId;
+    if (hwId == null) return;
+    try {
+      final items = await _homeworkApi.listStudent();
+      StudentHomeworkItem? match;
+      for (final item in items) {
+        if (item.homeworkId == hwId) {
+          match = item;
+          break;
+        }
+      }
+      final loaded = match;
+      if (loaded == null || !mounted) return;
+      setState(() => _wordSet = loaded.wordSet);
+    } catch (_) {}
+  }
+
   Future<void> _submitHomework() async {
     final hwId = _homeworkId;
     if (hwId == null || _submittingHomework) return;
+    if (_wordSet.homeworkMasteryReady != true) {
+      final done = _wordSet.homeworkMasteredCount ?? 0;
+      final total = _wordSet.homeworkMasteryWordCount ?? _wordSet.wordCount;
+      AppToast.show(context, '还有单词未过关（$done/$total），请先完成作业练习');
+      return;
+    }
     final ok = await _confirmHomeworkAction(
       title: '交作业',
       message: '确认提交「${_wordSet.title}」？交了仍可继续练习。',
@@ -178,7 +205,18 @@ class _WordSetHubPageState extends State<WordSetHubPage> {
                 : const Text('撤回交作业'),
           ),
         ),
-      ] else
+      ] else ...[
+        Text(
+          _wordSet.homeworkMasteryReady == true
+              ? '全部单词已过关，可以交作业'
+              : '已掌握 ${_wordSet.homeworkMasteredCount ?? 0}/${_wordSet.homeworkMasteryWordCount ?? _wordSet.wordCount}，过关后才能交作业',
+          style: const TextStyle(
+            color: AppTheme.muted,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 10),
         SizedBox(
           width: double.infinity,
           height: 46,
@@ -208,6 +246,7 @@ class _WordSetHubPageState extends State<WordSetHubPage> {
                 : const Text('交作业'),
           ),
         ),
+      ],
       const SizedBox(height: 12),
     ];
   }
@@ -218,7 +257,12 @@ class _WordSetHubPageState extends State<WordSetHubPage> {
         builder: (_) => LearnFlowPage(wordSet: _wordSet),
       ),
     );
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    if (_isHomework) {
+      await _reloadHomework();
+    } else {
+      setState(() {});
+    }
   }
 
   Future<void> _openCards() async {
@@ -284,8 +328,7 @@ class _WordSetHubPageState extends State<WordSetHubPage> {
 
     final tiles = <Widget>[];
 
-    // 作业场景隐藏「系统学习」，避免绕过单项限制；其它词集保持原样。
-    if (!isHomework) {
+    if (isHomework) {
       tiles.addAll([
         const Text(
           '开始学习',
@@ -293,23 +336,32 @@ class _WordSetHubPageState extends State<WordSetHubPage> {
         ),
         const SizedBox(height: 8),
         _ModeTile(
-          title: '系统学习',
-          subtitle: '卡片识记后自动进入复习',
+          title: '开始作业',
+          subtitle: '系统带练，不会的词会反复出现，全部过关后才能交',
           icon: Icons.auto_awesome_rounded,
           colors: const [Color(0xFFC4A8F0), Color(0xFF5B84EA)],
           onTap: _openFlow,
         ),
         const SizedBox(height: 10),
       ]);
-    } else if (showCards || showSpeak) {
-      tiles.addAll([
-        const Text(
-          '开始学习',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-        ),
-        const SizedBox(height: 8),
-      ]);
+      return tiles;
     }
+
+    tiles.addAll([
+      const Text(
+        '开始学习',
+        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+      ),
+      const SizedBox(height: 8),
+      _ModeTile(
+        title: '系统学习',
+        subtitle: '卡片识记后自动进入复习',
+        icon: Icons.auto_awesome_rounded,
+        colors: const [Color(0xFFC4A8F0), Color(0xFF5B84EA)],
+        onTap: _openFlow,
+      ),
+      const SizedBox(height: 10),
+    ]);
 
     if (showCards) {
       tiles.addAll([

@@ -2464,6 +2464,13 @@ class _HomeworkBodyState extends State<_HomeworkBody> {
   }
 
   Future<void> _markComplete(StudentHomeworkItem item) async {
+    if (item.wordSet.homeworkMasteryReady != true) {
+      final done = item.wordSet.homeworkMasteredCount ?? 0;
+      final total =
+          item.wordSet.homeworkMasteryWordCount ?? item.wordSet.wordCount;
+      AppToast.show(context, '还有单词未过关（$done/$total），请先完成作业练习');
+      return;
+    }
     final ok = await _confirmStatusChange(
       title: '交作业',
       message: '确认提交「${item.wordSet.title}」？交了仍可继续练习。',

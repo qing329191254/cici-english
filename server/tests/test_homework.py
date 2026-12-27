@@ -1,6 +1,6 @@
 from httpx import AsyncClient
 
-from tests.helpers import API, auth_headers, login
+from tests.helpers import API, auth_headers, login, pass_homework
 
 
 async def test_homework_create_list_complete_flow(client: AsyncClient) -> None:
@@ -37,6 +37,14 @@ async def test_homework_create_list_complete_flow(client: AsyncClient) -> None:
     assert match["done"] is False
     assert "cards" in match["allowed_modes"]
 
+    blocked = await client.post(
+        f"{API}/homework/{hw_id}/complete",
+        headers=auth_headers(student["access_token"]),
+    )
+    assert blocked.status_code == 400, blocked.text
+    assert "未过关" in blocked.json()["detail"]
+
+    await pass_homework(client, student["access_token"], hw)
     complete = await client.post(
         f"{API}/homework/{hw_id}/complete",
         headers=auth_headers(student["access_token"]),

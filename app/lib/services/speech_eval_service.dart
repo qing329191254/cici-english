@@ -135,6 +135,8 @@ class SpeechEvalService {
   Future<SpeechEvalOutcome> stopAndEvaluate({
     required String refText,
     String? coreType,
+    int? homeworkId,
+    String? homeworkWord,
   }) async {
     if (!_recording) {
       throw SpeechEvalException('尚未开始录音');
@@ -167,6 +169,8 @@ class SpeechEvalService {
       filename: 'audio.wav',
       refText: refText,
       coreType: coreType,
+      homeworkId: homeworkId,
+      homeworkWord: homeworkWord,
     );
     return SpeechEvalOutcome(result: result, audioBytes: bytes);
   }
@@ -176,6 +180,8 @@ class SpeechEvalService {
     required String refText,
     String filename = 'audio.wav',
     String? coreType,
+    int? homeworkId,
+    String? homeworkWord,
   }) async {
     final session = await _auth.restoreSession();
     final token = session?.token;
@@ -192,6 +198,13 @@ class SpeechEvalService {
     request.fields['sample_rate'] = '16000';
     if (coreType != null && coreType.trim().isNotEmpty) {
       request.fields['core_type'] = coreType.trim();
+    }
+    if (homeworkId != null) {
+      request.fields['homework_id'] = '$homeworkId';
+      final speakWord = (homeworkWord ?? refText).trim();
+      if (speakWord.isNotEmpty) {
+        request.fields['word'] = speakWord;
+      }
     }
     request.files.add(
       http.MultipartFile.fromBytes(
