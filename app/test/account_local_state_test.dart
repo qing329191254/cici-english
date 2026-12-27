@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:cici_english_app/data/demo_word_sets.dart';
 import 'package:cici_english_app/models/user_session.dart';
@@ -6,6 +7,7 @@ import 'package:cici_english_app/services/account_local_state.dart';
 import 'package:cici_english_app/services/account_scope.dart';
 import 'package:cici_english_app/services/practice_chat_history_store.dart';
 import 'package:cici_english_app/services/study_progress_service.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -37,9 +39,23 @@ Future<void> _switchTo(String username) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
+  late Directory storage;
+
+  setUp(() async {
+    storage = await Directory.systemTemp.createTemp('account_local_state_test.');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (call) async => storage.path,
+    );
     SharedPreferences.setMockInitialValues({});
     leaveAccountLocalState();
+  });
+
+  tearDown(() async {
+    try {
+      await storage.delete(recursive: true);
+    } catch (_) {}
   });
 
   test('换号后看不到上一个人的学习进度、薄弱词、记住的词集和对话，换回来仍在', () async {

@@ -2972,6 +2972,7 @@ class _SettingsBodyState extends State<_SettingsBody> {
       PaintingBinding.instance.imageCache.clear();
       PaintingBinding.instance.imageCache.clearLiveImages();
       await PracticeChatHistoryStore.instance.clear();
+      await StudyCatalogService.instance.clearDiskCache();
       final temp = await getTemporaryDirectory();
       if (await temp.exists()) {
         await for (final entity in temp.list()) {

@@ -11,6 +11,11 @@ class BooksApiService {
   final AuthService _auth;
 
   Future<List<DemoWordSet>> listTextbookWordSets() async {
+    return parseTextbookWordSets(await fetchTextbooksBody());
+  }
+
+  /// `/books` 原文；学习目录缓存直接存它，读回来走同一个解析。
+  Future<String> fetchTextbooksBody() async {
     final session = await _auth.restoreSession();
     final token = session?.token;
     if (token == null || token.isEmpty) {
@@ -20,7 +25,11 @@ class BooksApiService {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiHttpException(parseApiDetail(response));
     }
-    final raw = jsonDecode(response.body);
+    return response.body;
+  }
+
+  static List<DemoWordSet> parseTextbookWordSets(String body) {
+    final raw = jsonDecode(body);
     if (raw is! List) return const [];
     final out = <DemoWordSet>[];
     for (final book in raw) {

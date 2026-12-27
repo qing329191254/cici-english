@@ -12,6 +12,11 @@ class WordSetApiService {
   final AuthService _auth;
 
   Future<List<DemoWordSet>> listMine() async {
+    return parseMine(await fetchMineBody());
+  }
+
+  /// 老师 `/teacher/word-sets` 原文；学习目录缓存直接存它，读回来走同一个解析。
+  Future<String> fetchMineBody() async {
     final session = await _auth.restoreSession();
     final token = session?.token;
     if (token == null || token.isEmpty) {
@@ -21,7 +26,11 @@ class WordSetApiService {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiHttpException(parseApiDetail(response));
     }
-    final raw = jsonDecode(response.body);
+    return response.body;
+  }
+
+  static List<DemoWordSet> parseMine(String body) {
+    final raw = jsonDecode(body);
     if (raw is! List) return const [];
     return [
       for (final item in raw)

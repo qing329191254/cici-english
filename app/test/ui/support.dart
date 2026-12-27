@@ -9,6 +9,7 @@ import 'package:cici_english_app/services/favorite_words_service.dart';
 import 'package:cici_english_app/services/game_socket_service.dart';
 import 'package:cici_english_app/services/points_mall_service.dart';
 import 'package:cici_english_app/services/presence_service.dart';
+import 'package:cici_english_app/services/study_catalog_cache.dart';
 import 'package:cici_english_app/services/study_catalog_service.dart';
 import 'package:cici_english_app/services/teacher_homework_service.dart';
 import 'package:cici_english_app/pages/study/word_set_hub_page.dart';
@@ -448,6 +449,26 @@ Future<void> pumpUntilHit(
     if (finder.hitTestable().evaluate().isNotEmpty) return;
   }
   fail('超时未点到: $finder。当前可见文字: ${visibleTexts()}');
+}
+
+/// 学习目录是后台写盘的，等它真正落到 [username] 的本机缓存里。
+Future<void> pumpUntilCatalogCached(
+  WidgetTester tester,
+  String username, {
+  String? homeworkTitle,
+  Duration timeout = const Duration(seconds: 20),
+}) async {
+  final steps = timeout.inMilliseconds ~/ 120;
+  for (var i = 0; i < steps; i++) {
+    await pumpCycle(tester);
+    final snapshot = await StudyCatalogCache.read(username);
+    if (snapshot == null) continue;
+    if (homeworkTitle == null ||
+        (snapshot.homework ?? '').contains(homeworkTitle)) {
+      return;
+    }
+  }
+  fail('$username 的学习目录没有写进本机缓存${homeworkTitle == null ? '' : '（缺「$homeworkTitle」）'}');
 }
 
 Future<void> pumpUntilGone(
@@ -1095,6 +1116,16 @@ Future<http.Response> apiPostRaw(
     },
     body: jsonEncode(body),
   );
+}
+
+Future<void> apiDeleteHomework(String teacherToken, int homeworkId) async {
+  final resp = await http.delete(
+    ApiConfig.uri('/teacher/homework/$homeworkId'),
+    headers: {'Authorization': 'Bearer $teacherToken'},
+  );
+  if (resp.statusCode != 204 && resp.statusCode != 404) {
+    fail('删除作业 $homeworkId 失败 ${resp.statusCode}: ${resp.body}');
+  }
 }
 
 Future<Map<String, dynamic>> apiPut(

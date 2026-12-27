@@ -1,4 +1,5 @@
 import 'package:cici_english_app/pages/study/word_pronounce_bar.dart';
+import 'package:cici_english_app/services/study_catalog_cache.dart';
 import 'package:cici_english_app/widgets/favorite_star_button.dart';
 import 'package:cici_english_app/widgets/word_tap_text.dart';
 import 'package:flutter/material.dart';
@@ -560,14 +561,25 @@ void main() {
     await goBack(tester);
     await pumpUntilHit(tester, find.text('修改密码'));
 
+    await pumpUntilCatalogCached(tester, studentUser);
     await tapVisible(tester, find.text('清理缓存'));
     await pumpUntil(tester, find.text('确认清理'));
     await tester.tap(find.text('再想想'));
     await pumpUntilGone(tester, find.text('确认清理'));
+    expect(
+      await StudyCatalogCache.read(studentUser),
+      isNotNull,
+      reason: '点「再想想」不应清掉学习目录缓存',
+    );
     await tapVisible(tester, find.text('清理缓存'));
     await pumpUntil(tester, find.text('确认清理'));
     await tester.tap(find.widgetWithText(OutlinedButton, '确认清理'));
     await pumpUntil(tester, find.text('缓存与最近练习已清理'));
+    expect(
+      await StudyCatalogCache.read(studentUser),
+      isNull,
+      reason: '清理缓存后应删掉本机学习目录',
+    );
 
     await tapVisible(tester, find.text('注销账号'));
     await pumpUntil(tester, find.text('确认注销'));

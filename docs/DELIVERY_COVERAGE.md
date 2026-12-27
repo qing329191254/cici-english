@@ -20,7 +20,7 @@
 | 导入导出 | 适用 | 运营后台教材导入；老师词集无文件导入 | `server/tests/test_delivery_import.py`、后台导入闭环 |
 | 实时通道与对局 | 适用 | `/ws/games` 房间制 Matchy / 星词突击 | `server/tests/test_delivery_games.py`、App `z_closed_loop_ui_test.dart` |
 | 第三方云能力 | 适用 | TTS / 口语评测 / 大模型 / ASR / OSS；未配置须失败关闭；CI 没有密钥，真实可用靠部署后自检 | `test_delivery_gaps.py`、`test_delivery_media.py`；部署后 `server/scripts/selfcheck_third_party.py`（Deploy ECS 在后端、后台、nginx 全部更新完后的最后一步执行，已配置却调不通则发版标红） |
-| 本地存储与换账号 | 适用 | 同一台设备会换学生号；学习进度、错词、最近词集、聊天记录存在本机 | App `account_local_state_test.dart`、`suggested_ui_test.dart`「同一台设备换账号后看不到上一个人的最近练习，换回来仍在」 |
+| 本地存储与换账号 | 适用 | 同一台设备会换学生号；学习进度、错词、最近词集、聊天记录、学习目录缓存存在本机 | App `account_local_state_test.dart`、`study_catalog_cache_test.dart`、`suggested_ui_test.dart`「同一台设备换账号后看不到上一个人的最近练习，换回来仍在」 |
 | 生产种子与测试数据 | 适用 | 1001/2001 及其作业、词集、流水只给本地和测试用；生产启动不得自动创建 | `server/tests/test_delivery_seed.py`（`SEED_DEMO_ACCOUNTS` 关闭时只有管理员，重复启动不新增） |
 | 数据升级 | 适用 | 老版本 App 本机存的是不分账号的进度和聊天 | `account_local_state_test.dart`：旧全局键升级后直接丢弃，不归给当前登录的人 |
 | 删除与级联 | 适用 | 删作业、删词集、删教材、删用户、撤销导入 | `test_delivery_homework.py`、`test_delivery_import.py`、后台一次性增删 |
@@ -37,6 +37,7 @@
 | 卡片熟悉度、错词次数、最近学过的词集（`StudyProgressService`） | 按账号 | 隔离，换回来仍在 | 清掉该账号 | 丢弃 |
 | 每个游戏上次选的词集 | 按账号 | 隔离 | 清掉该账号 | 丢弃 |
 | 对话最近练习 / 聊天记录 | 按账号 | 隔离 | 清掉该账号 | 丢弃 |
+| 学习目录缓存：作业、课本、老师词集接口原文（`StudyCatalogCache`，存在应用支持目录下该账号的文件夹里，不进 SharedPreferences） | 按账号 | 隔离，换回来仍在 | 清掉该账号；「清理缓存」也删 | 无（新数据） |
 | 登录态（token、用户名） | 当前会话 | 退出即清 | 清 | — |
 | 游戏音效、陪练语音设置、跳过的更新版本 | 设备 | 共用 | 保留 | 保留 |
 
@@ -67,6 +68,7 @@
 | 个人资料 / 改密 / 注销 | 改昵称、改班级后资料页看到新值；改密后旧密码失效；确认注销后回到登录页且旧密码不能登录 | 刷新资料仍是新昵称和新班级 | 旧密码错误；管理员不能自删 | 登录与会话 | `test_delivery_session.py` `test_delivery_gaps.py` | `suggested_ui_test.dart` 改昵称、改班级、改密重登、确认注销 | 已覆盖 |
 | 系统学习流程 | 进入本轮流程并完成卡片标记 | 学习记录页能看到本轮标题和结果 | 空薄弱词本只提示不进空页 | 无 | `test_study.py` `test_delivery_study.py` | 词数为 0 时点薄弱词本看到「暂无薄弱词」并留在学习页；`suggested_ui_test.dart` 走完卡片、复习，并在学习记录页看到本轮结果 | 已覆盖 |
 | 音标与示范音 | 单词卡展示音标并可点示范音 | 配置关闭时 TTS 503 | 未登录不能调 TTS | 第三方云能力 | `test_delivery_gaps.py` `test_delivery_media.py` | `suggested_ui_test.dart` 断言 music 音标并点「英」；真机听音 | 失败关闭与音标入口已覆盖；真机听音未覆盖 |
+| 学习页冷启动秒开 | 重开 App 先显示本账号上次的作业和课本目录，不出骨架屏；作业、课本（老师另有我的词集）并行请求，回来后替换并写回本机 | 老师新布置的作业在后台刷新后出现，份数随之变化 | 刷新失败保留已显示的目录并记下错误，缓存不被改坏；没缓存时失败照旧清空报错；缓存损坏或角色不符按没缓存处理；换号看不到上一个账号的目录；注销删掉该账号目录文件，注销前在途的刷新不会写回；退出时在途的刷新不写缓存 | 本地存储与换账号 | 本条为 App 本地行为，无新接口；`app/test/study_catalog_cache_test.dart` | `suggested_ui_test.dart` 课本接口延迟 8 秒重开 App，4 秒内看到上次的作业和「1 份」、没有「加载中」、还没有新作业，之后出现新作业和「2 份」；注销后该账号目录文件不存在；`student_ui_test.dart` 清理缓存点「再想想」缓存仍在，确认后缓存被删 | 已覆盖；真机冷启动耗时未测 |
 | 跨书搜词 | 本版不提供「搜一个词，看它出现在哪些书里」 | — | — | 无 | — | — | 不纳入：需求改为后续可加 |
 | 明确不做 | — | — | — | 支付；班级群；聊天；随机匹配；全局排行榜 | — | — | 不纳入 |
 

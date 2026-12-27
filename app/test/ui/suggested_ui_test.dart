@@ -596,6 +596,7 @@ void main() {
       password: demoPassword,
     );
     await saveLocalRecords(tester, username: username, stamp: stamp);
+    await pumpUntilCatalogCached(tester, username);
     await openMineMenu(tester, '设置');
     await scrollTo(tester, find.text('注销账号'));
     await tapVisible(tester, find.text('注销账号'));
@@ -608,6 +609,11 @@ void main() {
       await localKeysOf(username),
       isEmpty,
       reason: '注销后本机不应留下这个账号的数据',
+    );
+    expect(
+      await (await AccountScope.filesDirFor(username)).exists(),
+      isFalse,
+      reason: '注销后本机不应留下这个账号的学习目录缓存',
     );
 
     await agreeAndLogin(tester, username: username, password: demoPassword);
@@ -640,6 +646,73 @@ void main() {
     await openRecentPractice(tester);
     await pumpUntil(tester, find.textContaining('cici-local-$stamp'));
   });
+
+  testWidgets('重开 App 时学习页先显示上次的目录、课本接口慢也不转圈，刷新后出现老师新布置的作业', (tester) async {
+    final account = await apiCreateStudent(nickname: '缓存学生');
+    final username = account['username'] as String;
+    final teacher = await apiLogin(teacherUser);
+    final stamp = DateTime.now().millisecondsSinceEpoch % 100000;
+    final first = 'UI缓存作业A-$stamp';
+    final second = 'UI缓存作业B-$stamp';
+    final teacherToken = teacher['access_token'] as String;
+    Future<void> assign(String title) async {
+      final created = await apiPost(
+        '/teacher/homework',
+        teacherToken,
+        {
+          'title': title,
+          'subtitle': 'catalog-cache',
+          'words': [
+            {'en': 'cat', 'zh': '猫'},
+          ],
+          'recipients': [
+            {'student_id': account['id'], 'modes': ['cards']},
+          ],
+        },
+        expectStatus: 201,
+      );
+      // 测试老师首页只预览最近几份作业，留着会把种子作业挤出老师用例的首屏。
+      addTearDown(() => apiDeleteHomework(teacherToken, created['id'] as int));
+    }
+
+    await assign(first);
+
+    await loginAsStudentAccount(
+      tester,
+      username: username,
+      password: demoPassword,
+    );
+    await pumpUntil(tester, find.text(first));
+    expect(find.text('1 份'), findsOneWidget);
+    await pumpUntilCatalogCached(tester, username, homeworkTitle: first);
+
+    await assign(second);
+    await setApiDelay('/books', 8000);
+    addTearDown(() => setApiDelay('/books', 0));
+
+    // 模拟杀进程重开：卸掉界面、丢掉内存，磁盘上的会话和目录缓存保留。
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    leaveAccountLocalState();
+    await tester.pumpWidget(const CiciEnglishApp());
+    await pumpUntil(
+      tester,
+      find.text(first),
+      timeout: const Duration(seconds: 4),
+    );
+    expect(find.text('加载中'), findsNothing, reason: '有缓存时不应再出骨架屏');
+    expect(find.text('1 份'), findsOneWidget);
+    expect(
+      find.text(second),
+      findsNothing,
+      reason: '课本接口还没回来，页面应先停在上次的目录',
+    );
+
+    await pumpUntil(tester, find.text(second));
+    expect(find.text('2 份'), findsOneWidget);
+    await setApiDelay('/books', 0);
+    await pumpUntilCatalogCached(tester, username, homeworkTitle: second);
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
   testWidgets('同一台设备换账号后看不到上一个人的最近练习，换回来仍在', (tester) async {
     final other = await apiCreateStudent(nickname: '换号学生');

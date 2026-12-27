@@ -24,7 +24,7 @@ cd server
 ```powershell
 cd app
 flutter pub get
-flutter test test/widget_test.dart test/account_local_state_test.dart test/ui --concurrency=1 --dart-define=API_BASE_URL=http://127.0.0.1:8000
+flutter test test/widget_test.dart test/account_local_state_test.dart test/study_catalog_cache_test.dart test/ui --concurrency=1 --dart-define=API_BASE_URL=http://127.0.0.1:8000
 ```
 
 交付级覆盖表见 [`DELIVERY_COVERAGE.md`](DELIVERY_COVERAGE.md)。接口并发、游戏 WebSocket、导入/媒体失败路径在 `server/tests/test_delivery_*.py`。
@@ -52,6 +52,7 @@ App：
 - 学生：更多作业搜索/筛选、教材目录、单元系统学习、薄弱词本、收藏词本搜索
 - 学生：对话入口、自由对话、词集聊、话题列表并进入会话、场景列表、最近练习
 - 换账号：同一台设备退出再登另一个学生，看不到上一个人的最近练习；换回来仍在。学习进度、错词、最近词集、聊天记录的本地隔离另有 `test/account_local_state_test.dart`
+- 学习页冷启动：把 `/books` 延迟 8 秒后重开 App，学习页 4 秒内显示上次缓存的作业、没有「加载中」，课本回来后出现老师新布置的作业；缓存的换号隔离、刷新失败、注销清理另有 `test/study_catalog_cache_test.dart`
 - 学生：两款游戏大厅、词集选择、组队房间；闭环用例会真正开局，Matchy 配完看到「配对完成」，星词突击等到「时间到」
 - 闭环：学生交作业后老师详情「已完成」；兑换后积分减少且「我的兑换」出现待发放；老师布置作业后学生首页可见；老师发积分后学生余额和流水同步
 - 学生：个人资料/改昵称成功回写、改班级取消、作业筛选、积分明细须看到种子流水和余额、学习记录搜索、口语报告、反馈提交成功提示

@@ -40,12 +40,21 @@ class HomeworkApiService {
   final AuthService _auth;
 
   Future<List<StudentHomeworkItem>> listStudent() async {
+    return parseStudentList(await fetchStudentListBody());
+  }
+
+  /// 学生 `/homework` 原文；学习目录缓存直接存它，读回来走同一个解析。
+  Future<String> fetchStudentListBody() async {
     final token = await _requireToken();
     final response = await apiGet(token, ApiConfig.uri('/homework'));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiHttpException(parseApiDetail(response));
     }
-    final raw = jsonDecode(response.body);
+    return response.body;
+  }
+
+  static List<StudentHomeworkItem> parseStudentList(String body) {
+    final raw = jsonDecode(body);
     if (raw is! List) return const [];
     final out = <StudentHomeworkItem>[];
     for (final item in raw) {
