@@ -54,8 +54,10 @@ if not any(getattr(route, "name", None) == "ui-e2e-legal" for route in app.route
 
 # 仅测试用：让指定接口临时变慢，复现「请求还没返回」的窗口（如连点兑换）。
 # 可同时拖慢多个接口（验证两个请求是并行还是串行）；ms=0 取消该接口的延迟。
-# 默认不延迟；只存在于这个隔离脚本，不属于线上代码。
+# 也可让指定接口直接返回错误状态码（复现「刷新失败」），延迟照样先生效；status=0 取消。
+# 默认不延迟、不失败；只存在于这个隔离脚本，不属于线上代码。
 _slow: dict[str, int] = {}
+_fail: dict[str, int] = {}
 
 
 @app.middleware("http")
@@ -69,9 +71,20 @@ async def _ui_test_slow_api(request, call_next):  # type: ignore[no-untyped-def]
         else:
             _slow.pop(suffix, None)
         return JSONResponse({"suffix": suffix, "ms": ms})
+    if path.endswith("/__ui_test__/fail"):
+        suffix = request.query_params.get("path", "")
+        status = int(request.query_params.get("status", "0") or 0)
+        if suffix and status > 0:
+            _fail[suffix] = status
+        else:
+            _fail.pop(suffix, None)
+        return JSONResponse({"suffix": suffix, "status": status})
     delay = max((ms for suffix, ms in _slow.items() if path.endswith(suffix)), default=0)
     if delay:
         await asyncio.sleep(delay / 1000)
+    status = next((s for suffix, s in _fail.items() if path.endswith(suffix)), 0)
+    if status:
+        return JSONResponse({"detail": "UI 测试注入的失败"}, status_code=status)
     return await call_next(request)
 
 

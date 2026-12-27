@@ -1,5 +1,6 @@
 import 'package:cici_english_app/config/api_config.dart';
 import 'package:cici_english_app/pages/teacher/teacher_homework_page.dart';
+import 'package:cici_english_app/services/user_directory_service.dart';
 import 'package:cici_english_app/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -132,6 +133,150 @@ void main() {
     await pumpUntil(tester, find.text('布置'));
   }, timeout: const Timeout(Duration(minutes: 2)));
 
+  testWidgets('名册没缓存时加载失败：先转圈再报错，重试后显示学生', (tester) async {
+    final studentId = await _studentId(studentUser);
+    await loginAsTeacher(tester);
+    expect(UserDirectoryService.instance.cachedDirectory, isNull,
+        reason: '前置条件：名册还没缓存');
+    addTearDown(() => setApiDelay('/users/directory', 0));
+    addTearDown(() => setApiFailure('/users/directory', 0));
+    await setApiDelay('/users/directory', 1500);
+    await setApiFailure('/users/directory', 503);
+
+    await tapVisible(tester, find.text('布置'));
+    await pumpUntil(tester, find.text('选择学生'));
+    expect(_inAssign(find.byType(CircularProgressIndicator)), findsOneWidget,
+        reason: '没缓存时应先转圈');
+    await pumpUntil(tester, _inAssign(find.text('学生列表加载失败')));
+    expect(_inAssign(find.byType(CircularProgressIndicator)), findsNothing);
+    expect(_studentCell(studentId), findsNothing);
+
+    await setApiFailure('/users/directory', 0);
+    await setApiDelay('/users/directory', 0);
+    await tapVisible(tester, _inAssign(find.widgetWithText(TextButton, '重试')));
+    await pumpUntil(tester, _studentCell(studentId));
+    expect(find.text('学生列表加载失败'), findsNothing);
+    await goBack(tester);
+    await pumpUntil(tester, find.text('布置'));
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  testWidgets('名册有缓存时后台刷新失败：学生和勾选都留着，不报错不转圈', (tester) async {
+    final studentId = await _studentId(studentUser);
+    await loginAsTeacher(tester);
+    await openTab(tester, '用户');
+    await searchRoster(tester, studentNickname);
+    await tapVisible(tester, find.text('全选学生'));
+    await pumpUntil(tester, find.textContaining('已选'));
+
+    addTearDown(() => setApiDelay('/users/directory', 0));
+    addTearDown(() => setApiFailure('/users/directory', 0));
+    await setApiDelay('/users/directory', 1500);
+    await setApiFailure('/users/directory', 503);
+    await _tapRosterAssign(tester);
+    await pumpUntil(tester, find.text('选择学生'));
+    await pumpUntil(
+      tester,
+      _studentCell(studentId),
+      timeout: const Duration(seconds: 2),
+    );
+    expect(_studentCellSelected(tester, studentId), isTrue);
+
+    // 等注入失败的那次后台刷新返回。
+    for (var i = 0; i < 3000 ~/ 120; i++) {
+      await pumpCycle(tester);
+    }
+    expect(_studentCell(studentId), findsWidgets, reason: '刷新失败把已显示的学生清掉了');
+    expect(_studentCellSelected(tester, studentId), isTrue,
+        reason: '刷新失败把勾选清掉了');
+    expect(find.text('学生列表加载失败'), findsNothing);
+    expect(_inAssign(find.byType(CircularProgressIndicator)), findsNothing);
+
+    await setApiFailure('/users/directory', 0);
+    await setApiDelay('/users/directory', 0);
+    await goBack(tester);
+    await pumpUntil(tester, find.text('全选学生'));
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  testWidgets('用户页改名分组后进布置页立刻显示新名字', (tester) async {
+    final stamp = DateTime.now().millisecondsSinceEpoch % 100000;
+    final oldName = 'UI改名前-$stamp';
+    final newName = 'UI改名后-$stamp';
+    final studentId = await _studentId(studentUser);
+    await _createTeacherGroup(oldName);
+    addTearDown(() => _deleteTeacherGroup(teacherUser, oldName));
+    addTearDown(() => _deleteTeacherGroup(teacherUser, newName));
+    addTearDown(() => setApiDelay('/teacher/groups', 0));
+
+    await loginAsTeacher(tester);
+    await openTab(tester, '用户');
+    await _openGroupAction(tester, oldName, '重命名');
+    await pumpUntil(tester, find.text('重命名分组'));
+    await tester.enterText(find.byType(TextField).last, newName);
+    await tapVisible(tester, find.widgetWithText(OutlinedButton, '确定'));
+    await pumpUntil(tester, find.text('已重命名'));
+
+    await _openAssignWhileGroupsSlow(tester, studentId);
+    expect(_inAssign(find.text('$newName · 0')), findsOneWidget,
+        reason: '布置页没显示改名后的分组');
+    expect(_inAssign(find.textContaining('$oldName ·')), findsNothing,
+        reason: '布置页还显示旧分组名');
+    await _leaveAssignWhileGroupsSlow(tester);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  testWidgets('用户页删除分组后进布置页立刻不显示该分组', (tester) async {
+    final name = 'UI删组-${DateTime.now().millisecondsSinceEpoch % 100000}';
+    final studentId = await _studentId(studentUser);
+    await _createTeacherGroup(name);
+    addTearDown(() => _deleteTeacherGroup(teacherUser, name));
+    addTearDown(() => setApiDelay('/teacher/groups', 0));
+
+    await loginAsTeacher(tester);
+    await openTab(tester, '用户');
+    await _openGroupAction(tester, name, '删除分组');
+    await pumpUntil(tester, find.textContaining('确定删除「$name」'));
+    await tapVisible(tester, find.widgetWithText(OutlinedButton, '删除'));
+    await pumpUntil(tester, find.text('已删除分组'));
+
+    await _openAssignWhileGroupsSlow(tester, studentId);
+    for (var i = 0; i < 8; i++) {
+      await pumpCycle(tester);
+      expect(_inAssign(find.textContaining('$name ·')), findsNothing,
+          reason: '删掉的分组还显示在布置页');
+    }
+    await _leaveAssignWhileGroupsSlow(tester);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  testWidgets('用户页改组员后进布置页立刻显示新人数', (tester) async {
+    final name = 'UI改组员-${DateTime.now().millisecondsSinceEpoch % 100000}';
+    final studentId = await _studentId(studentUser);
+    await _createTeacherGroup(name);
+    addTearDown(() => _deleteTeacherGroup(teacherUser, name));
+    addTearDown(() => setApiDelay('/teacher/groups', 0));
+
+    await loginAsTeacher(tester);
+    await openTab(tester, '用户');
+    await _openGroupAction(tester, name, '管理组员');
+    await pumpUntil(tester, find.text('管理「$name」组员'));
+    final sheet = find.byType(DraggableScrollableSheet);
+    await tester.enterText(
+      find.descendant(of: sheet, matching: find.byType(TextField)),
+      studentNickname,
+    );
+    await tester.pump();
+    await tapVisible(
+      tester,
+      find.descendant(of: sheet, matching: rosterName(studentNickname)),
+    );
+    await tapVisible(tester, find.widgetWithText(FilledButton, '完成(1)'));
+    await pumpUntil(tester, find.text('组员已更新'));
+
+    await _openAssignWhileGroupsSlow(tester, studentId);
+    expect(_inAssign(find.text('$name · 1')), findsOneWidget,
+        reason: '布置页分组人数没变成新人数');
+    expect(_inAssign(find.text('$name · 0')), findsNothing);
+    await _leaveAssignWhileGroupsSlow(tester);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
   testWidgets('布置页学生名字长短不一也是等宽三列', (tester) async {
     final stamp = DateTime.now().millisecondsSinceEpoch % 10000;
     final created = [
@@ -261,6 +406,71 @@ bool _studentCellSelected(WidgetTester tester, String id) {
 /// 用户页底部勾选栏的「布置作业」。
 Future<void> _tapRosterAssign(WidgetTester tester) async {
   await tapVisible(tester, find.text('布置作业'));
+}
+
+/// 用户页分组标题右侧「更多」→ 分组操作里的 [action]。
+Future<void> _openGroupAction(
+  WidgetTester tester,
+  String name,
+  String action,
+) async {
+  final title = find.textContaining('$name ·');
+  await pumpUntil(tester, find.text('搜索昵称 / 手机号'));
+  await pumpUntilGone(tester, find.byType(LinearProgressIndicator));
+  await scrollTo(tester, title);
+  await pumpUntil(tester, title);
+  final titleY = tester.getCenter(title.first).dy;
+  final icons = find.byIcon(Icons.more_horiz_rounded);
+  expect(icons, findsWidgets);
+  var chosen = 0;
+  var best = double.infinity;
+  for (var i = 0; i < icons.evaluate().length; i++) {
+    final dy = (tester.getCenter(icons.at(i)).dy - titleY).abs();
+    if (dy < best) {
+      best = dy;
+      chosen = i;
+    }
+  }
+  expect(best, lessThan(40), reason: '找不到分组 $name 的更多按钮');
+  await tester.tap(icons.at(chosen));
+  await tester.pump();
+  await pumpUntil(tester, find.text('分组操作'));
+  await tapVisible(tester, find.text(action));
+}
+
+/// 用户页勾上测试学生，把分组接口拖慢后进布置页：此时布置页的分组只能来自缓存。
+Future<void> _openAssignWhileGroupsSlow(
+  WidgetTester tester,
+  String studentId,
+) async {
+  await searchRoster(tester, studentNickname);
+  await tapVisible(tester, find.text('全选学生'));
+  await pumpUntil(tester, find.textContaining('已选'));
+  await setApiDelay('/teacher/groups', _slowMs);
+  await _tapRosterAssign(tester);
+  await pumpUntil(tester, find.text('选择学生'));
+  await pumpUntil(
+    tester,
+    _studentCell(studentId),
+    timeout: const Duration(seconds: 2),
+  );
+}
+
+Future<void> _leaveAssignWhileGroupsSlow(WidgetTester tester) async {
+  await setApiDelay('/teacher/groups', 0);
+  await _waitSlowRequest(tester);
+  await goBack(tester);
+  await pumpUntil(tester, find.text('全选学生'));
+}
+
+Future<void> _createTeacherGroup(String name) async {
+  final teacher = await apiLogin(teacherUser);
+  await apiPost(
+    '/teacher/groups',
+    teacher['access_token'] as String,
+    {'name': name, 'member_ids': <int>[]},
+    expectStatus: 201,
+  );
 }
 
 bool _searchFocused(WidgetTester tester) {

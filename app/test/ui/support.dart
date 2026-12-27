@@ -1108,6 +1108,16 @@ Future<void> setApiDelay(String pathSuffix, int ms) async {
   expect(resp.statusCode, 200, reason: '设置接口延迟失败：${resp.body}');
 }
 
+/// 让隔离 API 里以 [pathSuffix] 结尾的接口返回 [status]（延迟照样先生效）；status 为 0 时恢复。
+/// 只有 server/scripts/run_ui_test_api.py 提供该能力。
+Future<void> setApiFailure(String pathSuffix, int status) async {
+  final uri = ApiConfig.uri('/__ui_test__/fail').replace(
+    queryParameters: {'path': pathSuffix, 'status': '$status'},
+  );
+  final resp = await http.get(uri);
+  expect(resp.statusCode, 200, reason: '设置接口失败注入失败：${resp.body}');
+}
+
 Future<http.Response> apiPostRaw(
   String path,
   String token,
