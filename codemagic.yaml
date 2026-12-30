@@ -10,7 +10,7 @@
 #   - Scheduled builds（网页端）：选分支 master、workflow ios-testflight；
 #     建议每月一次，避免 TestFlight 构建 90 天过期导致外测链接失效
 #
-# 版本名：来自 app/pubspec.yaml 的 version（flutter build ipa 默认读取）
+# 版本名：固定为 IOS_BUILD_NAME（1.0.4），不随 app/pubspec.yaml 里的安卓版本号变化
 # 构建号：自动取 TestFlight 最新构建号 + 1，无需手填
 
 workflows:
@@ -28,6 +28,7 @@ workflows:
       cocoapods: default
       vars:
         APP_STORE_APPLE_ID: 6850539271
+        IOS_BUILD_NAME: "1.0.4"
     triggering:
       events:
         - tag
@@ -56,6 +57,7 @@ workflows:
           NEXT=$((LATEST + 1))
           echo "TestFlight latest=$LATEST, next=$NEXT"
           flutter build ipa --release \
+            --build-name="$IOS_BUILD_NAME" \
             --build-number="$NEXT" \
             --export-options-plist=/Users/builder/export_options.plist
     artifacts:
