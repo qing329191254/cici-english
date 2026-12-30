@@ -7,6 +7,8 @@ import 'package:record/record.dart';
 
 import '../config/api_config.dart';
 import 'auth_service.dart';
+import 'speak_pass_score.dart';
+import 'tts_service.dart';
 
 class SpeechPhonemeScore {
   const SpeechPhonemeScore({
@@ -55,6 +57,8 @@ class SpeechEvalResult {
     this.coreType,
     this.refText,
     this.phonemes = const [],
+    this.speakPassScore,
+    this.recordingSyncError,
   });
 
   final int overall;
@@ -66,6 +70,10 @@ class SpeechEvalResult {
   final String? coreType;
   final String? refText;
   final List<SpeechPhonemeScore> phonemes;
+  final int? speakPassScore;
+
+  /// 作业跟读录音没能存给老师时的原因。
+  final String? recordingSyncError;
 }
 
 class SpeechEvalOutcome {
@@ -79,8 +87,10 @@ class SpeechEvalOutcome {
 }
 
 class SpeechEvalException implements Exception {
-  SpeechEvalException(this.message);
+  SpeechEvalException(this.message, {this.audioQuality = false});
   final String message;
+  /// 录音质量不合格，这次不计分。
+  final bool audioQuality;
 
   @override
   String toString() => message;
@@ -106,21 +116,32 @@ class SpeechEvalService {
       throw SpeechEvalException('请先允许麦克风权限');
     }
 
-    final dir = await getTemporaryDirectory();
-    final path =
-        '${dir.path}${Platform.pathSeparator}cici_oral_${DateTime.now().millisecondsSinceEpoch}.wav';
+    final tts = TtsService.instance;
+    tts.recordingLock = true;
+    try {
+      await tts.stop();
+    } catch (_) {}
 
-    await _recorder.start(
-      const RecordConfig(
-        encoder: AudioEncoder.wav,
-        sampleRate: 16000,
-        numChannels: 1,
-        bitRate: 256000,
-      ),
-      path: path,
-    );
-    _activePath = path;
-    _recording = true;
+    try {
+      final dir = await getTemporaryDirectory();
+      final path =
+          '${dir.path}${Platform.pathSeparator}cici_oral_${DateTime.now().millisecondsSinceEpoch}.wav';
+
+      await _recorder.start(
+        const RecordConfig(
+          encoder: AudioEncoder.wav,
+          sampleRate: 16000,
+          numChannels: 1,
+          bitRate: 256000,
+        ),
+        path: path,
+      );
+      _activePath = path;
+      _recording = true;
+    } catch (_) {
+      tts.recordingLock = false;
+      rethrow;
+    }
   }
 
   Future<void> cancelRecording() async {
@@ -129,6 +150,7 @@ class SpeechEvalService {
       await _recorder.stop();
     } catch (_) {}
     _recording = false;
+    TtsService.instance.recordingLock = false;
     _deleteActiveFile();
   }
 
@@ -142,7 +164,12 @@ class SpeechEvalService {
       throw SpeechEvalException('尚未开始录音');
     }
 
-    final path = await _recorder.stop();
+    final String? path;
+    try {
+      path = await _recorder.stop();
+    } finally {
+      TtsService.instance.recordingLock = false;
+    }
     _recording = false;
     final filePath = path ?? _activePath;
     _activePath = null;
@@ -231,6 +258,8 @@ class SpeechEvalService {
     if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
       throw SpeechEvalException(
         _detailFromBody(body) ?? '评测失败（${streamed.statusCode}）',
+        audioQuality: streamed.statusCode == 422 &&
+            streamed.headers['x-speech-issue'] == 'audio-quality',
       );
     }
 
@@ -239,8 +268,11 @@ class SpeechEvalService {
     if (overall == null) {
       throw SpeechEvalException('评测结果异常');
     }
+    SpeakPassScore.instance.update(data['speak_pass_score']);
     return SpeechEvalResult(
       overall: overall.clamp(0, 100),
+      speakPassScore: (data['speak_pass_score'] as num?)?.round(),
+      recordingSyncError: data['recording_sync_error'] as String?,
       accuracy: (data['accuracy'] as num?)?.round(),
       fluency: (data['fluency'] as num?)?.round(),
       integrity: (data['integrity'] as num?)?.round(),

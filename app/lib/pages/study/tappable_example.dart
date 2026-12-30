@@ -30,7 +30,7 @@ class TappableExampleEn extends StatelessWidget {
             height: 1.4,
             fontWeight: FontWeight.w600,
           ),
-          onSpeak: () => showDemoPronunciation(context, word: en),
+          onSpeak: () => showDemoPronunciation(context, word: en, asEntry: false),
         ),
         if (zhText.isNotEmpty) ...[
           const SizedBox(height: 2),

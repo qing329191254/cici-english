@@ -13,6 +13,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/orientation_lock.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/blast_ship_view.dart';
+import '../../widgets/blast_target_label.dart';
 
 class BlastGamePage extends StatefulWidget {
   const BlastGamePage({
@@ -2098,28 +2099,10 @@ class _AsteroidView extends StatelessWidget {
             fit: BoxFit.contain,
             filterQuality: FilterQuality.medium,
           ),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: size * 0.18),
-            child: Text(
-              text,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w900,
-                fontSize: size * 0.145,
-                height: 1.1,
-                shadows: const [
-                  Shadow(color: Color(0xEE000000), blurRadius: 6),
-                  Shadow(
-                    color: Color(0x88000000),
-                    blurRadius: 2,
-                    offset: Offset(0, 1),
-                  ),
-                ],
-              ),
-            ),
+          BlastTargetLabel(
+            text: text,
+            width: size * 0.64,
+            fontSize: size * 0.145,
           ),
         ],
       ),

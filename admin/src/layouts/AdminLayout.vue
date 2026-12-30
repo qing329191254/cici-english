@@ -18,6 +18,10 @@
           <el-icon><Reading /></el-icon>
           <span>教材词库</span>
         </el-menu-item>
+        <el-menu-item index="/homework-settings">
+          <el-icon><EditPen /></el-icon>
+          <span>作业设置</span>
+        </el-menu-item>
         <el-menu-item index="/users">
           <el-icon><User /></el-icon>
           <span>账号管理</span>
@@ -75,6 +79,7 @@ import {
   ChatDotRound,
   ChatLineSquare,
   Document,
+  EditPen,
   Goods,
   Odometer,
   Reading,

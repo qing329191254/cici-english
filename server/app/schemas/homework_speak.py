@@ -15,6 +15,15 @@ class HomeworkSpeakSubmissionOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class StudentSpeakReviewOut(BaseModel):
+    id: int
+    word: str
+    word_zh: str = ""
+    ai_score: int
+    comment: str
+    reviewed_at: datetime | None = None
+
+
 class TeacherReviewOut(BaseModel):
     id: int
     batch_id: str
@@ -26,7 +35,10 @@ class TeacherReviewOut(BaseModel):
     word: str
     word_zh: str = ""
     ai_score: int
+    speak_pass_score: int = 60
+    speak_passed: bool = False
     audio_url: str | None = None
+    recording_version: str = ""
     submitted_at: datetime
     status: str
     homework_word_count: int
@@ -40,3 +52,5 @@ class TeacherReviewOut(BaseModel):
 class TeacherReviewSubmit(BaseModel):
     comment: str = ""
     points_delta: int = Field(default=0, ge=-100, le=100)
+    # 老师打开时看到的录音版本；旧版 App 不传时不校验。
+    recording_version: str | None = None

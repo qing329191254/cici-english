@@ -296,7 +296,7 @@ void main() {
       isTrue,
       reason: '学生流水未出现点评入账: $rows',
     );
-  }, skip: skipOssTests); // CI 无 OSS：需要上传跟读录音
+  });
 
   testWidgets('App 按版本配置弹出可选或强制更新', (tester) async {
     final admin = await apiLogin('admin', password: 'test-only-pass');
@@ -373,6 +373,39 @@ void main() {
       username: username,
       password: oldPassword,
     );
+    final fields = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.byType(TextField),
+    );
+
+    await openMineMenu(tester, '设置');
+    await tapVisible(tester, find.text('修改密码'));
+    await pumpUntil(tester, find.text('原密码'));
+    await tester.enterText(fields.at(0), 'wrong-$oldPassword');
+    await tester.enterText(fields.at(1), newPassword);
+    await tester.enterText(fields.at(2), newPassword);
+    await tapVisible(tester, find.widgetWithText(FilledButton, '保存'));
+    final wrongOld = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.text('原密码不正确'),
+    );
+    await pumpUntil(tester, wrongOld);
+    expect(wrongOld, findsOneWidget);
+    expect(find.text('密码已更新'), findsNothing);
+
+    await dismissDialog(tester, '取消');
+    await pumpUntilGone(tester, find.byType(Dialog));
+    expect(find.text('密码已更新'), findsNothing);
+    await logoutFromMine(tester);
+    await loginFromCurrentPage(
+      tester,
+      username: username,
+      password: oldPassword,
+    );
+    await pumpUntil(tester, find.text('学习'));
+    await pumpUntil(tester, find.text('我的'));
+    await pumpUntilGone(tester, find.text('加载中'));
+
     final prefs = await SharedPreferences.getInstance();
     final oldToken = prefs.getString('auth_token') ?? '';
     expect(oldToken, isNotEmpty);
@@ -382,10 +415,6 @@ void main() {
     await openMineMenu(tester, '设置');
     await tapVisible(tester, find.text('修改密码'));
     await pumpUntil(tester, find.text('原密码'));
-    final fields = find.descendant(
-      of: find.byType(Dialog),
-      matching: find.byType(TextField),
-    );
     await tester.enterText(fields.at(0), oldPassword);
     await tester.enterText(fields.at(1), newPassword);
     await tester.enterText(fields.at(2), newPassword);

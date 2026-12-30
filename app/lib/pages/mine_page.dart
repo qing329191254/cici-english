@@ -24,6 +24,7 @@ import '../services/homework_api_service.dart';
 import '../services/points_mall_service.dart';
 import '../services/practice_chat_history_store.dart';
 import '../services/practice_voice_settings.dart';
+import '../services/speak_pass_score.dart';
 import '../services/study_api_service.dart';
 import '../services/study_catalog_service.dart';
 import '../services/study_progress_service.dart';
@@ -102,7 +103,7 @@ class MinePage extends StatelessWidget {
             ),
             _MineMenu(
               title: '学习记录',
-              subtitle: '背词、跟读、游戏成绩',
+              subtitle: '背词、跟读',
               icon: Icons.insights_rounded,
               colors: [Color(0xFFC4A8F0), Color(0xFF5B84EA)],
               route: MineRoute.studyRecord,
@@ -474,7 +475,7 @@ class _MineSubPageState extends State<MineSubPage> {
     final progress = StudyProgressService.instance;
     final words = <String>[];
     for (final entry in progress.allSpeakScores().entries) {
-      if (entry.value < 85) {
+      if (entry.value < SpeakPassScore.instance.value) {
         words.add(entry.key.split('::').last);
       }
     }
@@ -635,6 +636,7 @@ class _SpeechReportLoaderState extends State<_SpeechReportLoader> {
   String? _summary;
   int _sampleCount = 0;
   int? _periodAverage;
+  var _passScore = kDefaultSpeakPassScore;
 
   @override
   void initState() {
@@ -679,6 +681,7 @@ class _SpeechReportLoaderState extends State<_SpeechReportLoader> {
         _wrong = report.wrongWords;
         _events = serverEvents;
         _sampleCount = report.sampleCount;
+        _passScore = report.speakPassScore;
         _periodAverage =
             report.sampleCount > 0 ? report.overallAvg.round() : null;
         _summary = report.sampleCount > 0
@@ -697,6 +700,7 @@ class _SpeechReportLoaderState extends State<_SpeechReportLoader> {
         _loading = false;
         _rangeLoading = false;
       });
+      if (rangeOnly) AppToast.show(context, '切换失败，请稍后重试');
     }
   }
 
@@ -729,6 +733,7 @@ class _SpeechReportLoaderState extends State<_SpeechReportLoader> {
         lowScoreWords: widget.fallbackLowScoreWords,
         wrongWords: widget.fallbackWrongWords,
         events: widget.events,
+        passScore: SpeakPassScore.instance.value,
         onHighlightTap: widget.onHighlightTap,
       );
     }
@@ -739,6 +744,7 @@ class _SpeechReportLoaderState extends State<_SpeechReportLoader> {
       wrongWords: _wrong,
       events: _events,
       days: _days,
+      passScore: _passScore,
       sampleCount: _sampleCount,
       periodAverage: _periodAverage,
       rangeLoading: _rangeLoading,
@@ -3026,7 +3032,7 @@ class _SettingsBodyState extends State<_SettingsBody> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '例句、句子、AI 播报默认使用 · 当前 ${voice.summaryLabel}',
+                      '示范音、音标、AI 播报默认使用 · 当前 ${voice.summaryLabel}',
                       style: const TextStyle(
                         color: AppTheme.muted,
                         fontSize: 12,
@@ -3055,8 +3061,8 @@ class _SettingsBodyState extends State<_SettingsBody> {
                     const SizedBox(height: 8),
                     _MineVoiceOptionRow(
                       options: const [
-                        (PracticeVoiceAccent.us, '美式'),
                         (PracticeVoiceAccent.uk, '英式'),
+                        (PracticeVoiceAccent.us, '美式'),
                         (PracticeVoiceAccent.global, '全球'),
                       ],
                       selected: voice.accent,

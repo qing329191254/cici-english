@@ -1,3 +1,5 @@
+import '../services/practice_voice_settings.dart';
+
 /// 与后端 `WordEntryKind` 对齐：内容类型，不是学习模式入口。
 enum WordEntryKind {
   word,
@@ -49,10 +51,14 @@ class DemoWord {
 
   bool get hasImage => imageUrl != null && imageUrl!.trim().isNotEmpty;
 
+  /// 跟随「我的 → 设置」里的默认口音，缺对应音标时用另一种。
   String get displayIpa {
-    if (ipaUk != null && ipaUk!.isNotEmpty) return ipaUk!;
-    if (ipaUs != null && ipaUs!.isNotEmpty) return ipaUs!;
-    return '';
+    final uk = ipaUk ?? '';
+    final us = ipaUs ?? '';
+    if (PracticeVoiceSettings.instance.prefersUsIpa) {
+      return us.isNotEmpty ? us : uk;
+    }
+    return uk.isNotEmpty ? uk : us;
   }
 
   bool get hasExample =>

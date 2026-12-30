@@ -23,6 +23,19 @@ os.environ["SEED_DEMO_ACCOUNTS"] = "true"
 # 只用于本地隔离库的测试密码，与生产无关
 os.environ["ADMIN_USERNAME"] = "admin"
 os.environ["ADMIN_PASSWORD"] = "test-only-pass"
+# 不使用本机 .env 里的第三方密钥，测试不会调用真实云服务。
+for _name in (
+    "OSS_ACCESS_KEY_ID",
+    "OSS_ACCESS_KEY_SECRET",
+    "AICONTENT_APP_ID",
+    "AICONTENT_APP_SECRET",
+    "VOLC_ARK_API_KEY",
+    "VOLC_SPEECH_API_KEY",
+    "ASC_ISSUER_ID",
+    "ASC_KEY_ID",
+    "ASC_PRIVATE_KEY_PATH",
+):
+    os.environ[_name] = ""
 
 _SERVER_ROOT = _TEST_ROOT.parent
 if str(_SERVER_ROOT) not in sys.path:
@@ -69,6 +82,18 @@ async def stub_oral_eval(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr("app.api.routes.speech.oral_eval.is_configured", lambda: True)
     monkeypatch.setattr("app.api.routes.speech.oral_eval.evaluate_audio", _fake_evaluate)
+
+
+@pytest.fixture(autouse=True)
+def speak_storage(monkeypatch: pytest.MonkeyPatch) -> dict[str, bytes]:
+    stored: dict[str, bytes] = {}
+
+    def _store(key: str, data: bytes, content_type: str) -> None:
+        stored[key] = data
+
+    monkeypatch.setattr("app.services.homework_speak.storage_ready", lambda: True)
+    monkeypatch.setattr("app.services.homework_speak.store_audio", _store)
+    return stored
 
 
 @pytest_asyncio.fixture

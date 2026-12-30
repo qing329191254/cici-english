@@ -6,6 +6,7 @@ import '../../services/teacher_review_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/profile_avatar.dart';
+import '../study/speak_score_panel.dart' show speakScoreColor;
 import '../study/word_pronounce_bar.dart';
 
 class TeacherReviewDetailPage extends StatefulWidget {
@@ -35,8 +36,23 @@ class _TeacherReviewDetailPageState extends State<TeacherReviewDetailPage> {
   var _playingRecording = false;
   var _submitting = false;
 
-  TeacherReviewItem? get _item =>
-      TeacherReviewService.instance.byId(_reviewId);
+  /// 老师当前在看的那次录音。
+  TeacherReviewItem? _shown;
+
+  TeacherReviewItem? get _item {
+    final latest = TeacherReviewService.instance.byId(_reviewId);
+    final shown = _shown;
+    // 后台刷新拿到新录音时仍停在老师看过的那次，提交时由服务端拦下。
+    if (latest != null &&
+        shown != null &&
+        shown.id == latest.id &&
+        shown.isPending &&
+        latest.isPending &&
+        shown.recordingVersion != latest.recordingVersion) {
+      return shown;
+    }
+    return latest;
+  }
 
   @override
   void initState() {
@@ -46,7 +62,8 @@ class _TeacherReviewDetailPageState extends State<TeacherReviewDetailPage> {
   }
 
   void _hydrateFromItem() {
-    final item = _item;
+    final item = TeacherReviewService.instance.byId(_reviewId);
+    _shown = item;
     if (item == null) return;
     _commentController.text = item.comment ?? '';
     // 待点评默认 +5，已点评回看用当时发放值
@@ -58,12 +75,6 @@ class _TeacherReviewDetailPageState extends State<TeacherReviewDetailPage> {
     _player.dispose();
     _commentController.dispose();
     super.dispose();
-  }
-
-  Color _scoreColor(int score) {
-    if (score >= 85) return const Color(0xFF4EBEB2);
-    if (score >= 75) return const Color(0xFFF0A85C);
-    return const Color(0xFFF07A9F);
   }
 
   String _timeLabel(DateTime time) {
@@ -107,13 +118,34 @@ class _TeacherReviewDetailPageState extends State<TeacherReviewDetailPage> {
       id: item.id,
       comment: _commentController.text,
       pointsDelta: _pointsDelta,
+      recordingVersion: item.recordingVersion,
     );
 
     if (!mounted) return;
     setState(() => _submitting = false);
 
     if (!ok) {
-      AppToast.show(context, '提交失败，请重试');
+      if (_item?.isPending == false) {
+        setState(_hydrateFromItem);
+        AppToast.show(context, '这条录音已经点评过了，积分没有重复变动');
+        return;
+      }
+      if (TeacherReviewService.instance.recordingChanged) {
+        if (_playingRecording) {
+          await _player.stop();
+          if (!mounted) return;
+        }
+        setState(() {
+          _playingRecording = false;
+          _hydrateFromItem();
+        });
+        AppToast.show(context, '学生已重新录音，已换成新录音，请重新点评');
+        return;
+      }
+      AppToast.show(
+        context,
+        TeacherReviewService.instance.submitError ?? '提交失败，请重试',
+      );
       return;
     }
 
@@ -173,7 +205,7 @@ class _TeacherReviewDetailPageState extends State<TeacherReviewDetailPage> {
         }
 
         final readOnly = !item.isPending;
-        final scoreColor = _scoreColor(item.aiScore);
+        final scoreColor = speakScoreColor(item.speakPassed);
 
         return CartoonBackground(
           child: Scaffold(
@@ -363,11 +395,9 @@ class _TeacherReviewDetailPageState extends State<TeacherReviewDetailPage> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                item.aiScore >= 85
-                                    ? '表现不错，可给鼓励分'
-                                    : item.aiScore >= 75
-                                        ? '基本达标，评语可指出细节'
-                                        : '偏低，建议指出重音 / 尾音问题',
+                                item.speakPassed
+                                    ? '已过关（过关分 ${item.speakPassScore}）'
+                                    : '未过关（过关分 ${item.speakPassScore}），建议指出重音 / 尾音问题',
                                 style: const TextStyle(
                                   color: AppTheme.muted,
                                   fontSize: 12,

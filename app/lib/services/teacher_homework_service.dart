@@ -1,7 +1,8 @@
-import 'package:flutter/foundation.dart';
+﻿import 'package:flutter/foundation.dart';
 
 import '../data/demo_teacher_homework.dart';
 import '../data/demo_word_sets.dart';
+import 'account_scope.dart';
 import 'books_api_service.dart';
 import 'homework_api_service.dart';
 import 'word_set_api_service.dart';
@@ -32,6 +33,10 @@ class TeacherHomeworkService extends ChangeNotifier {
   int? _groupId;
 
   List<DemoWordSet> _assignableSets = const [];
+  String? _assignableOwner;
+
+  /// 退出 / 换号时 +1；迟到返回的词集若代数变了，说明已不是这个账号，丢弃。
+  int _generation = 0;
 
   static const doneDefaultDays = 30;
   static const donePageSize = 20;
@@ -95,9 +100,15 @@ class TeacherHomeworkService extends ChangeNotifier {
   }
 
   /// 我的词集 + 教材单元（服务端）
-  List<DemoWordSet> assignableWordSets() => _assignableSets;
+  List<DemoWordSet> assignableWordSets() {
+    final owner = AccountScope.owner;
+    return owner != null && owner == _assignableOwner
+        ? _assignableSets
+        : const [];
+  }
 
   void resetLocalState() {
+    _generation++;
     _active = const [];
     _doneRecent = const [];
     _doneOlder = const [];
@@ -113,18 +124,28 @@ class TeacherHomeworkService extends ChangeNotifier {
     _studentId = null;
     _groupId = null;
     _assignableSets = const [];
+    _assignableOwner = null;
     notifyListeners();
   }
 
-  Future<void> loadAssignableWordSets() async {
+  /// 拉取可布置的词集；失败返回 false，并保留本账号上次拉到的结果。
+  Future<bool> loadAssignableWordSets() async {
+    final owner = AccountScope.owner;
+    final generation = _generation;
     try {
       final (mine, textbooks) =
           await (_wordSets.listMine(), _books.listTextbookWordSets()).wait;
+      if (owner == null ||
+          owner != AccountScope.owner ||
+          generation != _generation) {
+        return false;
+      }
       _assignableSets = [...mine, ...textbooks];
+      _assignableOwner = owner;
       notifyListeners();
+      return true;
     } catch (_) {
-      _assignableSets = const [];
-      notifyListeners();
+      return false;
     }
   }
 
@@ -177,6 +198,7 @@ class TeacherHomeworkService extends ChangeNotifier {
   }
 
   Future<String?> loadFromApi() async {
+    final generation = _generation;
     _loading = true;
     _loadError = null;
     notifyListeners();
@@ -185,6 +207,7 @@ class TeacherHomeworkService extends ChangeNotifier {
         _list(status: 'active', offset: 0),
         _list(status: 'done', older: false, offset: 0),
       ]);
+      if (generation != _generation) return null;
       final activePage = results[0];
       final doneRecentPage = results[1];
       _counts = activePage.counts;
@@ -199,6 +222,7 @@ class TeacherHomeworkService extends ChangeNotifier {
       _loadError = null;
       return null;
     } catch (e) {
+      if (generation != _generation) return null;
       _active = const [];
       _doneRecent = const [];
       _doneOlder = const [];
@@ -209,17 +233,21 @@ class TeacherHomeworkService extends ChangeNotifier {
       _loadError = e.toString();
       return _loadError;
     } finally {
-      _loading = false;
-      notifyListeners();
+      if (generation == _generation) {
+        _loading = false;
+        notifyListeners();
+      }
     }
   }
 
   Future<String?> loadMoreActive() async {
     if (_loadingMoreActive || !_activeHasMore) return null;
+    final generation = _generation;
     _loadingMoreActive = true;
     notifyListeners();
     try {
       final page = await _list(status: 'active', offset: _active.length);
+      if (generation != _generation) return null;
       _counts = page.counts;
       final seen = {for (final b in _active) b.id};
       _active = [
@@ -231,13 +259,16 @@ class TeacherHomeworkService extends ChangeNotifier {
     } catch (e) {
       return e.toString();
     } finally {
-      _loadingMoreActive = false;
-      notifyListeners();
+      if (generation == _generation) {
+        _loadingMoreActive = false;
+        notifyListeners();
+      }
     }
   }
 
   Future<String?> loadMoreDone() async {
     if (_loadingMoreDone) return null;
+    final generation = _generation;
     if (_doneRecentHasMore) {
       _loadingMoreDone = true;
       notifyListeners();
@@ -247,6 +278,7 @@ class TeacherHomeworkService extends ChangeNotifier {
           older: false,
           offset: _doneRecent.length,
         );
+        if (generation != _generation) return null;
         _counts = page.counts;
         final seen = {for (final b in _doneRecent) b.id};
         _doneRecent = [
@@ -261,8 +293,10 @@ class TeacherHomeworkService extends ChangeNotifier {
       } catch (e) {
         return e.toString();
       } finally {
-        _loadingMoreDone = false;
-        notifyListeners();
+        if (generation == _generation) {
+          _loadingMoreDone = false;
+          notifyListeners();
+        }
       }
     }
     if (!_doneOlderHasMore) {
@@ -276,6 +310,7 @@ class TeacherHomeworkService extends ChangeNotifier {
         older: true,
         offset: _doneOlder.length,
       );
+      if (generation != _generation) return null;
       _counts = page.counts;
       final seen = {for (final b in _doneOlder) b.id};
       _doneOlder = [
@@ -287,8 +322,10 @@ class TeacherHomeworkService extends ChangeNotifier {
     } catch (e) {
       return e.toString();
     } finally {
-      _loadingMoreDone = false;
-      notifyListeners();
+      if (generation == _generation) {
+        _loadingMoreDone = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -299,7 +336,9 @@ class TeacherHomeworkService extends ChangeNotifier {
     if (hwId == null) {
       throw Exception('无效的作业 ID');
     }
+    final generation = _generation;
     final detail = await _api.getTeacher(hwId);
+    if (generation != _generation) return detail;
     _upsertLocal(detail);
     notifyListeners();
     return detail;
@@ -316,10 +355,12 @@ class TeacherHomeworkService extends ChangeNotifier {
     if (hwId == null || sid == null) {
       throw Exception('无效的作业或学生');
     }
+    final generation = _generation;
     final detail = await _api.waiveStudentSpeak(
       homeworkId: hwId,
       studentId: sid,
     );
+    if (generation != _generation) return detail;
     _upsertLocal(detail);
     notifyListeners();
     return detail;
@@ -334,6 +375,7 @@ class TeacherHomeworkService extends ChangeNotifier {
     final resolvedTitle = (title == null || title.trim().isEmpty)
         ? wordSet.title
         : title.trim();
+    final generation = _generation;
     final batch = await _api.createTeacher(
       title: resolvedTitle,
       subtitle: wordSet.subtitle ?? '',
@@ -341,6 +383,7 @@ class TeacherHomeworkService extends ChangeNotifier {
       words: wordSet.words,
       modesByStudent: modesByStudent,
     );
+    if (generation != _generation) return batch;
     _active = [batch, ..._active.where((b) => b.id != batch.id)];
     _counts = TeacherHomeworkCounts(
       active: _counts.active + 1,
@@ -357,7 +400,9 @@ class TeacherHomeworkService extends ChangeNotifier {
     if (id == null) {
       throw Exception('无效的作业 ID');
     }
+    final generation = _generation;
     await _api.deleteTeacher(id);
+    if (generation != _generation) return;
     final wasActive = batch.status == TeacherHomeworkStatus.active;
     final inRecent = _doneRecent.any((b) => b.id == batch.id);
     final inOlder = _doneOlder.any((b) => b.id == batch.id);

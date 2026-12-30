@@ -245,7 +245,7 @@ void main() {
     await tapVisible(tester, waive);
     await pumpUntil(tester, find.text('确认放行'));
     expect(find.text('放行跟读'), findsOneWidget);
-    expect(find.textContaining('确认放行「$nickname」'), findsOneWidget);
+    expect(find.textContaining('确认放行「$nickname」尚未达到 60 分的跟读'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, '再想想'));
     await pumpUntilGone(tester, find.text('确认放行'));
     expect(find.text('已放行该生未过关的跟读'), findsNothing);
@@ -545,7 +545,7 @@ void main() {
   });
 
   testWidgets('学生 Matchy 开局完成配对并看到结算', (tester) async {
-    final lexicon = await apiWordLexicon();
+    final lexicon = await apiWordLexicon('鲁科版七上');
     await loginAsStudent(tester);
     await openTab(tester, '游戏');
     await pumpUntil(tester, find.text('Matchy 对对碰'));
@@ -639,6 +639,7 @@ void main() {
         tester,
         search: blastBook,
         tileTitle: '基础词汇',
+        force: true,
       );
       await tapVisible(tester, find.text('去组队'));
       await pumpUntil(tester, find.text('开始游戏'));
@@ -650,7 +651,7 @@ void main() {
         timeout: const Duration(seconds: 8),
       );
       expect(find.text('准备…'), findsNothing);
-      final lexicon = await apiWordLexicon();
+      final lexicon = await apiWordLexicon(blastBook);
       String? correctEn;
       for (var wait = 0; wait < 40 && correctEn == null; wait++) {
         await pumpCycle(tester);
@@ -754,35 +755,6 @@ Future<void> waitTeacherSeesMastered(
     await pumpCycle(tester);
   }
   fail('老师侧过关数应为 $expected，实际 $seen');
-}
-
-Future<String> currentChoiceWord(
-  WidgetTester tester,
-  Map<String, String> words,
-) async {
-  for (var i = 0; i < 80; i++) {
-    for (final en in words.keys) {
-      if (hasFinder(find.text(en).hitTestable())) return en;
-    }
-    await pumpCycle(tester);
-  }
-  fail('作业选择题没有出现词表里的单词。当前可见文字: ${visibleTexts()}');
-}
-
-Future<void> answerChoice(WidgetTester tester, String zh) async {
-  final option = find.widgetWithText(OutlinedButton, zh).hitTestable();
-  await pumpUntil(tester, option);
-  await tester.tap(option.first);
-  await tester.pump();
-}
-
-Future<void> tapNextQuestion(WidgetTester tester) async {
-  final next = find.widgetWithText(FilledButton, '下一题').hitTestable();
-  final finish = find.widgetWithText(FilledButton, '完成本轮').hitTestable();
-  await pumpUntilAny(tester, [next, finish]);
-  await tester.tap(hasFinder(next) ? next.first : finish.first);
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 300));
 }
 
 Future<void> expectHomeworkAward(

@@ -1,8 +1,11 @@
 import 'dart:convert';
 
 import '../config/api_config.dart';
+import '../data/demo_word_sets.dart'
+    show kDefaultSpeakPassScore, parseSpeakPassScore;
 import 'api_http.dart';
 import 'auth_service.dart';
+import 'speak_pass_score.dart';
 
 class StudyEventRecord {
   const StudyEventRecord({
@@ -69,8 +72,11 @@ class SpeechReportData {
     this.integrityAvg,
     this.dimensionSampleCount = 0,
     this.periodDays = 7,
+    this.speakPassScore = kDefaultSpeakPassScore,
     this.recentEvents = const [],
   });
+
+  final int speakPassScore;
 
   final double overallAvg;
   final double? pronunciationAvg;
@@ -234,7 +240,6 @@ class StudyApiService {
     final uri = ApiConfig.uri('/study/speech-report').replace(
       queryParameters: {
         'days': '$period',
-        'low_threshold': '85',
       },
     );
     final response = await apiGet(token, uri);
@@ -242,6 +247,7 @@ class StudyApiService {
       throw ApiHttpException(parseApiDetail(response));
     }
     final data = jsonDecode(response.body) as Map<String, dynamic>;
+    SpeakPassScore.instance.update(data['speak_pass_score']);
     List<String> words(dynamic raw) {
       if (raw is! List) return const [];
       return [
@@ -294,6 +300,7 @@ class StudyApiService {
       dimensionSampleCount:
           (data['dimension_sample_count'] as num?)?.toInt() ?? 0,
       periodDays: (data['period_days'] as num?)?.toInt() ?? period,
+      speakPassScore: parseSpeakPassScore(data['speak_pass_score']),
       lowScoreWords: words(data['low_score_words']),
       wrongWords: words(data['wrong_words']),
       recentEvents: recentEvents,

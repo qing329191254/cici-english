@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../data/demo_word_sets.dart' show kDefaultSpeakPassScore;
 import '../../services/study_progress_service.dart';
 import '../../theme/app_theme.dart';
 
@@ -38,9 +39,11 @@ class SpeechReportPage extends StatelessWidget {
     this.lowScoreWords = const [],
     this.wrongWords = const [],
     this.events = const [],
+    this.passScore = kDefaultSpeakPassScore,
     this.onHighlightTap,
   });
 
+  final int passScore;
   final String title;
   final Map<String, int> metrics;
   final String? summary;
@@ -85,6 +88,7 @@ class SpeechReportPage extends StatelessWidget {
                   lowScoreWords: lowScoreWords,
                   wrongWords: wrongWords,
                   events: events,
+                  passScore: passScore,
                   onHighlightTap: onHighlightTap,
                 ),
               ),
@@ -106,6 +110,7 @@ class SpeechReportBody extends StatefulWidget {
     this.wrongWords = const [],
     this.events = const [],
     this.days = 7,
+    this.passScore = kDefaultSpeakPassScore,
     this.sampleCount,
     this.periodAverage,
     this.rangeLoading = false,
@@ -121,6 +126,8 @@ class SpeechReportBody extends StatefulWidget {
   final List<StudySpeakEvent> events;
   /// 当前时间窗（服务端驱动时由父组件传入）。
   final int days;
+  /// 跟读过关分：低分词、平均分提示和分数说明都按它判断。
+  final int passScore;
   /// 服务端该窗内总跟读次数（可大于 events 条数上限）。
   final int? sampleCount;
   /// 服务端该窗内平均分。
@@ -221,7 +228,7 @@ class _SpeechReportBodyState extends State<SpeechReportBody> {
       latest[event.word] = event.score;
     }
     final words = latest.entries
-        .where((e) => e.value < 85)
+        .where((e) => e.value < widget.passScore)
         .map((e) => e.key)
         .toList();
     return words.isEmpty ? widget.lowScoreWords : words.take(8).toList();
@@ -269,8 +276,12 @@ class _SpeechReportBodyState extends State<SpeechReportBody> {
     final avg = _periodAverage;
     final delta = _averageDelta;
 
+    final pass = widget.passScore;
     if (low.isNotEmpty) {
-      tips.add('优先练薄弱词本里的 ${low.take(3).join('、')}，把分数拉回 85 以上。');
+      tips.add('优先练低分词 ${low.take(3).join('、')}，争取读到 $pass 分及以上。');
+    }
+    if (avg != null && avg < pass) {
+      tips.add('近期平均分低于 $pass 分，每天跟读 5-8 个词比一次刷很多更稳。');
     }
     if (insight.declined != null) {
       tips.add('${insight.declined} 近期分数下滑，建议先听示范音再跟读。');
@@ -281,14 +292,12 @@ class _SpeechReportBodyState extends State<SpeechReportBody> {
     if (widget.wrongWords.isNotEmpty) {
       tips.add('常错词建议回到卡片模式，先标熟悉度再做选择题。');
     }
-    if (avg != null && avg < 80) {
-      tips.add('近期平均分偏低，每天跟读 5-8 个词比一次刷很多更稳。');
-    } else if (delta != null && delta >= 3) {
+    if ((avg == null || avg >= pass) && delta != null && delta >= 3) {
       tips.add('近段时间分数在上升，保持当前节奏即可。');
     }
     if (tips.isEmpty) {
-      tips.addAll(const [
-        '低于 85 分的词建议优先进入薄弱词本继续练。',
+      tips.addAll([
+        '低于 $pass 分的词建议多听示范音、多跟读几遍。',
         '跟读前先听示范音，注意重音和停顿。',
         '多跟读几次，会有更具体的建议。',
       ]);
@@ -346,10 +355,10 @@ class _SpeechReportBodyState extends State<SpeechReportBody> {
                   ),
                   const SizedBox(height: 12),
                 ],
-                const _HelpItem(
+                _HelpItem(
                   title: '分数参考',
-                  body:
-                      '85 分及以上表现不错；75–84 分还可以再练；低于 75 分建议放进薄弱词本多练几遍。',
+                  body: '${widget.passScore} 分及以上算过关；'
+                      '低于 ${widget.passScore} 分的词会列进低分词，建议多练几遍。',
                 ),
               ],
             ),
@@ -508,6 +517,7 @@ class _SpeechReportBodyState extends State<SpeechReportBody> {
                             _MetricTile(
                               label: entries[i].key,
                               value: entries[i].value,
+                              passScore: widget.passScore,
                             ),
                             if (i != entries.length - 1)
                               const SizedBox(height: 10),
@@ -537,6 +547,7 @@ class _SpeechReportBodyState extends State<SpeechReportBody> {
                       _MetricTile(
                         label: entries[i].key,
                         value: entries[i].value,
+                        passScore: widget.passScore,
                       ),
                       if (i != entries.length - 1) const SizedBox(height: 10),
                     ],
@@ -906,18 +917,21 @@ class _WordChip extends StatelessWidget {
 }
 
 class _MetricTile extends StatelessWidget {
-  const _MetricTile({required this.label, required this.value});
+  const _MetricTile({
+    required this.label,
+    required this.value,
+    required this.passScore,
+  });
 
   final String label;
   final int value;
+  final int passScore;
 
   @override
   Widget build(BuildContext context) {
-    final color = value >= 85
+    final color = value >= passScore
         ? const Color(0xFF4EBEB2)
-        : value >= 75
-            ? const Color(0xFFF0A85C)
-            : const Color(0xFFF07A9F);
+        : const Color(0xFFF07A9F);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(

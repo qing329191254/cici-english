@@ -7,6 +7,7 @@ import '../models/online_user.dart';
 import '../models/user_session.dart';
 import '../services/game_socket_service.dart';
 import '../services/presence_service.dart';
+import '../services/speak_pass_score.dart';
 import '../services/study_catalog_service.dart';
 import '../services/study_progress_service.dart';
 import '../services/teacher_homework_service.dart';
@@ -90,6 +91,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   Future<void> _refreshStudentCatalog() async {
     if (widget.session.role != UserRole.student) return;
+    unawaited(SpeakPassScore.instance.refresh());
     try {
       await StudyCatalogService.instance.ensureLoaded(force: true);
     } catch (_) {

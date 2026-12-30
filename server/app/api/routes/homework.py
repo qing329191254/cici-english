@@ -1,16 +1,14 @@
 from __future__ import annotations
 
-import re
-import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
-from sqlalchemy import case, func, or_, select, update
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, status
+from sqlalchemy import case, false, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.avatar_util import resolve_avatar_preset, signed_avatar_url
-from app.api.deps import get_current_user, require_teacher
+from app.api.deps import get_current_user, require_admin, require_teacher
 from app.core import oss
 from app.db.cascade import delete_cascade
 from app.db.models import (
@@ -30,6 +28,8 @@ from app.schemas.homework import (
     HomeworkCreate,
     HomeworkOut,
     HomeworkRecipientOut,
+    HomeworkSettingsOut,
+    HomeworkSettingsUpdate,
     HomeworkWordMasteryOut,
     HomeworkWordProgressIn,
     TeacherHomeworkCountsOut,
@@ -39,16 +39,22 @@ from app.schemas.homework import (
 from app.schemas.homework_modes import ALL_HOMEWORK_MODES, modes_or_all, normalize_modes
 from app.schemas.homework_speak import (
     HomeworkSpeakSubmissionOut,
+    StudentSpeakReviewOut,
     TeacherReviewOut,
     TeacherReviewSubmit,
 )
 from app.schemas.words import WordEntryOut
+from app.services import homework_speak
 from app.services.homework_mastery import (
     PROGRESS_KINDS,
+    accuracy_by_homework,
     apply_word_progress,
+    counts_for_accuracy,
     homework_words,
     mastery_summary,
     mastery_word_rows,
+    set_speak_pass_score,
+    speak_pass_score,
     speak_unpassed_count,
     waive_speak_for_student,
 )
@@ -57,6 +63,27 @@ from app.services.points_rules import homework_submit_points
 teacher_router = APIRouter(prefix="/teacher/homework", tags=["teacher-homework"])
 student_router = APIRouter(prefix="/homework", tags=["homework"])
 teacher_reviews_router = APIRouter(prefix="/teacher/reviews", tags=["teacher-reviews"])
+admin_router = APIRouter(prefix="/admin/homework", tags=["admin-homework"])
+
+
+@admin_router.get("/settings", response_model=HomeworkSettingsOut)
+async def admin_get_homework_settings(
+    _: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    return HomeworkSettingsOut(speak_pass_score=await speak_pass_score(db))
+
+
+@admin_router.put("/settings", response_model=HomeworkSettingsOut)
+async def admin_update_homework_settings(
+    body: HomeworkSettingsUpdate,
+    _: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    await set_speak_pass_score(db, body.speak_pass_score)
+    await db.commit()
+    return HomeworkSettingsOut(speak_pass_score=body.speak_pass_score)
+
 
 _DONE_RECENT_DAYS = 30
 
@@ -119,6 +146,12 @@ def _avg_speak_from_stats(
     return sum(scores) / len(scores)
 
 
+def _avg_accuracy(per_student: dict[int, float] | None) -> float | None:
+    if not per_student:
+        return None
+    return sum(per_student.values()) / len(per_student)
+
+
 async def _recipients_for(
     db: AsyncSession, homework_id: int
 ) -> list[HomeworkRecipientOut]:
@@ -135,6 +168,7 @@ async def _recipients_for(
     speak_map = (
         await _speak_stats_by_homework(db, [homework_id])
     ).get(int(homework_id), {})
+    accuracy_map = (await accuracy_by_homework(db, [homework_id])).get(int(homework_id), {})
     out: list[HomeworkRecipientOut] = []
     for prog, student in rows:
         speak = speak_map.get(int(student.id))
@@ -162,6 +196,7 @@ async def _recipients_for(
                 avatar_url=signed_avatar_url(student.avatar_key),
                 allowed_modes=allowed,
                 speak_score=avg_score,
+                accuracy=accuracy_map.get(int(student.id)),
                 recording_count=int(rec_count or 0),
                 pending_review_count=int(pending_count or 0),
                 mastered_count=mastered_count,
@@ -250,6 +285,7 @@ async def _homework_out(
         mastered_count=mastered_count,
         mastery_word_count=mastery_word_count,
         word_mastery=word_mastery,
+        speak_pass_score=await speak_pass_score(db),
     )
 
 
@@ -579,6 +615,7 @@ async def list_teacher_homework(
     hw_ids = [int(r.id) for r in rows]
     modes_map = await _modes_summary_by_homework(db, hw_ids)
     speak_stats = await _speak_stats_by_homework(db, hw_ids)
+    accuracy_stats = await accuracy_by_homework(db, hw_ids)
     items = [
         TeacherHomeworkSummaryOut(
             id=int(r.id),
@@ -592,6 +629,7 @@ async def list_teacher_homework(
             completed_count=int(r.completed_count or 0),
             pending_review_count=int(r.pending_review_count or 0),
             avg_speak_score=_avg_speak_from_stats(speak_stats.get(int(r.id))),
+            avg_accuracy=_avg_accuracy(accuracy_stats.get(int(r.id))),
             modes_summary=modes_map.get(int(r.id), list(ALL_HOMEWORK_MODES)),
         )
         for r in rows
@@ -814,7 +852,8 @@ async def report_homework_word_progress(
         raise HTTPException(status_code=400, detail="老师未开放这项练习")
     word = body.word.strip()
     words = await homework_words(db, hw_id)
-    if word not in {item.en for item in words}:
+    entry = next((item for item in words if item.en == word), None)
+    if entry is None:
         raise HTTPException(status_code=400, detail="单词不在这份作业里")
     try:
         await apply_word_progress(
@@ -825,16 +864,12 @@ async def report_homework_word_progress(
             kind=kind,
             correct=body.correct,
             score=body.score,
+            track_accuracy=counts_for_accuracy(entry, kind, prog.allowed_modes),
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     await db.commit()
     return await _homework_out(db, row, student_id=user.id, include_recipients=False)
-
-
-def _slug_word(word: str) -> str:
-    cleaned = re.sub(r"[^a-zA-Z0-9]+", "_", (word or "").strip())[:48].strip("_")
-    return cleaned or "word"
 
 
 async def _student_assigned(db: AsyncSession, hw_id: int, student_id: int) -> HomeworkProgress:
@@ -859,94 +894,61 @@ async def _student_assigned(db: AsyncSession, hw_id: int, student_id: int) -> Ho
 async def submit_homework_speak(
     hw_id: int,
     word: str = Form(...),
-    ai_score: float = Form(...),
-    word_zh: str = Form(""),
-    audio: UploadFile = File(...),
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    """兼容旧版 App：录音和分数已在评测时保存，这里只返回那条记录。"""
     if user.role != UserRole.student:
         raise HTTPException(status_code=403, detail="仅学生可提交跟读录音")
-    if not oss.is_configured():
-        raise HTTPException(status_code=503, detail="对象存储未配置，无法保存录音")
-
     hw = (await db.execute(select(Homework).where(Homework.id == hw_id))).scalar_one_or_none()
     if hw is None:
         raise HTTPException(status_code=404, detail="作业不存在")
     await _student_assigned(db, hw_id, user.id)
-
     text = word.strip()
     if not text:
         raise HTTPException(status_code=400, detail="单词不能为空")
-    score = max(0.0, min(100.0, float(ai_score)))
-    audio_bytes = await audio.read()
-    if not audio_bytes:
-        raise HTTPException(status_code=400, detail="录音内容为空")
-    if len(audio_bytes) > 8 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="录音过大（上限 8MB）")
+    row = await homework_speak.find_submission(db, homework_id=hw_id, student_id=user.id, word=text)
+    if row is None:
+        raise HTTPException(status_code=409, detail="没有找到这次跟读的评测录音")
+    return HomeworkSpeakSubmissionOut.model_validate(row)
 
-    # 匹配作业词表里的中文释义（若有）
-    zh = (word_zh or "").strip()
-    if not zh:
-        matched = (
-            await db.execute(
-                select(HomeworkWord).where(
-                    HomeworkWord.homework_id == hw_id,
-                    HomeworkWord.en == text,
-                )
-            )
-        ).scalar_one_or_none()
-        if matched is not None:
-            zh = matched.zh or ""
 
-    key = oss.object_key(
-        "homework",
-        str(hw_id),
-        str(user.id),
-        f"{_slug_word(text)}_{uuid.uuid4().hex}.wav",
-    )
-    content_type = audio.content_type or "audio/wav"
-    try:
-        oss.upload_bytes(key, audio_bytes, content_type=content_type)
-    except oss.OssNotConfiguredError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status_code=502, detail=f"录音上传失败：{exc}") from exc
-
-    existing = (
+@student_router.get("/{hw_id}/speak-reviews", response_model=list[StudentSpeakReviewOut])
+async def list_student_speak_reviews(
+    hw_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """学生查看老师给自己这份作业写的点评。"""
+    if user.role != UserRole.student:
+        raise HTTPException(status_code=403, detail="仅学生可查看老师点评")
+    hw = (await db.execute(select(Homework).where(Homework.id == hw_id))).scalar_one_or_none()
+    if hw is None:
+        raise HTTPException(status_code=404, detail="作业不存在")
+    await _student_assigned(db, hw_id, user.id)
+    rows = (
         await db.execute(
-            select(HomeworkSpeakSubmission).where(
+            select(HomeworkSpeakSubmission)
+            .where(
                 HomeworkSpeakSubmission.homework_id == hw_id,
                 HomeworkSpeakSubmission.student_id == user.id,
-                HomeworkSpeakSubmission.word == text,
+                HomeworkSpeakSubmission.status == HomeworkSpeakReviewStatus.done,
             )
+            .order_by(HomeworkSpeakSubmission.reviewed_at.desc(), HomeworkSpeakSubmission.id.desc())
         )
-    ).scalar_one_or_none()
-
-    if existing is None:
-        row = HomeworkSpeakSubmission(
-            homework_id=hw_id,
-            student_id=user.id,
-            word=text,
-            word_zh=zh,
-            audio_key=key,
-            ai_score=score,
-            status=HomeworkSpeakReviewStatus.pending,
+    ).scalars().all()
+    return [
+        StudentSpeakReviewOut(
+            id=row.id,
+            word=row.word,
+            word_zh=row.word_zh or "",
+            ai_score=int(round(row.ai_score)),
+            comment=comment,
+            reviewed_at=row.reviewed_at,
         )
-        db.add(row)
-    else:
-        existing.audio_key = key
-        existing.ai_score = score
-        existing.word_zh = zh or existing.word_zh
-        existing.status = HomeworkSpeakReviewStatus.pending
-        existing.comment = ""
-        existing.points_delta = None
-        existing.reviewed_at = None
-        row = existing
-
-    await db.commit()
-    await db.refresh(row)
-    return HomeworkSpeakSubmissionOut.model_validate(row)
+        for row in rows
+        if (comment := (row.comment or "").strip())
+    ]
 
 
 def _sign_audio(audio_key: str | None) -> str | None:
@@ -967,8 +969,11 @@ async def _review_out(
     word_count: int,
     spoken_count: int,
     homework_completed: bool,
+    pass_score: int | None = None,
 ) -> TeacherReviewOut:
     nick = (student.nickname or student.username).strip() or student.username
+    if pass_score is None:
+        pass_score = await speak_pass_score(db)
     return TeacherReviewOut(
         id=row.id,
         batch_id=f"hw_{homework.id}",
@@ -980,7 +985,10 @@ async def _review_out(
         word=row.word,
         word_zh=row.word_zh or "",
         ai_score=int(round(row.ai_score)),
+        speak_pass_score=pass_score,
+        speak_passed=float(row.ai_score) >= pass_score,
         audio_url=_sign_audio(row.audio_key),
+        recording_version=homework_speak.recording_version(row.audio_key),
         submitted_at=row.created_at,
         status=row.status.value if hasattr(row.status, "value") else str(row.status),
         homework_word_count=word_count,
@@ -1050,6 +1058,7 @@ async def list_teacher_reviews(
     done_map = {(p.homework_id, p.student_id): bool(p.done) for p in progress_rows}
 
     out: list[TeacherReviewOut] = []
+    pass_score = await speak_pass_score(db)
     for sub, hw, student in rows:
         out.append(
             await _review_out(
@@ -1060,6 +1069,7 @@ async def list_teacher_reviews(
                 word_count=int(word_counts.get(hw.id, 0)),
                 spoken_count=spoken_counts.get((hw.id, student.id), 0),
                 homework_completed=done_map.get((hw.id, student.id), False),
+                pass_score=pass_score,
             )
         )
     return out
@@ -1145,24 +1155,65 @@ async def submit_teacher_review(
     sub, hw, student = await _load_review_bundle(db, review_id, teacher)
 
     delta = int(body.points_delta or 0)
+    word, student_id, teacher_id = sub.word, student.id, teacher.id
+    sub_id, audio_key, version = sub.id, sub.audio_key, body.recording_version
+    # 只有仍待点评的录音能结算，重复或并发提交只成功一次。
+    conditions = [
+        HomeworkSpeakSubmission.id == sub_id,
+        HomeworkSpeakSubmission.status == HomeworkSpeakReviewStatus.pending,
+    ]
+    if version is not None:
+        # 点评只能落在老师看到的那次录音上。
+        if version == homework_speak.recording_version(audio_key):
+            conditions.append(HomeworkSpeakSubmission.audio_key == audio_key)
+        else:
+            conditions.append(false())
+    claimed = await db.execute(
+        update(HomeworkSpeakSubmission)
+        .where(*conditions)
+        .values(
+            comment=(body.comment or "").strip(),
+            points_delta=delta,
+            status=HomeworkSpeakReviewStatus.done,
+            reviewed_at=datetime.now(timezone.utc),
+        )
+    )
+    if claimed.rowcount != 1:
+        await db.rollback()
+        if version is not None:
+            latest = (
+                await db.execute(
+                    select(HomeworkSpeakSubmission.audio_key, HomeworkSpeakSubmission.status).where(
+                        HomeworkSpeakSubmission.id == sub_id
+                    )
+                )
+            ).one_or_none()
+            if (
+                latest is not None
+                and latest.status == HomeworkSpeakReviewStatus.pending
+                and homework_speak.recording_version(latest.audio_key) != version
+            ):
+                raise HTTPException(status_code=409, detail="学生已重新录音，请刷新后再点评")
+        raise HTTPException(status_code=409, detail="这条录音已经点评过了")
     if delta != 0:
-        next_points = student.points + delta
-        if next_points < 0:
+        changed = await db.execute(
+            update(User)
+            .where(User.id == student_id, User.points + delta >= 0)
+            .values(points=User.points + delta)
+        )
+        if changed.rowcount != 1:
+            await db.rollback()
             raise HTTPException(status_code=400, detail="学生积分不足，无法扣减")
-        student.points = next_points
         db.add(
             PointsLedger(
-                user_id=student.id,
+                user_id=student_id,
                 delta=delta,
-                title=f"作业跟读点评 · {sub.word}",
-                actor_user_id=teacher.id,
+                title=f"作业跟读点评 · {word}",
+                actor_user_id=teacher_id,
             )
         )
 
-    sub.comment = (body.comment or "").strip()
-    sub.points_delta = delta
-    sub.status = HomeworkSpeakReviewStatus.done
-    sub.reviewed_at = datetime.now(timezone.utc)
     await db.commit()
     await db.refresh(sub)
+    await db.refresh(student)
     return await _build_review_out(db, sub=sub, hw=hw, student=student)

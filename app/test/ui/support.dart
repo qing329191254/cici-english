@@ -8,6 +8,8 @@ import 'package:cici_english_app/main.dart';
 import 'package:cici_english_app/services/favorite_words_service.dart';
 import 'package:cici_english_app/services/game_socket_service.dart';
 import 'package:cici_english_app/services/points_mall_service.dart';
+import 'package:cici_english_app/services/practice_voice_settings.dart';
+import 'package:cici_english_app/services/speak_pass_score.dart';
 import 'package:cici_english_app/services/presence_service.dart';
 import 'package:cici_english_app/services/study_catalog_cache.dart';
 import 'package:cici_english_app/services/study_catalog_service.dart';
@@ -26,9 +28,6 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 const studentUser = '1001';
 const teacherUser = '2001';
 const demoPassword = '123456';
-/// CI 的隔离 API 没有配置对象存储（OSS），需要上传跟读录音的用例在那里无法完成。
-/// CI 里加 `--dart-define=SKIP_OSS_TESTS=true` 跳过；本机已配置 OSS，默认照常执行。
-const bool skipOssTests = bool.fromEnvironment('SKIP_OSS_TESTS');
 
 const seedHomeworkTitle = 'Unit 2 词汇巩固';
 const seedHomeworkTitle2 = '周末趣味词汇';
@@ -489,6 +488,8 @@ Future<void> pumpUntilGone(
 Future<void> launchLoggedOutApp(WidgetTester tester) async {
   assertUsingLocalApi();
   await resetLocalSession();
+  PracticeVoiceSettings.instance.resetForTest();
+  SpeakPassScore.instance.resetForTest();
   StudyCatalogService.instance.resetLocalState();
   FavoriteWordsService.instance.resetLocalState();
   PointsMallService.instance.resetLocalState();
@@ -886,18 +887,20 @@ Future<void> pickPlayableGameWordSet(
   WidgetTester tester, {
   String? search,
   String? tileTitle,
+  bool force = false,
 }) async {
   final buttonFinder = find.widgetWithText(FilledButton, '去组队');
   await pumpUntil(tester, buttonFinder);
   final button = tester.widget<FilledButton>(buttonFinder.first);
-  if (button.onPressed != null) return;
+  if (!force && button.onPressed != null) return;
+  await pumpUntil(tester, find.text('更换'));
   await tapVisible(tester, find.text('更换'));
   await pumpUntil(tester, find.text('搜索书名或单元'));
   final isBlast = hasFinder(find.text('星词突击'));
   final query = search ?? (isBlast ? '' : seedBookTitle);
   final pick = tileTitle ?? (isBlast ? '' : 'Unit 2');
   if (query.isEmpty || pick.isEmpty) {
-    fail('星词突击需要先准备带「单词表」且词数足够的词集。当前可见文字: ${visibleTexts()}');
+    fail('星词突击需要先准备短词足够的词集。当前可见文字: ${visibleTexts()}');
   }
   final searchField = find.byType(TextField).hitTestable();
   await tester.enterText(searchField.last, query);
@@ -911,7 +914,7 @@ Future<void> pickPlayableGameWordSet(
 Future<String> ensureBlastWordListBook() async {
   final admin = await apiLogin('admin', password: 'test-only-pass');
   final token = admin['access_token'] as String;
-  final title = 'UI闭环单词表-${DateTime.now().millisecondsSinceEpoch % 100000}';
+  final title = 'UI闭环课本-${DateTime.now().millisecondsSinceEpoch % 100000}';
   final book = await apiPost(
     '/admin/books',
     token,
@@ -1118,6 +1121,15 @@ Future<void> setApiFailure(String pathSuffix, int status) async {
   expect(resp.statusCode, 200, reason: '设置接口失败注入失败：${resp.body}');
 }
 
+/// 让隔离 API 里以 [pathSuffix] 结尾的 GET 接口返回空数组；on 为 false 时恢复。
+Future<void> setApiEmpty(String pathSuffix, bool on) async {
+  final uri = ApiConfig.uri('/__ui_test__/empty').replace(
+    queryParameters: {'path': pathSuffix, 'on': on ? '1' : '0'},
+  );
+  final resp = await http.get(uri);
+  expect(resp.statusCode, 200, reason: '设置空列表注入失败：${resp.body}');
+}
+
 Future<http.Response> apiPostRaw(
   String path,
   String token,
@@ -1268,12 +1280,14 @@ Future<Map<String, dynamic>> apiPost(
   return jsonDecode(resp.body) as Map<String, dynamic>;
 }
 
-Future<Map<String, String>> apiWordLexicon() async {
+/// 只取 [bookTitle] 这本课本的词，避免别的课本里同一个词的不同释义覆盖。
+Future<Map<String, String>> apiWordLexicon(String bookTitle) async {
   final session = await apiLogin(studentUser);
   final books = await apiGetJson('/books', session['access_token'] as String) as List<dynamic>;
   final map = <String, String>{};
   for (final book in books) {
-    final units = (book as Map<String, dynamic>)['units'] as List<dynamic>? ?? [];
+    if ((book as Map<String, dynamic>)['title'] != bookTitle) continue;
+    final units = book['units'] as List<dynamic>? ?? [];
     for (final unit in units) {
       final entries = (unit as Map<String, dynamic>)['entries'] as List<dynamic>? ?? [];
       for (final entry in entries) {
@@ -1322,34 +1336,73 @@ Future<void> apiHeartbeatIdle(String token) async {
   await apiPost('/presence/heartbeat', token, {'status': 'idle'});
 }
 
+Future<void> apiStubOral([int? overall, int tip = 0]) async {
+  final uri = ApiConfig.uri('/__ui_test__/oral').replace(
+    queryParameters: overall == null
+        ? {}
+        : {'overall': '$overall', 'tip': '$tip'},
+  );
+  final resp = await http.get(uri);
+  if (resp.statusCode != 200) {
+    fail('固定口语评测失败 ${resp.statusCode}: ${resp.body}');
+  }
+}
+
+/// 作业跟读：先走服务端评测（会保存录音和分数），再读兼容接口取待点评记录。
 Future<Map<String, dynamic>> apiUploadSpeak({
   required String token,
   required int homeworkId,
   required String word,
   required String wordZh,
   required int aiScore,
+  int? fakeClientScore,
 }) async {
+  await apiStubOral(aiScore);
+  final audio = <int>[0x52, 0x49, 0x46, 0x46, ...List<int>.filled(64, 0)];
+  final eval = http.MultipartRequest(
+    'POST',
+    ApiConfig.uri('/speech/evaluate'),
+  )
+    ..headers['Authorization'] = 'Bearer $token'
+    ..fields.addAll({
+      'ref_text': word,
+      'word': word,
+      'homework_id': '$homeworkId',
+    })
+    ..files.add(
+      http.MultipartFile.fromBytes('audio', audio, filename: 'audio.wav'),
+    );
+  final http.Response evalResp;
+  try {
+    evalResp = await http.Response.fromStream(await eval.send());
+  } finally {
+    await apiStubOral();
+  }
+  if (evalResp.statusCode != 200) {
+    fail('作业跟读评测失败 ${evalResp.statusCode}: ${evalResp.body}');
+  }
+
   final req = http.MultipartRequest(
     'POST',
     ApiConfig.uri('/homework/$homeworkId/speak-submissions'),
   );
   req.headers['Authorization'] = 'Bearer $token';
   req.fields['word'] = word;
-  req.fields['ai_score'] = '$aiScore';
+  req.fields['ai_score'] = '${fakeClientScore ?? aiScore + 99}';
   req.fields['word_zh'] = wordZh;
   req.files.add(
-    http.MultipartFile.fromBytes(
-      'audio',
-      <int>[0x52, 0x49, 0x46, 0x46, ...List<int>.filled(64, 0)],
-      filename: 'audio.wav',
-    ),
+    http.MultipartFile.fromBytes('audio', audio, filename: 'audio.wav'),
   );
   final streamed = await req.send();
   final resp = await http.Response.fromStream(streamed);
   if (resp.statusCode != 201) {
-    fail('上传跟读录音失败 ${resp.statusCode}: ${resp.body}');
+    fail('读取跟读录音失败 ${resp.statusCode}: ${resp.body}');
   }
-  return jsonDecode(resp.body) as Map<String, dynamic>;
+  final row = jsonDecode(resp.body) as Map<String, dynamic>;
+  if (row['ai_score'] != aiScore) {
+    fail('老师侧分数应来自服务端评测 $aiScore，实际 ${row['ai_score']}');
+  }
+  return row;
 }
 
 class GuestGameSocket {
@@ -1405,4 +1458,33 @@ class GuestGameSocket {
     await _socket?.close();
     _socket = null;
   }
+}
+
+Future<String> currentChoiceWord(
+  WidgetTester tester,
+  Map<String, String> words,
+) async {
+  for (var i = 0; i < 80; i++) {
+    for (final en in words.keys) {
+      if (hasFinder(find.text(en).hitTestable())) return en;
+    }
+    await pumpCycle(tester);
+  }
+  fail('作业选择题没有出现词表里的单词。当前可见文字: ${visibleTexts()}');
+}
+
+Future<void> answerChoice(WidgetTester tester, String zh) async {
+  final option = find.widgetWithText(OutlinedButton, zh).hitTestable();
+  await pumpUntil(tester, option);
+  await tester.tap(option.first);
+  await tester.pump();
+}
+
+Future<void> tapNextQuestion(WidgetTester tester) async {
+  final next = find.widgetWithText(FilledButton, '下一题').hitTestable();
+  final finish = find.widgetWithText(FilledButton, '完成本轮').hitTestable();
+  await pumpUntilAny(tester, [next, finish]);
+  await tester.tap(hasFinder(next) ? next.first : finish.first);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
 }

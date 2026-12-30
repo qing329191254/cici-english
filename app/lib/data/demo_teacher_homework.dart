@@ -1,3 +1,4 @@
+import 'demo_word_sets.dart';
 import 'homework_modes.dart';
 
 enum TeacherHomeworkStatus { active, done }
@@ -79,7 +80,9 @@ class TeacherHomeworkBatch {
     this.completedCountOverride,
     this.pendingReviewCountOverride,
     this.avgSpeakScoreOverride,
+    this.avgAccuracyOverride,
     this.modesSummary = const {},
+    this.speakPassScore = kDefaultSpeakPassScore,
   });
 
   final String id;
@@ -97,8 +100,11 @@ class TeacherHomeworkBatch {
   final int? pendingReviewCountOverride;
   /// 列表摘要接口直接给出的跟读均分（0–100）
   final double? avgSpeakScoreOverride;
+  /// 列表摘要接口直接给出的平均正确率（0–1）
+  final double? avgAccuracyOverride;
   /// 列表摘要：收件人开放模式的并集
   final Set<HomeworkMode> modesSummary;
+  final int speakPassScore;
 
   int? get serverHomeworkId {
     final m = RegExp(r'^hw_(\d+)$').firstMatch(id);
@@ -122,6 +128,7 @@ class TeacherHomeworkBatch {
       recipientCount == 0 ? 0 : completedCount / recipientCount;
 
   double? get avgAccuracy {
+    if (avgAccuracyOverride != null) return avgAccuracyOverride;
     final values = students
         .map((s) => s.accuracy)
         .whereType<double>()
@@ -188,7 +195,9 @@ class TeacherHomeworkBatch {
           completedCountOverride ?? this.completedCountOverride,
       pendingReviewCountOverride:
           pendingReviewCountOverride ?? this.pendingReviewCountOverride,
+      avgAccuracyOverride: students == null ? avgAccuracyOverride : null,
       modesSummary: modesSummary ?? this.modesSummary,
+      speakPassScore: speakPassScore,
     );
   }
 }

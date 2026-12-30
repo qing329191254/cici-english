@@ -29,6 +29,12 @@ const router = createRouter({
           meta: { title: '教材词库' },
         },
         {
+          path: 'homework-settings',
+          name: 'homework-settings',
+          component: () => import('../views/HomeworkSettingsView.vue'),
+          meta: { title: '作业设置' },
+        },
+        {
           path: 'users',
           name: 'users',
           component: () => import('../views/UsersView.vue'),

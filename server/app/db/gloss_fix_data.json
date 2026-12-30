@@ -1,0 +1,8411 @@
+{
+ "6上": {
+  "Bridging Unit 1~Bridging Unit 3（学习任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "other",
+      "另外的人(或物)另外的;其他的"
+     ],
+     "new": [
+      "other",
+      "另外的人(或物)；另外的；其他的"
+     ]
+    },
+    {
+     "old": [
+      "fun",
+      "乐趣;快乐有趣的;使人快乐的"
+     ],
+     "new": [
+      "fun",
+      "乐趣;快乐;有趣的;使人快乐的"
+     ]
+    },
+    {
+     "old": [
+      "circle",
+      "圈出圆形;圆圈"
+     ],
+     "new": [
+      "circle",
+      "圈出；圆形；圆圈"
+     ]
+    },
+    {
+     "old": [
+      "many kinds of",
+      "不同种类的..."
+     ],
+     "new": [
+      "many kinds of",
+      "不同种类的……"
+     ]
+    },
+    {
+     "old": [
+      "Good afternoo",
+      "下午好。"
+     ],
+     "new": [
+      "Good afternoon.",
+      "下午好。"
+     ],
+     "kind": "sentence",
+     "example": [
+      "Good afternoo, my dear little friend.",
+      "",
+      ""
+     ]
+    },
+    {
+     "old": [
+      "I have a cap some pencils.",
+      "我有一顶帽子/一把尺子/几支铅笔。"
+     ],
+     "new": [
+      "I have a cap/a ruler/some pencils.",
+      "我有一顶帽子/一把尺子/几支铅笔。"
+     ]
+    },
+    {
+     "old": [
+      "It's red/brow",
+      "它是红色/棕色。"
+     ],
+     "new": [
+      "It's red/brown.",
+      "它是红色/棕色。"
+     ],
+     "kind": "sentence",
+     "example": [
+      "Look at that bear! It's red/brow.",
+      "",
+      ""
+     ]
+    },
+    {
+     "old": [
+      "It's a cat a dog.",
+      "它是一只猫/一只鹅/一条狗。"
+     ],
+     "new": [
+      "It's a cat/a goose/a dog.",
+      "它是一只猫/一只鹅/一条狗。"
+     ]
+    },
+    {
+     "old": [
+      "They're carrots apple trees.",
+      "它们是胡萝卜/兔子/苹果树。"
+     ],
+     "new": [
+      "They're carrots/rabbits/apple trees.",
+      "它们是胡萝卜/兔子/苹果树。"
+     ]
+    }
+   ],
+   "delete": [
+    [
+     "Starter Unit 1",
+     "问候、姓名、自我介绍"
+    ],
+    [
+     "Starter Unit 2",
+     "物品、颜色、方位询问"
+    ],
+    [
+     "Starter Unit 3",
+     "庭院/农场动植物、数量问答"
+    ]
+   ]
+  },
+  "Unit1 You and Me 学习任务单（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "re",
+      "用于回复电子邮件）关于；事由"
+     ],
+     "new": [
+      "re",
+      "（用于回复电子邮件）关于；事由"
+     ]
+    },
+    {
+     "old": [
+      "UK",
+      "国"
+     ],
+     "new": [
+      "UK",
+      "英国"
+     ]
+    },
+    {
+     "old": [
+      "US",
+      "国"
+     ],
+     "new": [
+      "US",
+      "美国"
+     ]
+    },
+    {
+     "old": [
+      "favorite colour food",
+      "最喜欢的颜色/动物/食物"
+     ],
+     "new": [
+      "favorite colour/animal/food",
+      "最喜欢的颜色/动物/食物"
+     ],
+     "example": [
+      "My favorite colour food is red apple.",
+      "What is your favorite colour/animal/food?",
+      "你最喜欢的颜色/动物/食物是什么？"
+     ]
+    },
+    {
+     "old": [
+      "live with",
+      "和...居住在一起"
+     ],
+     "new": [
+      "live with",
+      "和……居住在一起"
+     ]
+    },
+    {
+     "old": [
+      "play with...",
+      "和...玩"
+     ],
+     "new": [
+      "play with...",
+      "和……玩"
+     ]
+    }
+   ]
+  },
+  "Unit4 My Favourite Subject 单元必背知识（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "on Monday ...",
+      "在星期一/星期二/…"
+     ],
+     "new": [
+      "on Monday/Tuesday/...",
+      "在星期一/星期二/…"
+     ]
+    },
+    {
+     "old": [
+      "have P.E. /...",
+      "上体育/数学/美术/…课"
+     ],
+     "new": [
+      "have P.E./math/art/...",
+      "上体育/数学/美术/…课"
+     ]
+    },
+    {
+     "old": [
+      "for two hours",
+      "持续）两个小时"
+     ],
+     "new": [
+      "for two hours",
+      "（持续）两个小时"
+     ]
+    },
+    {
+     "old": [
+      "English is important, and my English teacher is really nice.",
+      "语很重要，而且我的英语老师人很好。"
+     ],
+     "new": [
+      "English is important, and my English teacher is really nice.",
+      "英语很重要，而且我的英语老师人很好。"
+     ]
+    }
+   ]
+  },
+  "Unit5 Fun Clubs 单元必背知识（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "act",
+      "扮演；行动；(戏剧等)一幕；行动"
+     ],
+     "new": [
+      "act",
+      "扮演；行动；(戏剧等)一幕"
+     ]
+    },
+    {
+     "old": [
+      "than",
+      "用以引出比较的第二部分)比"
+     ],
+     "new": [
+      "than",
+      "(用以引出比较的第二部分)比"
+     ]
+    },
+    {
+     "old": [
+      "Yes, I ca /No, I can’t.",
+      "是的，我会。/不，我不会。"
+     ],
+     "new": [
+      "Yes, I can./No, I can’t.",
+      "是的，我会。/不，我不会。"
+     ]
+    }
+   ]
+  },
+  "Unit6 Touring the World（单元核心知识）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "adult",
+      "成年的；成人的成人；成年动物"
+     ],
+     "new": [
+      "adult",
+      "成年的；成人的；成人；成年动物"
+     ]
+    },
+    {
+     "old": [
+      "rise",
+      "起床；升起；增长增加；增强"
+     ],
+     "new": [
+      "rise",
+      "起床；升起；增长；增加；增强"
+     ]
+    },
+    {
+     "old": [
+      "sky",
+      "天空：天"
+     ],
+     "new": [
+      "sky",
+      "天空；天"
+     ]
+    },
+    {
+     "old": [
+      "purple",
+      "紫色的紫色"
+     ],
+     "new": [
+      "purple",
+      "紫色的；紫色"
+     ]
+    },
+    {
+     "old": [
+      "pay attention to",
+      "关注......"
+     ],
+     "new": [
+      "pay attention to",
+      "关注……"
+     ]
+    },
+    {
+     "old": [
+      "be different from",
+      "和......不同"
+     ],
+     "new": [
+      "be different from",
+      "和……不同"
+     ]
+    },
+    {
+     "old": [
+      "wonderful views",
+      "景"
+     ],
+     "new": [
+      "wonderful views",
+      "美景"
+     ]
+    },
+    {
+     "old": [
+      "turn +",
+      "颜色"
+     ],
+     "new": [
+      "turn ...",
+      "变成……颜色"
+     ]
+    },
+    {
+     "old": [
+      "hope to do sth.",
+      "希望做......"
+     ],
+     "new": [
+      "hope to do sth.",
+      "希望做……"
+     ]
+    },
+    {
+     "old": [
+      "be like",
+      "像......"
+     ],
+     "new": [
+      "be like",
+      "像……"
+     ]
+    }
+   ]
+  },
+  "Unit+2+We're+Family单词短语句型语法（教材考点精练）（解析版）": {
+   "update": [
+    {
+     "old": [
+      "left",
+      "左边（过去式）"
+     ],
+     "new": [
+      "left",
+      "左边"
+     ],
+     "example": [
+      "She left a sweet candy for me.",
+      "My seat is on the left.",
+      "我的座位在左边。"
+     ]
+    }
+   ]
+  },
+  "Unit+3+My+School+单词短语句型语法（教材考点精练）（解析版）": {
+   "update": [
+    {
+     "old": [
+      "between—and—",
+      "在……和……之间"
+     ],
+     "new": [
+      "between...and...",
+      "在……和……之间"
+     ]
+    },
+    {
+     "old": [
+      "do exercises",
+      "做锻炼"
+     ],
+     "new": [
+      "do exercises",
+      "做练习；锻炼"
+     ]
+    }
+   ]
+  }
+ },
+ "6下": {
+  "Unit 2 Happy Birthday（单元核心知识）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "surprise",
+      "惊奇；惊讶使感到意外"
+     ],
+     "new": [
+      "surprise",
+      "惊奇；惊讶；使感到意外"
+     ]
+    },
+    {
+     "old": [
+      "list",
+      "名单；清单列表；列清单"
+     ],
+     "new": [
+      "list",
+      "名单；清单；列表；列清单"
+     ]
+    },
+    {
+     "old": [
+      "blow",
+      "吹（blowoutthecandles吹灭蜡烛）"
+     ],
+     "new": [
+      "blow",
+      "吹（blow out the candles吹灭蜡烛）"
+     ]
+    },
+    {
+     "old": [
+      "English Language Day",
+      "语语言节"
+     ],
+     "new": [
+      "English Language Day",
+      "英语语言节"
+     ]
+    },
+    {
+     "old": [
+      "For example, we celebrate William Shakespeare’s birthday, 23rd April ,as English Language Day .",
+      "例如，我们把四月二十三日作为英语语言节来庆祝威廉·莎士比亚的生日。"
+     ],
+     "new": [
+      "For example, we celebrate William Shakespeare’s birthday, 23rd April ,as English Language Day.",
+      "例如，我们把四月二十三日作为英语语言节来庆祝威廉·莎士比亚的生日。"
+     ]
+    }
+   ]
+  },
+  "Unit 3 Animal Friends 单元核心知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "care",
+      "照顾；护理关心；在乎"
+     ],
+     "new": [
+      "care",
+      "照顾；护理；关心；在乎"
+     ]
+    },
+    {
+     "old": [
+      "Thai",
+      "泰国的；泰国人的泰国人；泰语"
+     ],
+     "new": [
+      "Thai",
+      "泰国的；泰国人的；泰国人；泰语"
+     ]
+    },
+    {
+     "old": [
+      "fur",
+      "动物浓厚的）软毛"
+     ],
+     "new": [
+      "fur",
+      "（动物浓厚的）软毛"
+     ]
+    }
+   ]
+  },
+  "Unit 4 No rules, No Order 单元核心知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "order",
+      "秩序；命令点菜；命令"
+     ],
+     "new": [
+      "order",
+      "秩序；命令；点菜"
+     ]
+    },
+    {
+     "old": [
+      "litter",
+      "乱扔垃圾"
+     ],
+     "new": [
+      "litter",
+      "乱扔；垃圾"
+     ]
+    },
+    {
+     "old": [
+      "treat",
+      "对待；招待；治疗款待"
+     ],
+     "new": [
+      "treat",
+      "对待；招待；治疗；款待"
+     ]
+    },
+    {
+     "old": [
+      "sweet",
+      "糖果甜的"
+     ],
+     "new": [
+      "sweet",
+      "糖果；甜的"
+     ]
+    },
+    {
+     "old": [
+      "better",
+      "较好的较好地"
+     ],
+     "new": [
+      "better",
+      "较好的；较好地"
+     ]
+    },
+    {
+     "old": [
+      "Put up your hand if you want to ask your teacher a questio",
+      "如果你想问老师问题，请举手。"
+     ],
+     "new": [
+      "Put up your hand if you want to ask your teacher a question.",
+      "如果你想问老师问题，请举手。"
+     ],
+     "kind": "sentence"
+    },
+    {
+     "old": [
+      "I can lend you my pe",
+      "我可以把钢笔借给你。"
+     ],
+     "new": [
+      "I can lend you my pen.",
+      "我可以把钢笔借给你。"
+     ],
+     "kind": "sentence"
+    },
+    {
+     "old": [
+      "Don’t jump the queue. You have to wait for you tur",
+      "不要插队。你要等到轮到你的时候。"
+     ],
+     "new": [
+      "Don’t jump the queue. You have to wait for your turn.",
+      "不要插队。你要等到轮到你的时候。"
+     ]
+    },
+    {
+     "old": [
+      "You must tell you teacher about it when you are absent from the class.",
+      "当你缺席这堂课时，你必须告诉老师这件事。"
+     ],
+     "new": [
+      "You must tell your teacher about it when you are absent from the class.",
+      "当你缺席这堂课时，你必须告诉老师这件事。"
+     ]
+    }
+   ]
+  },
+  "Unit 5 Keep Fit 单元核心知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "fit",
+      "健康的；健壮的适合"
+     ],
+     "new": [
+      "fit",
+      "健康的；健壮的；适合"
+     ]
+    },
+    {
+     "old": [
+      "glove",
+      "手指分开的）手套"
+     ],
+     "new": [
+      "glove",
+      "（手指分开的）手套"
+     ]
+    },
+    {
+     "old": [
+      "mat",
+      "运动用的）垫子"
+     ],
+     "new": [
+      "mat",
+      "（运动用的）垫子"
+     ]
+    },
+    {
+     "old": [
+      "racket",
+      "网球、羽毛球等的）球拍"
+     ],
+     "new": [
+      "racket",
+      "（网球、羽毛球等的）球拍"
+     ]
+    },
+    {
+     "old": [
+      "once",
+      "一次；曾经一旦"
+     ],
+     "new": [
+      "once",
+      "一次；曾经；一旦"
+     ]
+    },
+    {
+     "old": [
+      "double",
+      "双打（doubles）；两倍成双的；两倍的"
+     ],
+     "new": [
+      "double",
+      "双打（doubles）；两倍；成双的；两倍的"
+     ]
+    },
+    {
+     "old": [
+      "few",
+      "表示否定的）很少的；几乎没有的"
+     ],
+     "new": [
+      "few",
+      "（表示否定的）很少的；几乎没有的"
+     ]
+    },
+    {
+     "old": [
+      "T-shirt T",
+      "恤衫"
+     ],
+     "new": [
+      "T-shirt",
+      "T恤衫"
+     ],
+     "kind": "word",
+     "ipa": "/ˈtiːˌʃɜːt/",
+     "ipa_old": [
+      ""
+     ]
+    },
+    {
+     "old": [
+      "Practice makes perfect.",
+      "1.熟能生巧。"
+     ],
+     "new": [
+      "Practice makes perfect.",
+      "熟能生巧。"
+     ]
+    },
+    {
+     "old": [
+      "We should all play doubles sometime!",
+      "2.某个时间咱们应该打双打!"
+     ],
+     "new": [
+      "We should all play doubles sometime!",
+      "某个时间咱们应该打双打!"
+     ]
+    },
+    {
+     "old": [
+      "Is this baseball glove yours?",
+      "3.“这是你的棒球手套吗?”“是的，那是我的。谢谢你。”"
+     ],
+     "new": [
+      "Is this baseball glove yours? —Yes,that's mine.Thank you.",
+      "“这是你的棒球手套吗?”“是的，那是我的。谢谢你。”"
+     ]
+    },
+    {
+     "old": [
+      "Whose badminton racket is this?—I think it's Han Lin's.",
+      "5.“你多久踢一次足球?”“我每周踢两次，通常在周末。”"
+     ],
+     "new": [
+      "Whose badminton racket is this?—I think it's Han Lin's.",
+      "“这是谁的羽毛球拍?”“我想它是韩林的。”"
+     ]
+    },
+    {
+     "old": [
+      "How often do you play football? —I play it twice a week,usually at weekends.",
+      "6.我的滑板真的很酷，他们的也是。"
+     ],
+     "new": [
+      "How often do you play football? —I play it twice a week,usually at weekends.",
+      "“你多久踢一次足球?”“我每周踢两次，通常在周末。”"
+     ]
+    },
+    {
+     "old": [
+      "My skateboard is really cool,and so are theirs.",
+      "7.有些技巧很难，但一旦你成功了，你会感觉很棒!"
+     ],
+     "new": [
+      "My skateboard is really cool,and so are theirs.",
+      "我的滑板真的很酷，他们的也是。"
+     ]
+    },
+    {
+     "old": [
+      "Some tricks are difficult,but once you succeed,you feel great!",
+      "8.我喜欢滑板，因为它使我保持健康。"
+     ],
+     "new": [
+      "Some tricks are difficult,but once you succeed,you feel great!",
+      "有些技巧很难，但一旦你成功了，你会感觉很棒!"
+     ]
+    },
+    {
+     "old": [
+      "I like skateboarding because it keeps me fit.",
+      "9.其他球队都很棒，但我认为我们球队是最好的!"
+     ],
+     "new": [
+      "I like skateboarding because it keeps me fit.",
+      "我喜欢滑板，因为它使我保持健康。"
+     ]
+    },
+    {
+     "old": [
+      "The other teams are great,but I think ours is the best!",
+      "10.我们也经常锻炼，因为这使我们保持健康，帮助我们打得更好。"
+     ],
+     "new": [
+      "The other teams are great,but I think ours is the best!",
+      "其他球队都很棒，但我认为我们球队是最好的!"
+     ]
+    },
+    {
+     "old": [
+      "We also exercise a lot because it keeps us fit and helps us play better.",
+      "11.无论是在场上还是在场下，我们所有人都是好朋友。"
+     ],
+     "new": [
+      "We also exercise a lot because it keeps us fit and helps us play better.",
+      "我们也经常锻炼，因为这使我们保持健康，帮助我们打得更好。"
+     ]
+    },
+    {
+     "old": [
+      "All of us are good friends,both on and off the field.",
+      "12.我们作为一个团队通力协作，我们作为一个团队赢或输。"
+     ],
+     "new": [
+      "All of us are good friends,both on and off the field.",
+      "无论是在场上还是在场下，我们所有人都是好朋友。"
+     ]
+    },
+    {
+     "old": [
+      "We work as a team,and we win or lose as a team.",
+      "13.和朋友在水里游泳和玩耍很有趣。"
+     ],
+     "new": [
+      "We work as a team,and we win or lose as a team.",
+      "我们作为一个团队通力协作，我们作为一个团队赢或输。"
+     ]
+    },
+    {
+     "old": [
+      "It's fun to swim and play with my friends in the water.",
+      "14.我每周去游泳两三次。"
+     ],
+     "new": [
+      "It's fun to swim and play with my friends in the water.",
+      "和朋友在水里游泳和玩耍很有趣。"
+     ]
+    },
+    {
+     "old": [
+      "I go swimming two or three times a week.",
+      "15.游泳对我有好处，因为它使我保持健康。"
+     ],
+     "new": [
+      "I go swimming two or three times a week.",
+      "我每周去游泳两三次。"
+     ]
+    },
+    {
+     "old": [
+      "Swimming is good for me because it keeps me healthy.",
+      "16.我认为每个人都应该试试!"
+     ],
+     "new": [
+      "Swimming is good for me because it keeps me healthy.",
+      "游泳对我有好处，因为它使我保持健康。"
+     ]
+    },
+    {
+     "old": [
+      "I think everyone should try it!",
+      "17.你的球拍看起来使用过很多次。"
+     ],
+     "new": [
+      "I think everyone should try it!",
+      "我认为每个人都应该试试!"
+     ]
+    },
+    {
+     "old": [
+      "Your bat looks well-used.",
+      "18.我慢跑会一周三次，但是当下雨时反而我有时在家锻炼。"
+     ],
+     "new": [
+      "Your bat looks well-used.",
+      "你的球拍看起来使用过很多次。"
+     ]
+    },
+    {
+     "old": [
+      "I jog three times a week, but sometimes I exercise at home instead when it rains.",
+      "我们鼓励彼此去做一些技巧性地滑板运动。"
+     ],
+     "new": [
+      "I jog three times a week, but sometimes I exercise at home instead when it rains.",
+      "我慢跑会一周三次，但是当下雨时反而我有时在家锻炼。"
+     ]
+    },
+    {
+     "old": [
+      "app 去锻炼",
+      "我最喜欢的保持健康的方式是用健身"
+     ],
+     "new": [
+      "My favourite way of keeping fit is to use an exercise app to work out.",
+      "我最喜欢的保持健康的方式是用健身app去锻炼。"
+     ],
+     "kind": "sentence",
+     "example": [
+      "I use my fitness app to exercise every day.",
+      "",
+      ""
+     ]
+    }
+   ],
+   "add": [
+    {
+     "after": "I jog three times a week, but sometimes I exercise at home instead when it rains.",
+     "en": "We encourage one another to do tricks.",
+     "zh": "我们鼓励彼此去做一些技巧性地滑板运动。",
+     "kind": "sentence"
+    }
+   ],
+   "delete": [
+    [
+     "Yes,that's mine.Thank you.",
+     "4.“这是谁的羽毛球拍?”“我想它是韩林的。”"
+    ]
+   ]
+  },
+  "Unit 6 Eat Well 单元核心知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "waiter",
+      "男）服务员"
+     ],
+     "new": [
+      "waiter",
+      "（男）服务员"
+     ]
+    },
+    {
+     "old": [
+      "taste",
+      "有……味道；尝味道"
+     ],
+     "new": [
+      "taste",
+      "有……味道；尝；味道"
+     ]
+    },
+    {
+     "old": [
+      "fat",
+      "脂肪肥胖的"
+     ],
+     "new": [
+      "fat",
+      "脂肪；肥胖的"
+     ]
+    },
+    {
+     "old": [
+      "enough",
+      "足够的；充足的足够地；充分地足够；充分"
+     ],
+     "new": [
+      "enough",
+      "足够的；充足的；足够地；充分地；足够；充分"
+     ]
+    },
+    {
+     "old": [
+      "America",
+      "国；美洲"
+     ],
+     "new": [
+      "America",
+      "美国；美洲"
+     ]
+    },
+    {
+     "old": [
+      "Why don’t you..?",
+      "你为什么不..？"
+     ],
+     "new": [
+      "Why don’t you..?",
+      "你为什么不……？"
+     ]
+    },
+    {
+     "old": [
+      "What would you like to order?—What about Gongbao chicken?",
+      "1.“您想点什么菜?”“宫保鸡丁怎么样?”"
+     ],
+     "new": [
+      "What would you like to order?—What about Gongbao chicken?",
+      "“您想点什么菜?”“宫保鸡丁怎么样?”"
+     ]
+    },
+    {
+     "old": [
+      "How about a chicken and cabbage salad? —That sounds good.",
+      "2.“来一份鸡肉卷心菜沙拉怎么样?”“听起来不错。”"
+     ],
+     "new": [
+      "How about a chicken and cabbage salad? —That sounds good.",
+      "“来一份鸡肉卷心菜沙拉怎么样?”“听起来不错。”"
+     ]
+    },
+    {
+     "old": [
+      "What do you usually have for breakfast? —I usually have some bread and milk.",
+      "3.“你早餐通常吃什么?”“我通常吃一些面包和喝牛奶。”"
+     ],
+     "new": [
+      "What do you usually have for breakfast? —I usually have some bread and milk.",
+      "“你早餐通常吃什么?”“我通常吃一些面包和喝牛奶。”"
+     ]
+    },
+    {
+     "old": [
+      "Which would you like with your meal,rice or noodles?—Noodles,please!",
+      "4.“您用餐时想要米饭还是面条?”“请给我面条!”"
+     ],
+     "new": [
+      "Which would you like with your meal,rice or noodles?—Noodles,please!",
+      "“您用餐时想要米饭还是面条?”“请给我面条!”"
+     ]
+    },
+    {
+     "old": [
+      "Would you like juice or coffee? —No,thanks.I'd like a cup of tea.",
+      "5.“你想要果汁还是咖啡?”“不用了，谢谢。我想喝杯茶。”"
+     ],
+     "new": [
+      "Would you like juice or coffee? —No,thanks.I'd like a cup of tea.",
+      "“你想要果汁还是咖啡?”“不用了，谢谢。我想喝杯茶。”"
+     ]
+    },
+    {
+     "old": [
+      "Healthy eating is important for a healthy body and mind.",
+      "6.健康饮食对身心健康很重要。"
+     ],
+     "new": [
+      "Healthy eating is important for a healthy body and mind.",
+      "健康饮食对身心健康很重要。"
+     ]
+    },
+    {
+     "old": [
+      "Both what we eat and how we eat are important!",
+      "7.我们吃什么和怎么吃都很重要!"
+     ],
+     "new": [
+      "Both what we eat and how we eat are important!",
+      "我们吃什么和怎么吃都很重要!"
+     ]
+    },
+    {
+     "old": [
+      "Eating three meals a day is important.",
+      "9.一日三餐很重要。"
+     ],
+     "new": [
+      "Eating three meals a day is important.",
+      "一日三餐很重要。"
+     ]
+    },
+    {
+     "old": [
+      "It is easy to feel sleepy and find it hard to focus on our work or studies if we don't eat breakfast.",
+      "10.如果我们不吃早餐，我们会很容易感到困倦，很难集中精力工作或学习。"
+     ],
+     "new": [
+      "It is easy to feel sleepy and find it hard to focus on our work or studies if we don't eat breakfast.",
+      "如果我们不吃早餐，我们会很容易感到困倦，很难集中精力工作或学习。"
+     ]
+    },
+    {
+     "old": [
+      "After all,an apple a day keeps the doctor away.",
+      "12.毕竟，一天一苹果，医生远离我。"
+     ],
+     "new": [
+      "After all,an apple a day keeps the doctor away.",
+      "毕竟，一天一苹果，医生远离我。"
+     ]
+    },
+    {
+     "old": [
+      "Remember:You are what you eat.",
+      "13.记住：人如其食。"
+     ],
+     "new": [
+      "Remember:You are what you eat.",
+      "记住：人如其食。"
+     ]
+    },
+    {
+     "old": [
+      "Healthy eating means eating healthy food and having good eating habits.",
+      "14.健康饮食意味着吃健康的食物和有良好的饮食习惯。"
+     ],
+     "new": [
+      "Healthy eating means eating healthy food and having good eating habits.",
+      "健康饮食意味着吃健康的食物和有良好的饮食习惯。"
+     ]
+    }
+   ]
+  },
+  "Unit 7 Go Shopping 单元核心知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "how about ……",
+      "怎么样（提出建议）"
+     ],
+     "new": [
+      "how about ……",
+      "……怎么样（提出建议）"
+     ]
+    },
+    {
+     "old": [
+      "It is 60 yua 60",
+      "元。"
+     ],
+     "new": [
+      "It is 60 yuan.",
+      "60元。"
+     ],
+     "kind": "sentence",
+     "example": [
+      "This soft toy bear It is 60 yua 60.",
+      "",
+      ""
+     ]
+    },
+    {
+     "old": [
+      "Small Large size, please.",
+      "请给我小号/中号/大号。"
+     ],
+     "new": [
+      "Small / Medium / Large size, please.",
+      "请给我小号/中号/大号。"
+     ]
+    }
+   ]
+  },
+  "Unit+1+A+Day+in+the+Life（知识清单）(答案版）": {
+   "update": [
+    {
+     "old": [
+      "shower",
+      "淋浴;淋浴器洗淋浴"
+     ],
+     "new": [
+      "shower",
+      "淋浴；淋浴器；洗淋浴"
+     ]
+    },
+    {
+     "old": [
+      "brush",
+      "用刷子)刷刷子;画笔"
+     ],
+     "new": [
+      "brush",
+      "(用刷子)刷；刷子；画笔"
+     ]
+    },
+    {
+     "old": [
+      "tooth",
+      "牙齿复数形式：teeth"
+     ],
+     "new": [
+      "tooth",
+      "牙齿"
+     ]
+    },
+    {
+     "old": [
+      "rise",
+      "起床;升起;增长增加;增强"
+     ],
+     "new": [
+      "rise",
+      "起床;升起;增长;增加;增强"
+     ]
+    },
+    {
+     "old": [
+      "while",
+      "一段时间;一会儿在....期间;当......的时候"
+     ],
+     "new": [
+      "while",
+      "一段时间;一会儿;在……期间;当……的时候"
+     ]
+    },
+    {
+     "old": [
+      "break",
+      "休息;间断(使)破碎;损坏"
+     ],
+     "new": [
+      "break",
+      "休息;间断;(使)破碎;损坏"
+     ]
+    },
+    {
+     "old": [
+      "Finnish",
+      "芬兰语芬兰的;芬兰人的;芬兰语的"
+     ],
+     "new": [
+      "Finnish",
+      "芬兰语;芬兰的;芬兰人的;芬兰语的"
+     ]
+    },
+    {
+     "old": [
+      "outside",
+      "在外面外面的在.....外面"
+     ],
+     "new": [
+      "outside",
+      "在外面；外面的；在……外面"
+     ]
+    },
+    {
+     "old": [
+      "prepare",
+      "把......预备好;准备"
+     ],
+     "new": [
+      "prepare",
+      "把……预备好;准备"
+     ]
+    },
+    {
+     "old": [
+      "make use of",
+      "使用……；利用……2.takeashower淋浴"
+     ],
+     "new": [
+      "make use of",
+      "使用……；利用……"
+     ]
+    },
+    {
+     "old": [
+      "get dressed",
+      "穿衣服4.brushteeth刷牙"
+     ],
+     "new": [
+      "get dressed",
+      "穿衣服"
+     ]
+    },
+    {
+     "old": [
+      "have/eat breakfast",
+      "吃早饭6.dosomereading做一些阅读"
+     ],
+     "new": [
+      "have/eat breakfast",
+      "吃早饭"
+     ]
+    },
+    {
+     "old": [
+      "on duty",
+      "值班8.getup起床；站"
+     ],
+     "new": [
+      "on duty",
+      "值班"
+     ]
+    },
+    {
+     "old": [
+      "go to school",
+      "去上学10.gohome回家"
+     ],
+     "new": [
+      "go to school",
+      "去上学"
+     ]
+    },
+    {
+     "old": [
+      "play basketball",
+      "打篮球12.dohomework做作业"
+     ],
+     "new": [
+      "play basketball",
+      "打篮球"
+     ]
+    },
+    {
+     "old": [
+      "go to bed",
+      "上床睡觉14.stayatschool待在学校"
+     ],
+     "new": [
+      "go to bed",
+      "上床睡觉"
+     ]
+    },
+    {
+     "old": [
+      "play sport",
+      "做运动16.haveclass上课"
+     ],
+     "new": [
+      "play sport",
+      "做运动"
+     ]
+    },
+    {
+     "old": [
+      "music club",
+      "音乐俱乐部18.afterdinner晚饭之后"
+     ],
+     "new": [
+      "music club",
+      "音乐俱乐部"
+     ]
+    },
+    {
+     "old": [
+      "before breakfast",
+      "早饭之前20.atweekends在周末"
+     ],
+     "new": [
+      "before breakfast",
+      "早饭之前"
+     ]
+    },
+    {
+     "old": [
+      "watch a film",
+      "看电影23.forawhile一会儿"
+     ],
+     "new": [
+      "watch a film",
+      "看电影"
+     ]
+    },
+    {
+     "old": [
+      "get home",
+      "到家29.talkwith与……说话"
+     ],
+     "new": [
+      "get home",
+      "到家"
+     ]
+    },
+    {
+     "old": [
+      "in a small village",
+      "在一个小村庄31.inthefield在田野里"
+     ],
+     "new": [
+      "in a small village",
+      "在一个小村庄"
+     ]
+    },
+    {
+     "old": [
+      "a 10-minute walk 10",
+      "分钟的步行路程"
+     ],
+     "new": [
+      "a 10-minute walk",
+      "10分钟的步行路程"
+     ]
+    },
+    {
+     "old": [
+      "be from",
+      "来自36.partoftheworld世界的一部分"
+     ],
+     "new": [
+      "be from",
+      "来自"
+     ]
+    },
+    {
+     "old": [
+      "look at",
+      "看38.knowabouthim了解他"
+     ],
+     "new": [
+      "look at",
+      "看"
+     ]
+    },
+    {
+     "old": [
+      "police officer",
+      "警官40.getoffwork下班"
+     ],
+     "new": [
+      "police officer",
+      "警官"
+     ]
+    },
+    {
+     "old": [
+      "How can you make good use of your time?",
+      "典型句型"
+     ],
+     "new": [
+      "How can you make good use of your time?",
+      "你怎样才能充分利用你的时间呢？"
+     ]
+    }
+   ],
+   "add": [
+    {
+     "after": "make use of",
+     "en": "take a shower",
+     "zh": "淋浴",
+     "kind": "phrase",
+     "example": [
+      "I take a shower every evening.",
+      "我每天晚上淋浴。"
+     ]
+    },
+    {
+     "after": "get dressed",
+     "en": "brush teeth",
+     "zh": "刷牙",
+     "kind": "phrase",
+     "example": [
+      "I brush teeth after breakfast.",
+      "我早饭后刷牙。"
+     ]
+    },
+    {
+     "after": "have/eat breakfast",
+     "en": "do some reading",
+     "zh": "做一些阅读",
+     "kind": "phrase",
+     "example": [
+      "I do some reading before bed.",
+      "我睡前做一些阅读。"
+     ]
+    },
+    {
+     "after": "on duty",
+     "en": "get up",
+     "zh": "起床；站",
+     "kind": "phrase",
+     "example": [
+      "I get up at seven every day.",
+      "我每天七点起床。"
+     ]
+    },
+    {
+     "after": "go to school",
+     "en": "go home",
+     "zh": "回家",
+     "kind": "phrase",
+     "example": [
+      "We go home after school.",
+      "我们放学后回家。"
+     ]
+    },
+    {
+     "after": "play basketball",
+     "en": "do homework",
+     "zh": "做作业",
+     "kind": "phrase",
+     "example": [
+      "I do homework in my room.",
+      "我在房间里做作业。"
+     ]
+    },
+    {
+     "after": "go to bed",
+     "en": "stay at school",
+     "zh": "待在学校",
+     "kind": "phrase",
+     "example": [
+      "We stay at school for lunch.",
+      "我们待在学校吃午饭。"
+     ]
+    },
+    {
+     "after": "play sport",
+     "en": "have class",
+     "zh": "上课",
+     "kind": "phrase",
+     "example": [
+      "We have class in the morning.",
+      "我们上午上课。"
+     ]
+    },
+    {
+     "after": "music club",
+     "en": "after dinner",
+     "zh": "晚饭之后",
+     "kind": "phrase",
+     "example": [
+      "We take a walk after dinner.",
+      "晚饭之后我们去散步。"
+     ]
+    },
+    {
+     "after": "before breakfast",
+     "en": "at weekends",
+     "zh": "在周末",
+     "kind": "phrase",
+     "example": [
+      "I play football at weekends.",
+      "我在周末踢足球。"
+     ]
+    },
+    {
+     "after": "watch a film",
+     "en": "for a while",
+     "zh": "一会儿",
+     "kind": "phrase",
+     "example": [
+      "Let us rest for a while.",
+      "让我们休息一会儿。"
+     ]
+    },
+    {
+     "after": "get home",
+     "en": "talk with",
+     "zh": "与……说话",
+     "kind": "phrase",
+     "example": [
+      "I talk with my friends after class.",
+      "课后我和朋友说话。"
+     ]
+    },
+    {
+     "after": "in a small village",
+     "en": "in the field",
+     "zh": "在田野里",
+     "kind": "phrase",
+     "example": [
+      "The farmers work in the field.",
+      "农民们在田野里干活。"
+     ]
+    },
+    {
+     "after": "be from",
+     "en": "part of the world",
+     "zh": "世界的一部分",
+     "kind": "phrase",
+     "example": [
+      "China is a part of the world.",
+      "中国是世界的一部分。"
+     ]
+    },
+    {
+     "after": "look at",
+     "en": "know about him",
+     "zh": "了解他",
+     "kind": "phrase",
+     "example": [
+      "I know about him from my teacher.",
+      "我从老师那里了解他。"
+     ]
+    },
+    {
+     "after": "police officer",
+     "en": "get off work",
+     "zh": "下班",
+     "kind": "phrase",
+     "example": [
+      "My dad will get off work at six.",
+      "我爸爸六点下班。"
+     ]
+    }
+   ],
+   "delete": [
+    [
+     "brushes 复数形式：brushes",
+     "第三人称单数形式："
+    ]
+   ]
+  }
+ },
+ "7上": {
+  "Unit 1 Here and Now（学习任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "moment",
+      "某个时刻；片"
+     ],
+     "new": [
+      "moment",
+      "某个时刻；片刻；瞬间"
+     ]
+    },
+    {
+     "old": [
+      "race",
+      "比赛；竞赛；比赛；竞赛"
+     ],
+     "new": [
+      "race",
+      "比赛；竞赛"
+     ]
+    },
+    {
+     "old": [
+      "drop off",
+      "开车）把某人送"
+     ],
+     "new": [
+      "drop off",
+      "（开车）把某人送到某处"
+     ]
+    },
+    {
+     "old": [
+      "rush hour",
+      "上下班时的）交"
+     ],
+     "new": [
+      "rush hour",
+      "（上下班时的）交通高峰期"
+     ]
+    },
+    {
+     "old": [
+      "How’s life in Guangzhou? —We’re having a holiday here.",
+      "1.“广州的生活怎么样?”“我们这里正在放假。”"
+     ],
+     "new": [
+      "How’s life in Guangzhou? —We’re having a holiday here.",
+      "“广州的生活怎么样?”“我们这里正在放假。”"
+     ]
+    },
+    {
+     "old": [
+      "It’s great to hear your voice!",
+      "3.听到你的声音真好!"
+     ],
+     "new": [
+      "It’s great to hear your voice!",
+      "听到你的声音真好!"
+     ]
+    },
+    {
+     "old": [
+      "I’m happy you’re feeling better!",
+      "4.我很高兴你现在感觉好多了!"
+     ],
+     "new": [
+      "I’m happy you’re feeling better!",
+      "我很高兴你现在感觉好多了!"
+     ]
+    },
+    {
+     "old": [
+      "Are you having fun in China?",
+      "5.你在中国玩得开心吗?"
+     ],
+     "new": [
+      "Are you having fun in China?",
+      "你在中国玩得开心吗?"
+     ]
+    },
+    {
+     "old": [
+      "Hao Yi and I are making zongzi and watching dragon boat races on T",
+      "6.我和郝艺正在包粽子，看电视上的龙舟赛。"
+     ],
+     "new": [
+      "Hao Yi and I are making zongzi and watching dragon boat races on TV.",
+      "我和郝艺正在包粽子，看电视上的龙舟赛。"
+     ],
+     "kind": "sentence"
+    },
+    {
+     "old": [
+      "May I ask who’s calling?",
+      "7.请问是谁打来的?"
+     ],
+     "new": [
+      "May I ask who’s calling?",
+      "请问是谁打来的?"
+     ]
+    },
+    {
+     "old": [
+      "What is he doing at the moment? —He is watching a film.",
+      "8.“他此刻正在做什么?”“他正在看电影。”"
+     ],
+     "new": [
+      "What is he doing at the moment? —He is watching a film.",
+      "“他此刻正在做什么?”“他正在看电影。”"
+     ]
+    },
+    {
+     "old": [
+      "She is having an online class in her room.",
+      "9.她正在她的房间里上网课。"
+     ],
+     "new": [
+      "She is having an online class in her room.",
+      "她正在她的房间里上网课。"
+     ]
+    },
+    {
+     "old": [
+      "Lights are shining brightly across the city and colourful boats are moving slowly down the river.",
+      "10.城市里灯火通明，五颜六色的船只正缓缓顺流而下。"
+     ],
+     "new": [
+      "Lights are shining brightly across the city and colourful boats are moving slowly down the river.",
+      "城市里灯火通明，五颜六色的船只正缓缓顺流而下。"
+     ]
+    },
+    {
+     "old": [
+      "Many people are rushing to the subway.",
+      "11.许多人正赶往地铁。"
+     ],
+     "new": [
+      "Many people are rushing to the subway.",
+      "许多人正赶往地铁。"
+     ]
+    },
+    {
+     "old": [
+      "Bright yellow taxis are picking up and dropping off passengers.",
+      "12.明亮的黄色出租车正在接送乘客。"
+     ],
+     "new": [
+      "Bright yellow taxis are picking up and dropping off passengers.",
+      "明亮的黄色出租车正在接送乘客。"
+     ]
+    },
+    {
+     "old": [
+      "Others are drinking coffee and eating breakfast in coffee shops.",
+      "13.其他人正在咖啡馆里喝咖啡、吃早餐。"
+     ],
+     "new": [
+      "Others are drinking coffee and eating breakfast in coffee shops.",
+      "其他人正在咖啡馆里喝咖啡、吃早餐。"
+     ]
+    },
+    {
+     "old": [
+      "Our family are taking part in a boat tour right now.",
+      "14.我们全家现在正在参加一次游船之旅。"
+     ],
+     "new": [
+      "Our family are taking part in a boat tour right now.",
+      "我们全家现在正在参加一次游船之旅。"
+     ]
+    },
+    {
+     "old": [
+      "We’re shopping because I want to buy some gifts for my friends.",
+      "15.我们正在购物，因为我想给我的朋友们买一些礼物。"
+     ],
+     "new": [
+      "We’re shopping because I want to buy some gifts for my friends.",
+      "我们正在购物，因为我想给我的朋友们买一些礼物。"
+     ]
+    },
+    {
+     "old": [
+      "I’m driving to work today,but it’s taking a long time because it's rush hour.",
+      "16.我今天开车去上班，但因为是交通高峰期，所以花了很长时间。"
+     ],
+     "new": [
+      "I’m driving to work today,but it’s taking a long time because it's rush hour.",
+      "我今天开车去上班，但因为是交通高峰期，所以花了很长时间。"
+     ]
+    },
+    {
+     "old": [
+      "What are the boys doing? ---They look like they are having fu",
+      "这些男孩们正在做什么？---他们看起来玩得很开心。"
+     ],
+     "new": [
+      "What are the boys doing? ---They look like they are having fun.",
+      "这些男孩们正在做什么？---他们看起来玩得很开心。"
+     ]
+    },
+    {
+     "old": [
+      "I’m looking forward to seeing you soon!.",
+      "19.我期待不久见到你"
+     ],
+     "new": [
+      "I’m looking forward to seeing you soon!",
+      "我期待不久见到你"
+     ]
+    },
+    {
+     "old": [
+      "What time is it in Chongqing? ---It’s 8 p.m.",
+      "20.重庆现在是什么时间？---晚上八点。"
+     ],
+     "new": [
+      "What time is it in Chongqing? ---It’s 8 p.m.",
+      "重庆现在是什么时间？---晚上八点。"
+     ]
+    },
+    {
+     "old": [
+      "What is happening in different time zones around the world right now?",
+      "21.现在在全世界不同的时区正在发生什么呢？"
+     ],
+     "new": [
+      "What is happening in different time zones around the world right now?",
+      "现在在全世界不同的时区正在发生什么呢？"
+     ]
+    },
+    {
+     "old": [
+      "Some people are shopping for gifts, such as paintings and bags.",
+      "22.一些人正在市场里为买礼物购物，例如绘画和包。"
+     ],
+     "new": [
+      "Some people are shopping for gifts, such as paintings and bags.",
+      "一些人正在市场里为买礼物购物，例如绘画和包。"
+     ]
+    }
+   ]
+  },
+  "Unit 2 Rain or Shine（学习任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "mount",
+      "在现代英语里仅用于地名）山；山峰"
+     ],
+     "new": [
+      "mount",
+      "（在现代英语里仅用于地名）山；山峰"
+     ]
+    },
+    {
+     "old": [
+      "grey",
+      "灰色的（美式英语：gray/ɡreɪ/）"
+     ],
+     "new": [
+      "grey",
+      "灰色的（美式英语：gray）"
+     ]
+    },
+    {
+     "old": [
+      "What’s the weather like? —It’s warm and sunny.",
+      "1.—天气怎么样？—温暖且晴朗。"
+     ],
+     "new": [
+      "What’s the weather like? —It’s warm and sunny.",
+      "—天气怎么样？—温暖且晴朗。"
+     ]
+    },
+    {
+     "old": [
+      "What are you doing at the beach? —I’m sunbathing at the moment.",
+      "2.—你正在沙滩上做什么？—我现在在沐浴阳光。"
+     ],
+     "new": [
+      "What are you doing at the beach? —I’m sunbathing at the moment.",
+      "—你正在沙滩上做什么？—我现在在沐浴阳光。"
+     ]
+    },
+    {
+     "old": [
+      "It’s really cold! What’s your family doing? —We usually stay in when it snows. But now we’re building a snowman outside.",
+      "5.—太冷了！你的家人们在做什么？—当下雪时我们通常呆在家里。但是现在我们正在户外堆雪人。"
+     ],
+     "new": [
+      "It’s really cold! What’s your family doing? —We usually stay in when it snows. But now we’re building a snowman outside.",
+      "—太冷了！你的家人们在做什么？—当下雪时我们通常呆在家里。但是现在我们正在户外堆雪人。"
+     ]
+    },
+    {
+     "old": [
+      "It feels like a magical place. The trees and rocks look like a part of a painting.",
+      "6.它感觉像是一个有魔力的地方。树和岩石看起像画中的一部分。"
+     ],
+     "new": [
+      "It feels like a magical place. The trees and rocks look like a part of a painting.",
+      "它感觉像是一个有魔力的地方。树和岩石看起来像画中的一部分。"
+     ]
+    },
+    {
+     "old": [
+      "Climbing is hard, but we’re making good progress.",
+      "7.爬行很困难，但是我们取得了很大进展。"
+     ],
+     "new": [
+      "Climbing is hard, but we’re making good progress.",
+      "爬行很困难，但是我们取得了很大进展。"
+     ]
+    },
+    {
+     "old": [
+      "I don’t think my brother Peter is enjoying the experience very much, so I’m encouraging him.",
+      "8.我认为我弟弟皮特不是很喜欢这次经历，所以我正在鼓励他。"
+     ],
+     "new": [
+      "I don’t think my brother Peter is enjoying the experience very much, so I’m encouraging him.",
+      "我认为我弟弟皮特不是很喜欢这次经历，所以我正在鼓励他。"
+     ]
+    },
+    {
+     "old": [
+      "Everything looks grey, and you can’t see much because of the heavy fog.",
+      "9.一切看起来都是灰色的，因为大雾，你看不见太多。"
+     ],
+     "new": [
+      "Everything looks grey, and you can’t see much because of the heavy fog.",
+      "一切看起来都是灰色的，因为大雾，你看不见太多。"
+     ]
+    },
+    {
+     "old": [
+      "There are many other tourists at this rest area, but they don’t seem tired at all.",
+      "11.在休息区有一些其他的游客，但是他们似乎看起来一点也不累。反而他们有说有笑。"
+     ],
+     "new": [
+      "There are many other tourists at this rest area, but they don’t seem tired at all.",
+      "在休息区有一些其他的游客，但是他们似乎看起来一点也不累。反而他们有说有笑。"
+     ]
+    },
+    {
+     "old": [
+      "It is raining very hard. The rain is pouring dow The wind is blowing hard too. It is difficult for people to use their umbrella.",
+      "雨正在倾盆而下。风刮得也很大。对于人们来说打伞很困难。"
+     ],
+     "new": [
+      "It is raining very hard. The rain is pouring down. The wind is blowing hard too. It is difficult for people to use their umbrella.",
+      "雨正在倾盆而下。风刮得也很大。对于人们来说打伞很困难。"
+     ]
+    },
+    {
+     "old": [
+      "A man in the street looks angry. He is shouting and running after his hat.",
+      "13.大街上的一个男人看起来很生气。他正在大喊着追他的帽子。"
+     ],
+     "new": [
+      "A man in the street looks angry. He is shouting and running after his hat.",
+      "大街上的一个男人看起来很生气。他正在大喊着追他的帽子。"
+     ]
+    },
+    {
+     "old": [
+      "They’re hurrying towards the nearby buildings to hide from the rai It’s important to carry an umbrella or pack a raincoat today.",
+      "他们正在匆忙地跑向附近的建筑去躲雨。今天打伞或穿雨衣是重要的。"
+     ],
+     "new": [
+      "They’re hurrying towards the nearby buildings to hide from the rain. It’s important to carry an umbrella or pack a raincoat today.",
+      "他们正在匆忙地跑向附近的建筑去躲雨。今天打伞或穿雨衣是重要的。"
+     ]
+    },
+    {
+     "old": [
+      "Once the weather turns warm!",
+      "15.一旦天气转暖!"
+     ],
+     "new": [
+      "Once the weather turns warm!",
+      "一旦天气转暖!"
+     ]
+    },
+    {
+     "old": [
+      "Although the weather is bad,many people here are still in high spirits.",
+      "16.虽然天气不好，但这里的许多人仍然情绪高涨。"
+     ],
+     "new": [
+      "Although the weather is bad,many people here are still in high spirits.",
+      "虽然天气不好，但这里的许多人仍然情绪高涨。"
+     ]
+    },
+    {
+     "old": [
+      "I’m tired and hungry,but it feels good to be at the top!",
+      "17.我又累又饿，但站在山顶感觉很好!"
+     ],
+     "new": [
+      "I’m tired and hungry,but it feels good to be at the top!",
+      "我又累又饿，但站在山顶感觉很好!"
+     ]
+    }
+   ]
+  },
+  "Unit 4 Once upon a Time 单元核心知识（学习任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "bite",
+      "咬；咬伤（bit/bɪt/为过去式）"
+     ],
+     "new": [
+      "bite",
+      "咬；咬伤（bit为过去式）"
+     ]
+    },
+    {
+     "old": [
+      "promise",
+      "承诺；保证；承诺；诺言"
+     ],
+     "new": [
+      "promise",
+      "承诺；保证；诺言"
+     ]
+    },
+    {
+     "old": [
+      "artist",
+      "术家；艺术家"
+     ],
+     "new": [
+      "artist",
+      "美术家；艺术家"
+     ]
+    },
+    {
+     "old": [
+      "smile",
+      "微笑微笑；笑容"
+     ],
+     "new": [
+      "smile",
+      "微笑；笑容"
+     ]
+    },
+    {
+     "old": [
+      "purr",
+      "猫愉快时）发出呜呜声"
+     ],
+     "new": [
+      "purr",
+      "（猫愉快时）发出呜呜声"
+     ]
+    },
+    {
+     "old": [
+      "fisherman",
+      "渔夫（复数：fishermen)"
+     ],
+     "new": [
+      "fisherman",
+      "渔夫（复数：fishermen）"
+     ]
+    },
+    {
+     "old": [
+      "Two brothers came and lied to him.",
+      "1.两兄弟来了，对他撒了谎。"
+     ],
+     "new": [
+      "Two brothers came and lied to him.",
+      "两兄弟来了，对他撒了谎。"
+     ]
+    },
+    {
+     "old": [
+      "They pretended to make the clothes.",
+      "2.他们假装做衣服。"
+     ],
+     "new": [
+      "They pretended to make the clothes.",
+      "他们假装做衣服。"
+     ]
+    },
+    {
+     "old": [
+      "The mouse promised to help the lio",
+      "老鼠承诺去帮助狮子。"
+     ],
+     "new": [
+      "The mouse promised to help the lion.",
+      "老鼠承诺去帮助狮子。"
+     ],
+     "kind": "sentence"
+    },
+    {
+     "old": [
+      "No one wanted to look silly.",
+      "4.没有人想看起来很傻。"
+     ],
+     "new": [
+      "No one wanted to look silly.",
+      "没有人想看起来很傻。"
+     ]
+    },
+    {
+     "old": [
+      "The emperor decided to show everyone his new clothes.",
+      "5.皇帝决定向大家展示他的新衣。"
+     ],
+     "new": [
+      "The emperor decided to show everyone his new clothes.",
+      "皇帝决定向大家展示他的新衣。"
+     ]
+    },
+    {
+     "old": [
+      "The emperor has no clothes on!",
+      "6.皇帝没穿衣服!"
+     ],
+     "new": [
+      "The emperor has no clothes on!",
+      "皇帝没穿衣服!"
+     ]
+    },
+    {
+     "old": [
+      "Did you read Little Women for English class?",
+      "7.你在英语课上读过《小妇人》吗?"
+     ],
+     "new": [
+      "Did you read Little Women for English class?",
+      "你在英语课上读过《小妇人》吗?"
+     ]
+    },
+    {
+     "old": [
+      "How did the mouse help the lion? —It bit through the net,and the lion got out.",
+      "8.“老鼠是怎么帮助狮子的?”“它咬破了网，狮子跑了出来。”"
+     ],
+     "new": [
+      "How did the mouse help the lion? —It bit through the net,and the lion got out.",
+      "“老鼠是怎么帮助狮子的?”“它咬破了网，狮子跑了出来。”"
+     ]
+    },
+    {
+     "old": [
+      "Once upon a time, a king asked an artist to paint him a horse.",
+      "9.从前，一位国王请一位画家给他画一匹马。"
+     ],
+     "new": [
+      "Once upon a time, a king asked an artist to paint him a horse.",
+      "从前，一位国王请一位画家给他画一匹马。"
+     ]
+    },
+    {
+     "old": [
+      "Why did you make me wait so long?",
+      "10.你为什么让我等这么久?"
+     ],
+     "new": [
+      "Why did you make me wait so long?",
+      "你为什么让我等这么久?"
+     ]
+    },
+    {
+     "old": [
+      "But the other ducklings still laughed at him and told him to go away.",
+      "11.但其他小鸭子仍然嘲笑他，让他走开。"
+     ],
+     "new": [
+      "But the other ducklings still laughed at him and told him to go away.",
+      "但其他小鸭子仍然嘲笑他，让他走开。"
+     ]
+    },
+    {
+     "old": [
+      "There,he saw three beautiful swans with long necks and white feathers.",
+      "12.在那里，他看见了三只长着长脖子和白色羽毛的美丽天鹅。"
+     ],
+     "new": [
+      "There,he saw three beautiful swans with long necks and white feathers.",
+      "在那里，他看见了三只长着长脖子和白色羽毛的美丽天鹅。"
+     ]
+    },
+    {
+     "old": [
+      "The duckling looked down, and to his surprise,he saw that he was a beautiful white swan too!",
+      "13.小鸭低头一看，惊讶地发现自己也是一只美丽的白天鹅!"
+     ],
+     "new": [
+      "The duckling looked down, and to his surprise,he saw that he was a beautiful white swan too!",
+      "小鸭低头一看，惊讶地发现自己也是一只美丽的白天鹅!"
+     ]
+    },
+    {
+     "old": [
+      "If someone set me free,I would make them rich and powerful.",
+      "14.如果有人放了我，我会让他们变得富有和强大。"
+     ],
+     "new": [
+      "If someone set me free,I would make them rich and powerful.",
+      "如果有人放了我，我会让他们变得富有和强大。"
+     ]
+    },
+    {
+     "old": [
+      "Would the fisherman succeed in saving himself ?",
+      "15.渔夫能成功自救吗?"
+     ],
+     "new": [
+      "Would the fisherman succeed in saving himself ?",
+      "渔夫能成功自救吗?"
+     ]
+    },
+    {
+     "old": [
+      "We can make a lot of money by lying to the emperor.",
+      "16.我们可以通过欺骗皇帝去赚钱。"
+     ],
+     "new": [
+      "We can make a lot of money by lying to the emperor.",
+      "我们可以通过欺骗皇帝去赚钱。"
+     ]
+    },
+    {
+     "old": [
+      "It took me months to learn how to paint a horse well.",
+      "17.我花费了几个月的时间去学习如何画好一只马。"
+     ],
+     "new": [
+      "It took me months to learn how to paint a horse well.",
+      "我花费了几个月的时间去学习如何画好一只马。"
+     ]
+    },
+    {
+     "old": [
+      "The king waited for a few months before he grew angry.",
+      "18.国王等了几个月就生气了。"
+     ],
+     "new": [
+      "The king waited for a few months before he grew angry.",
+      "国王等了几个月就生气了。"
+     ]
+    },
+    {
+     "old": [
+      "He doesn’t look like us! What an ugly duckling!",
+      "19.他看起来和我们不像！多么丑陋的小鸭子啊！"
+     ],
+     "new": [
+      "He doesn’t look like us! What an ugly duckling!",
+      "他看起来和我们不像！多么丑陋的小鸭子啊！"
+     ]
+    },
+    {
+     "old": [
+      "It made the poor duckling very sad, so he decided to search for a new home.",
+      "20.这使得小丑鸭非常伤心，所以他决定去寻找新的家。"
+     ],
+     "new": [
+      "It made the poor duckling very sad, so he decided to search for a new home.",
+      "这使得小丑鸭非常伤心，所以他决定去寻找新的家。"
+     ]
+    }
+   ]
+  },
+  "Unit 5 Happy Holiday 单元必背知识（学习任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "camp",
+      "度假营；营地露营；宿营"
+     ],
+     "new": [
+      "camp",
+      "度假营；营地；露营；宿营"
+     ]
+    },
+    {
+     "old": [
+      "ready",
+      "准备好的；现成的已做完；已完成"
+     ],
+     "new": [
+      "ready",
+      "准备好的；现成的；已做完；已完成"
+     ]
+    },
+    {
+     "old": [
+      "somewhere",
+      "在某处；到某个地方某处；某个地方"
+     ],
+     "new": [
+      "somewhere",
+      "在某处；到某个地方；某处；某个地方"
+     ]
+    },
+    {
+     "old": [
+      "square",
+      "广场；正方形正方形的；平方的"
+     ],
+     "new": [
+      "square",
+      "广场；正方形；正方形的；平方的"
+     ]
+    },
+    {
+     "old": [
+      "fight",
+      "战斗；搏斗；斗争(fought)打仗；打架"
+     ],
+     "new": [
+      "fight",
+      "战斗；搏斗；斗争；(fought)打仗；打架"
+     ]
+    },
+    {
+     "old": [
+      "guide",
+      "导游；指南；手册给某人领路；指导"
+     ],
+     "new": [
+      "guide",
+      "导游；指南；手册；给某人领路；指导"
+     ]
+    },
+    {
+     "old": [
+      "budget",
+      "预算把……编入预算；精打细算"
+     ],
+     "new": [
+      "budget",
+      "预算；把……编入预算；精打细算"
+     ]
+    }
+   ]
+  },
+  "Unit+3+A+Day+to+Remember（学习任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "record",
+      "记录；/rɪˈkɔːd/记录"
+     ],
+     "new": [
+      "record",
+      "记录"
+     ]
+    },
+    {
+     "old": [
+      "teach",
+      "教（taught/tɔːt/）"
+     ],
+     "new": [
+      "teach",
+      "教（taught）"
+     ]
+    },
+    {
+     "old": [
+      "leaf",
+      "叶；叶子（复数：leaves/liːvz/）"
+     ],
+     "new": [
+      "leaf",
+      "叶；叶子（复数：leaves）"
+     ]
+    },
+    {
+     "old": [
+      "entry",
+      "日记的）一则；入口"
+     ],
+     "new": [
+      "entry",
+      "（日记的）一则；入口"
+     ]
+    },
+    {
+     "old": [
+      "make sth+",
+      "使得…变得"
+     ],
+     "new": [
+      "make sth ...",
+      "使得…变得"
+     ]
+    },
+    {
+     "old": [
+      "turn…into",
+      "把..变成"
+     ],
+     "new": [
+      "turn…into",
+      "把……变成"
+     ]
+    },
+    {
+     "old": [
+      "one of+",
+      "复数"
+     ],
+     "new": [
+      "one of ...",
+      "……之一"
+     ]
+    },
+    {
+     "old": [
+      "seem+",
+      "似乎很…"
+     ],
+     "new": [
+      "seem ...",
+      "似乎很…"
+     ],
+     "kind": "phrase",
+     "ipa": "",
+     "ipa_old": [
+      "",
+      "/siːm/"
+     ]
+    },
+    {
+     "old": [
+      "Did you see anything interesting at the science museum yesterday?",
+      "1.昨天你在科学博物馆看到有趣的东西了吗？"
+     ],
+     "new": [
+      "Did you see anything interesting at the science museum yesterday?",
+      "昨天你在科学博物馆看到有趣的东西了吗？"
+     ]
+    },
+    {
+     "old": [
+      "Did Tang Fei give the tourists the right directions last weekend? No, he didn’t. He felt bad about that.",
+      "2.腾飞上周给游客指引方向了吗？---没有。他感觉不太舒服。"
+     ],
+     "new": [
+      "Did Teng Fei give the tourists the right directions last weekend? No, he didn’t. He felt bad about that.",
+      "腾飞上周给游客指引方向了吗？---没有。他感觉不太舒服。"
+     ]
+    },
+    {
+     "old": [
+      "Did you go on school trip a week ago? Yes, we did. We went to a wastewater plant.",
+      "3.你们一周前去学校旅行了吗？---我们去了。我们去了废水工厂。"
+     ],
+     "new": [
+      "Did you go on a school trip a week ago? Yes, we did. We went to a wastewater plant.",
+      "你们一周前去学校旅行了吗？---我们去了。我们去了废水工厂。"
+     ]
+    },
+    {
+     "old": [
+      "How was your school trip to the wastewater plant? It was really interesting!",
+      "4.“你们去污水处理厂的学校旅行怎么样?”“它真的很有趣!”"
+     ],
+     "new": [
+      "How was your school trip to the wastewater plant? It was really interesting!",
+      "“你们去污水处理厂的学校旅行怎么样?”“它真的很有趣!”"
+     ]
+    },
+    {
+     "old": [
+      "We saw the plant make dirty water clean agai .",
+      "5.我们看到工厂把脏水又弄干净了。"
+     ],
+     "new": [
+      "We saw the plant make dirty water clean again.",
+      "我们看到工厂把脏水又弄干净了。"
+     ]
+    },
+    {
+     "old": [
+      "It was terrible. I got the wrong bus. I left my book on the bus too.",
+      "6.很糟糕。我乘错了公交车。我也把书落在了公交车上。"
+     ],
+     "new": [
+      "It was terrible. I got the wrong bus. I left my book on the bus too.",
+      "很糟糕。我乘错了公交车。我也把书落在了公交车上。"
+     ]
+    },
+    {
+     "old": [
+      "Ms Li met one of friends on the street last Wednesday.",
+      "7.上周三李女士在大街上遇见了她的朋友中的一个。"
+     ],
+     "new": [
+      "Ms Li met one of her friends on the street last Wednesday.",
+      "上周三李女士在大街上遇见了她的朋友中的一个。"
+     ]
+    },
+    {
+     "old": [
+      "These things are usually too small to see.",
+      "9.通常这些东西太小，看不见。"
+     ],
+     "new": [
+      "These things are usually too small to see.",
+      "通常这些东西太小，看不见。"
+     ]
+    },
+    {
+     "old": [
+      "It takes a few more steps after that before the water becomes clean agai",
+      "10.再经过几步，水就会再次变干净。"
+     ],
+     "new": [
+      "It takes a few more steps after that before the water becomes clean again.",
+      "再经过几步，水就会再次变干净。"
+     ],
+     "kind": "sentence"
+    },
+    {
+     "old": [
+      "It was a day to remember,and it made me want to work hard for a better future too.",
+      "12.这是一个值得铭记的日子，它也让我想为更美好的未来而努力奋斗。"
+     ],
+     "new": [
+      "It was a day to remember,and it made me want to work hard for a better future too.",
+      "这是一个值得铭记的日子，它也让我想为更美好的未来而努力奋斗。"
+     ]
+    },
+    {
+     "old": [
+      "The farmer told us about how these fruits and vegetables go from the fields to our tables.",
+      "13.这位农民告诉我们这些水果和蔬菜是如何从田里运到我们的餐桌上的。"
+     ],
+     "new": [
+      "The farmer told us about how these fruits and vegetables go from the fields to our tables.",
+      "这位农民告诉我们这些水果和蔬菜是如何从田里运到我们的餐桌上的。"
+     ]
+    },
+    {
+     "old": [
+      "The work seemed easy,but it took time to get it right.",
+      "14.这项工作似乎很容易，但它需要花费时间才能做好。"
+     ],
+     "new": [
+      "The work seemed easy,but it took time to get it right.",
+      "这项工作似乎很容易，但它需要花费时间才能做好。"
+     ]
+    },
+    {
+     "old": [
+      "It was tiring,but I enjoyed working with my hands.",
+      "17.这很累，但我喜欢用手工作。"
+     ],
+     "new": [
+      "It was tiring,but I enjoyed working with my hands.",
+      "这很累，但我喜欢用手工作。"
+     ]
+    },
+    {
+     "old": [
+      "It made me think of the saying:\"Every grain comes from hard work.”",
+      "18.这让我想起了一句谚语：“粒粒皆辛苦。”"
+     ],
+     "new": [
+      "It made me think of the saying:\"Every grain comes from hard work.”",
+      "这让我想起了一句谚语：“粒粒皆辛苦。”"
+     ]
+    },
+    {
+     "old": [
+      "They certainly taste better when you work for them!",
+      "19.当你为它们劳作的时候，它们尝起来肯定会更好!"
+     ],
+     "new": [
+      "They certainly taste better when you work for them!",
+      "当你为它们劳作的时候，它们尝起来肯定会更好!"
+     ]
+    }
+   ]
+  },
+  "Unit+6+Home+Sweet+Home+单词短语句型语法（教材考点精练）（原卷版）": {
+   "update": [
+    {
+     "old": [
+      "plan",
+      "策划；打算计划→方案"
+     ],
+     "new": [
+      "plan",
+      "策划；打算；计划；方案"
+     ]
+    },
+    {
+     "old": [
+      "hunt",
+      "搜寻;狩猎搜寻;打猎"
+     ],
+     "new": [
+      "hunt",
+      "搜寻;狩猎;打猎"
+     ]
+    },
+    {
+     "old": [
+      "joke",
+      "笑话开玩笑"
+     ],
+     "new": [
+      "joke",
+      "笑话；开玩笑"
+     ]
+    }
+   ]
+  },
+  "Unit7 Avoid Danger, Keep Safe 远离危险，保持安全（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "iron",
+      "铁器；熨斗用（熨斗）熨；烫平"
+     ],
+     "new": [
+      "iron",
+      "铁器；熨斗；用（熨斗）熨；烫平"
+     ]
+    },
+    {
+     "old": [
+      "hurt",
+      "使）疼痛；受伤"
+     ],
+     "new": [
+      "hurt",
+      "（使）疼痛；受伤"
+     ]
+    },
+    {
+     "old": [
+      "judge",
+      "判断；审判法官；裁判员"
+     ],
+     "new": [
+      "judge",
+      "判断；审判；法官；裁判员"
+     ]
+    },
+    {
+     "old": [
+      "outlet",
+      "电源）插座"
+     ],
+     "new": [
+      "outlet",
+      "（电源）插座"
+     ]
+    },
+    {
+     "old": [
+      "stick",
+      "刺；戳棍；手杖"
+     ],
+     "new": [
+      "stick",
+      "刺；戳；棍；手杖"
+     ]
+    },
+    {
+     "old": [
+      "push",
+      "推；鼓励推动；促使"
+     ],
+     "new": [
+      "push",
+      "推；鼓励；推动；促使（达到某程度或状态）"
+     ]
+    },
+    {
+     "old": [
+      "seriously",
+      "非常；严重地"
+     ],
+     "new": [
+      "seriously",
+      "非常；严重地；严肃地"
+     ]
+    },
+    {
+     "old": [
+      "get shocked",
+      "汉语"
+     ],
+     "new": [
+      "get shocked",
+      "遭受电击"
+     ]
+    },
+    {
+     "old": [
+      "on fire",
+      "遭受电击"
+     ],
+     "new": [
+      "on fire",
+      "着火"
+     ]
+    },
+    {
+     "old": [
+      "be hurt",
+      "着火"
+     ],
+     "new": [
+      "be hurt",
+      "受伤"
+     ]
+    },
+    {
+     "old": [
+      "turn off",
+      "受伤"
+     ],
+     "new": [
+      "turn off",
+      "关掉"
+     ]
+    },
+    {
+     "old": [
+      "fall off",
+      "关掉"
+     ],
+     "new": [
+      "fall off",
+      "跌落；从……掉下来"
+     ]
+    },
+    {
+     "old": [
+      "keep safe",
+      "跌落从---掉下来"
+     ],
+     "new": [
+      "keep safe",
+      "保证安全"
+     ]
+    },
+    {
+     "old": [
+      "talk to sb on the phone",
+      "保证安全"
+     ],
+     "new": [
+      "talk to sb on the phone",
+      "和某人打电话"
+     ]
+    },
+    {
+     "old": [
+      "remember to do sth.",
+      "在打电话"
+     ],
+     "new": [
+      "remember to do sth.",
+      "记得做某事"
+     ]
+    },
+    {
+     "old": [
+      "be afraid of sth",
+      "记得做某事"
+     ],
+     "new": [
+      "be afraid of sth",
+      "害怕某事"
+     ]
+    },
+    {
+     "old": [
+      "make sure",
+      "害怕（做）"
+     ],
+     "new": [
+      "make sure",
+      "确保，保证"
+     ]
+    },
+    {
+     "old": [
+      "make sure to do sth.",
+      "确保，保证"
+     ],
+     "new": [
+      "make sure to do sth.",
+      "确保做某事"
+     ]
+    },
+    {
+     "old": [
+      "stay away from",
+      "确保做某事"
+     ],
+     "new": [
+      "stay away from",
+      "远离"
+     ]
+    },
+    {
+     "old": [
+      "ose one’s balance",
+      "远离"
+     ],
+     "new": [
+      "lose one’s balance",
+      "失去平衡"
+     ]
+    },
+    {
+     "old": [
+      "fall forward",
+      "失去平衡"
+     ],
+     "new": [
+      "fall forward",
+      "向前摔倒"
+     ]
+    },
+    {
+     "old": [
+      "catch one’s breath",
+      "向前摔倒"
+     ],
+     "new": [
+      "catch one’s breath",
+      "缓口气；喘过气"
+     ]
+    },
+    {
+     "old": [
+      "can’t help but do sth.",
+      "缓口气；喘过气"
+     ],
+     "new": [
+      "can’t help but do sth.",
+      "忍不住做某事"
+     ]
+    },
+    {
+     "old": [
+      "remind sb. to do sth.",
+      "忍不住做某事"
+     ],
+     "new": [
+      "remind sb. to do sth.",
+      "提醒某人做某事"
+     ]
+    },
+    {
+     "old": [
+      "pick up speed",
+      "提醒某人做某事"
+     ],
+     "new": [
+      "pick up speed",
+      "加快速度"
+     ]
+    },
+    {
+     "old": [
+      "Is your mother talking to her sister on the phone? Yes, she is. / No, she isn’t. She is watching the races on T",
+      "你妈妈正在和她姐姐打电话吗？是的，她在打。/不，她没有。她正在看电视上的比赛。"
+     ],
+     "new": [
+      "Is your mother talking to her sister on the phone? Yes, she is. / No, she isn’t. She is watching the races on TV.",
+      "你妈妈正在和她姐姐打电话吗？是的，她在打。/不，她没有。她正在看电视上的比赛。"
+     ]
+    }
+   ]
+  }
+ },
+ "7下": {
+  "Unit 1 Same or Different（单元核心知识）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "loud",
+      "响亮地大声的"
+     ],
+     "new": [
+      "loud",
+      "响亮地；大声的"
+     ]
+    },
+    {
+     "old": [
+      "Congratulations !",
+      "对……表示）祝贺！"
+     ],
+     "new": [
+      "Congratulations !",
+      "（对……表示）祝贺！"
+     ]
+    },
+    {
+     "old": [
+      "besides",
+      "除……之外（还）而且"
+     ],
+     "new": [
+      "besides",
+      "除……之外（还）；而且"
+     ]
+    },
+    {
+     "old": [
+      "spare",
+      "空闲的；备用的抽出；拨出"
+     ],
+     "new": [
+      "spare",
+      "空闲的；备用的；抽出；拨出"
+     ]
+    },
+    {
+     "old": [
+      "alike",
+      "相像的相似地"
+     ],
+     "new": [
+      "alike",
+      "相像的；相似地"
+     ]
+    },
+    {
+     "old": [
+      "interest",
+      "业余爱好；兴趣使感兴趣"
+     ],
+     "new": [
+      "interest",
+      "业余爱好；兴趣；使感兴趣"
+     ]
+    },
+    {
+     "old": [
+      "less",
+      "较少的；更少的较少地；更少地较少；更少"
+     ],
+     "new": [
+      "less",
+      "较少的；更少的；较少地；更少地；较少；更少"
+     ]
+    },
+    {
+     "old": [
+      "silver",
+      "银色的银"
+     ],
+     "new": [
+      "silver",
+      "银色的；银"
+     ],
+     "example": [
+      "My new pencil case has a silver star.",
+      "That silver bell is very pretty.",
+      "那个银色的小铃铛特别好看。"
+     ],
+     "ipa": "/ˈsɪlvə/",
+     "ipa_old": [
+      "",
+      "/ˈsɪlvə(r)/"
+     ]
+    },
+    {
+     "old": [
+      "as... as ...",
+      "像.......一样......"
+     ],
+     "new": [
+      "as... as ...",
+      "像……一样……"
+     ]
+    }
+   ]
+  },
+  "Unit 2 Amazing Plants and Animals（单元核心知识）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "goodness",
+      "德；营养"
+     ],
+     "new": [
+      "goodness",
+      "美德；营养"
+     ]
+    },
+    {
+     "old": [
+      "shoot",
+      "幼苗；嫩芽(shot)开(枪)；射击"
+     ],
+     "new": [
+      "shoot",
+      "幼苗；嫩芽；(shot)开(枪)；射击"
+     ]
+    },
+    {
+     "old": [
+      "land",
+      "陆地；土地降落；着陆"
+     ],
+     "new": [
+      "land",
+      "陆地；土地；降落；着陆"
+     ]
+    },
+    {
+     "old": [
+      "African",
+      "非洲的；非洲人的非洲人"
+     ],
+     "new": [
+      "African",
+      "非洲的；非洲人的；非洲人"
+     ]
+    },
+    {
+     "old": [
+      "per cent = percent",
+      "百分……&每一百中"
+     ],
+     "new": [
+      "per cent = percent",
+      "百分……；每一百中"
+     ]
+    },
+    {
+     "old": [
+      "store",
+      "贮存；存储百货商店；商店"
+     ],
+     "new": [
+      "store",
+      "贮存；存储；百货商店；商店"
+     ]
+    },
+    {
+     "old": [
+      "human",
+      "人人的；人类的"
+     ],
+     "new": [
+      "human",
+      "人；人的；人类的"
+     ]
+    },
+    {
+     "old": [
+      "the connection between A and B A",
+      "和B之间的联系"
+     ],
+     "new": [
+      "the connection between A and B",
+      "A和B之间的联系"
+     ]
+    },
+    {
+     "old": [
+      "a symbol of goodness",
+      "德的象征"
+     ],
+     "new": [
+      "a symbol of goodness",
+      "美德的象征"
+     ]
+    },
+    {
+     "old": [
+      "the number of ……",
+      "的数量"
+     ],
+     "new": [
+      "the number of ……",
+      "……的数量"
+     ]
+    },
+    {
+     "old": [
+      "the size of ……",
+      "的尺寸"
+     ],
+     "new": [
+      "the size of ……",
+      "……的尺寸"
+     ]
+    },
+    {
+     "old": [
+      "The Amazon rainforest is home to the most kinds of animals, isn’ t it?",
+      "亚马逊雨林是最多动物种类的栖息地，对吗?"
+     ],
+     "new": [
+      "The Amazon rainforest is home to the most kinds of animals, isn’t it?",
+      "亚马逊雨林是最多动物种类的栖息地，对吗?"
+     ]
+    }
+   ]
+  },
+  "Unit 3 What a Delicious Meal!（单元核心知识）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "mix",
+      "使）混合；融合；调配混合；混杂；混合料"
+     ],
+     "new": [
+      "mix",
+      "（使）混合；融合；调配；混合；混杂；混合料"
+     ]
+    },
+    {
+     "old": [
+      "boil",
+      "煮沸；烧开沸腾；沸点"
+     ],
+     "new": [
+      "boil",
+      "煮沸；烧开；沸腾；沸点"
+     ]
+    },
+    {
+     "old": [
+      "tablespoon",
+      "一汤匙（的量）"
+     ],
+     "new": [
+      "tablespoon",
+      "一汤匙（的量）；餐匙；汤匙"
+     ]
+    },
+    {
+     "old": [
+      "heat",
+      "加热；变热热；温度；炎热天气"
+     ],
+     "new": [
+      "heat",
+      "加热；变热；热；温度；炎热天气"
+     ]
+    },
+    {
+     "old": [
+      "mix ... with...",
+      "使）……和……混合"
+     ],
+     "new": [
+      "mix ... with...",
+      "（使）……和……混合"
+     ]
+    },
+    {
+     "old": [
+      "pretty",
+      "漂亮的；美丽的相当；十分；非常"
+     ],
+     "new": [
+      "pretty",
+      "漂亮的；美丽的；相当；十分；非常"
+     ]
+    },
+    {
+     "old": [
+      "dream",
+      "梦想；梦(dreamt/dremt/或dreamed)做梦；梦见；梦想"
+     ],
+     "new": [
+      "dream",
+      "梦想；梦；(dreamt或dreamed)做梦；梦见"
+     ]
+    },
+    {
+     "old": [
+      "university",
+      "综合性）大学"
+     ],
+     "new": [
+      "university",
+      "（综合性）大学；高等学府"
+     ]
+    },
+    {
+     "old": [
+      "warm up",
+      "使）活跃起来；热身；预热"
+     ],
+     "new": [
+      "warm up",
+      "（使）活跃起来；热身；预热"
+     ]
+    },
+    {
+     "old": [
+      "fill ..with ...",
+      "使）充满；（使）填满"
+     ],
+     "new": [
+      "fill ..with ...",
+      "（使）充满；（使）填满"
+     ]
+    },
+    {
+     "old": [
+      "host",
+      "主人；东道主主办；主持（活动）"
+     ],
+     "new": [
+      "host",
+      "主人；东道主；主办；主持（活动）"
+     ]
+    },
+    {
+     "old": [
+      "secret",
+      "诀窍；秘密秘密的；隐秘的"
+     ],
+     "new": [
+      "secret",
+      "诀窍；秘密；秘密的；隐秘的"
+     ]
+    },
+    {
+     "old": [
+      "slice",
+      "薄片；片把……切成薄片；切；割"
+     ],
+     "new": [
+      "slice",
+      "薄片；片；把……切成薄片；切；割"
+     ]
+    },
+    {
+     "old": [
+      "separate",
+      "单独的；分开的/'sepəreɪt/（使）分开；（使）分离"
+     ],
+     "new": [
+      "separate",
+      "单独的；分开的；（使）分开；（使）分离"
+     ]
+    },
+    {
+     "old": [
+      "born",
+      "出生；出世"
+     ],
+     "new": [
+      "born",
+      "出生；出世；天生（有某方面才能）的"
+     ]
+    },
+    {
+     "old": [
+      "thanks to",
+      "多亏：由于"
+     ],
+     "new": [
+      "thanks to",
+      "多亏；由于"
+     ]
+    },
+    {
+     "old": [
+      "along with",
+      "连同：和……一起"
+     ],
+     "new": [
+      "along with",
+      "连同；和……一起"
+     ]
+    },
+    {
+     "old": [
+      "the smell of …",
+      "的味道"
+     ],
+     "new": [
+      "the smell of …",
+      "……的味道"
+     ]
+    },
+    {
+     "old": [
+      "fill...with...",
+      "用...装满.."
+     ],
+     "new": [
+      "fill...with...",
+      "用……装满……"
+     ]
+    },
+    {
+     "old": [
+      "the secret to ……",
+      "的秘诀"
+     ],
+     "new": [
+      "the secret to ……",
+      "……的秘诀"
+     ]
+    },
+    {
+     "old": [
+      "be far from",
+      "远离...."
+     ],
+     "new": [
+      "be far from",
+      "远离……"
+     ]
+    },
+    {
+     "old": [
+      "Bake the cake in the ove",
+      "把蛋糕放在烤箱里烤。"
+     ],
+     "new": [
+      "Bake the cake in the oven.",
+      "把蛋糕放在烤箱里烤。"
+     ],
+     "kind": "sentence"
+    }
+   ],
+   "delete": [
+    [
+     "cut.into pieces",
+     "将……切成碎片"
+    ]
+   ]
+  },
+  "Unit 4 Plan for Yourself（单元核心知识）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "classic",
+      "经典作品；名著最优秀的；古典的"
+     ],
+     "new": [
+      "classic",
+      "经典作品；名著；最优秀的；古典的"
+     ]
+    },
+    {
+     "old": [
+      "stick",
+      "粘贴；将……刺入枝条；棍"
+     ],
+     "new": [
+      "stick",
+      "粘贴；将……刺入；枝条；棍"
+     ]
+    },
+    {
+     "old": [
+      "achieve",
+      "经过努力）达到；完成"
+     ],
+     "new": [
+      "achieve",
+      "（经过努力）达到；完成"
+     ]
+    },
+    {
+     "old": [
+      "design",
+      "设计；计划设计；花纹"
+     ],
+     "new": [
+      "design",
+      "设计；计划；花纹"
+     ]
+    },
+    {
+     "old": [
+      "final",
+      "最后的；最终的决赛"
+     ],
+     "new": [
+      "final",
+      "最后的；最终的；决赛"
+     ]
+    },
+    {
+     "old": [
+      "form",
+      "使）形成；组成类型；形式"
+     ],
+     "new": [
+      "form",
+      "（使）形成；组成；类型；形式"
+     ]
+    },
+    {
+     "old": [
+      "take lessons",
+      "上美术课"
+     ],
+     "new": [
+      "take art lessons",
+      "上美术课"
+     ],
+     "example": [
+      "I take lessons in the art room every week.",
+      "I take art lessons every week.",
+      "我每周都上美术课。"
+     ]
+    },
+    {
+     "old": [
+      "the meaning of …",
+      "的意思/含义"
+     ],
+     "new": [
+      "the meaning of …",
+      "……的意思/含义"
+     ]
+    },
+    {
+     "old": [
+      "I'm going to take lessons.",
+      "我打算上美术课。"
+     ],
+     "new": [
+      "I'm going to take art lessons.",
+      "我打算上美术课。"
+     ]
+    },
+    {
+     "old": [
+      "For example, a student may decide to start a new study pla",
+      "例如，学生可能会决定开始一个新的学习计划。"
+     ],
+     "new": [
+      "For example, a student may decide to start a new study plan.",
+      "例如，学生可能会决定开始一个新的学习计划。"
+     ],
+     "kind": "sentence"
+    },
+    {
+     "old": [
+      "Try to set mini-goals to help you achieve your resolutio",
+      "尝试设定小目标来帮助你实现决心。"
+     ],
+     "new": [
+      "Try to set mini-goals to help you achieve your resolution.",
+      "尝试设定小目标来帮助你实现决心。"
+     ],
+     "kind": "sentence"
+    },
+    {
+     "old": [
+      "I'm sure I'm going to be a healthier and happier perso",
+      "我相信我会成为一个更健康、更快乐的人。"
+     ],
+     "new": [
+      "I'm sure I'm going to be a healthier and happier person.",
+      "我相信我会成为一个更健康、更快乐的人。"
+     ],
+     "kind": "sentence"
+    }
+   ]
+  },
+  "Unit 5 When Tomorrow Comes（单元核心知识）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "worse bad",
+      "的比较级)更差的；更糟的；更坏的(badly的比较级)更差；更糟；更坏"
+     ],
+     "new": [
+      "worse",
+      "(bad的比较级)更差的；更糟的；更坏的；(badly的比较级)更差；更糟；更坏"
+     ],
+     "kind": "word",
+     "ipa": "/wɜːs/",
+     "ipa_old": [
+      ""
+     ]
+    },
+    {
+     "old": [
+      "traffic",
+      "交通；运输"
+     ],
+     "new": [
+      "traffic",
+      "交通；运输；（非法）进行交易；做……买卖"
+     ]
+    },
+    {
+     "old": [
+      "video",
+      "视频；录像系统录视频；给……录像"
+     ],
+     "new": [
+      "video",
+      "视频；录像系统；录视频；给……录像"
+     ]
+    },
+    {
+     "old": [
+      "transport",
+      "交通运输系统；旅行方式"
+     ],
+     "new": [
+      "transport",
+      "交通运输系统；旅行方式；运输；运送"
+     ]
+    },
+    {
+     "old": [
+      "pass",
+      "及格；通过及格；通行证"
+     ],
+     "new": [
+      "pass",
+      "及格；通过；通行证"
+     ]
+    },
+    {
+     "old": [
+      "cure",
+      "药物；疗法治愈；治好"
+     ],
+     "new": [
+      "cure",
+      "药物；疗法；治愈；治好"
+     ]
+    },
+    {
+     "old": [
+      "cash",
+      "现金；金钱兑现"
+     ],
+     "new": [
+      "cash",
+      "现金；金钱；兑现"
+     ]
+    },
+    {
+     "old": [
+      "expert",
+      "专家；行家熟练的；内行的"
+     ],
+     "new": [
+      "expert",
+      "专家；行家；熟练的；内行的"
+     ]
+    },
+    {
+     "old": [
+      "influence",
+      "影响；对……起作用影响；作用"
+     ],
+     "new": [
+      "influence",
+      "影响；对……起作用；作用"
+     ]
+    },
+    {
+     "old": [
+      "vs",
+      "表示双方对阵）对；对抗"
+     ],
+     "new": [
+      "vs",
+      "（表示双方对阵）对；对抗"
+     ]
+    },
+    {
+     "old": [
+      "quality",
+      "素质；质量；品质"
+     ],
+     "new": [
+      "quality",
+      "素质；质量；品质；优质的；高质量的"
+     ]
+    },
+    {
+     "old": [
+      "German",
+      "德语；德国人德国的"
+     ],
+     "new": [
+      "German",
+      "德语；德国人；德国的"
+     ]
+    },
+    {
+     "old": [
+      "challenge",
+      "挑战；质疑"
+     ],
+     "new": [
+      "challenge",
+      "挑战；质疑；向（某人）挑战；对……怀疑"
+     ]
+    },
+    {
+     "old": [
+      "come ture",
+      "实现；成真"
+     ],
+     "new": [
+      "come true",
+      "实现；成真"
+     ],
+     "example": [
+      "My little dream will surely come ture soon.",
+      "My little dream will surely come true soon.",
+      "我的小梦想很快就一定会实现。"
+     ]
+    },
+    {
+     "old": [
+      "meet at +",
+      "地点在(某地)见面"
+     ],
+     "new": [
+      "meet at ...",
+      "在(某地)见面"
+     ]
+    },
+    {
+     "old": [
+      "length of life",
+      "寿命：生命的长度"
+     ],
+     "new": [
+      "length of life",
+      "寿命；生命的长度"
+     ]
+    },
+    {
+     "old": [
+      "depend on",
+      "依靠：依赖：取决于_"
+     ],
+     "new": [
+      "depend on",
+      "依靠；依赖；取决于"
+     ]
+    },
+    {
+     "old": [
+      "museum",
+      "艺术博物馆"
+     ],
+     "new": [
+      "art museum",
+      "艺术博物馆"
+     ],
+     "kind": "phrase",
+     "example": [
+      "We visit the fun museum today.",
+      "We visit the art museum today.",
+      "我们今天参观了艺术博物馆。"
+     ],
+     "ipa": "",
+     "ipa_old": [
+      "",
+      "/mjuːˈzɪəm/"
+     ]
+    },
+    {
+     "old": [
+      "Will we be able to live on earth in 100 years?100",
+      "年后我们还能在地球上生活吗？"
+     ],
+     "new": [
+      "Will we be able to live on earth in 100 years?",
+      "100年后我们还能在地球上生活吗？"
+     ]
+    },
+    {
+     "old": [
+      "→There will be more people in cities, but there will be fewer traffic accidents.",
+      "城市里会有更多人，但交通事故会减少。"
+     ],
+     "new": [
+      "There will be more people in cities, but there will be fewer traffic accidents.",
+      "城市里会有更多人，但交通事故会减少。"
+     ]
+    },
+    {
+     "old": [
+      "→Yes, they will. / No, they won't.→",
+      "是的，他们会。/不，他们不会。"
+     ],
+     "new": [
+      "Yes, they will. / No, they won't.",
+      "是的，他们会。/不，他们不会。"
+     ]
+    },
+    {
+     "old": [
+      "→Well, more people will live to be over 100 years old.",
+      "嗯，会有更多人活到100岁以上。"
+     ],
+     "new": [
+      "Well, more people will live to be over 100 years old.",
+      "嗯，会有更多人活到100岁以上。"
+     ]
+    },
+    {
+     "old": [
+      "They will also help save lives when disasters and emergencies happe",
+      "当灾难和紧急情况发生时，它们也会帮助拯救生命。"
+     ],
+     "new": [
+      "They will also help save lives when disasters and emergencies happen.",
+      "当灾难和紧急情况发生时，它们也会帮助拯救生命。"
+     ],
+     "kind": "sentence"
+    },
+    {
+     "old": [
+      "I want to study in France, and then I will visit all the famous museums.",
+      "我想在法国学习艺术，然后我会参观所有著名的艺术博物馆。"
+     ],
+     "new": [
+      "I want to study art in France, and then I will visit all the famous art museums.",
+      "我想在法国学习艺术，然后我会参观所有著名的艺术博物馆。"
+     ]
+    },
+    {
+     "old": [
+      "I will learn a lot about different artists and their works of , and I will create my own too.",
+      "我将学习很多关于不同艺术家及其艺术作品的知识，并且我也会创作自己的作品。"
+     ],
+     "new": [
+      "I will learn a lot about different artists and their works of art, and I will create my own too.",
+      "我将学习很多关于不同艺术家及其艺术作品的知识，并且我也会创作自己的作品。"
+     ]
+    }
+   ]
+  },
+  "Unit 6 Let's Communicate!（单元核心知识）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "text message",
+      "手机）短信息；短信"
+     ],
+     "new": [
+      "text message",
+      "（手机）短信息；短信"
+     ]
+    },
+    {
+     "old": [
+      "sign",
+      "手势；迹象；标志签（名）；签字"
+     ],
+     "new": [
+      "sign",
+      "手势；迹象；标志；签（名）；签字"
+     ]
+    },
+    {
+     "old": [
+      "local",
+      "当地的；地方的当地人；本地人"
+     ],
+     "new": [
+      "local",
+      "当地的；地方的；当地人；本地人"
+     ]
+    },
+    {
+     "old": [
+      "calm",
+      "镇静的；沉着的使平静；使镇静"
+     ],
+     "new": [
+      "calm",
+      "镇静的；沉着的；使平静；使镇静"
+     ]
+    },
+    {
+     "old": [
+      "chance",
+      "机会；可能性意外的；偶然的"
+     ],
+     "new": [
+      "chance",
+      "机会；可能性；意外的；偶然的"
+     ]
+    },
+    {
+     "old": [
+      "tip",
+      "指点；实用的提示；尖端（使）倾斜；倒出；给小费"
+     ],
+     "new": [
+      "tip",
+      "指点；实用的提示；尖端；（使）倾斜；倒出；给小费"
+     ]
+    },
+    {
+     "old": [
+      "point",
+      "观点；重点指向；瞄准"
+     ],
+     "new": [
+      "point",
+      "观点；重点；指向；瞄准"
+     ]
+    },
+    {
+     "old": [
+      "pay",
+      "付费；交纳；偿还工资；薪水"
+     ],
+     "new": [
+      "pay",
+      "付费；交纳；偿还；工资；薪水"
+     ]
+    },
+    {
+     "old": [
+      "offer",
+      "提供；主动提出主动提议；出价"
+     ],
+     "new": [
+      "offer",
+      "提供；主动提出；主动提议；出价"
+     ]
+    },
+    {
+     "old": [
+      "social",
+      "社会的；社交的联谊会；联欢会"
+     ],
+     "new": [
+      "social",
+      "社会的；社交的；联谊会；联欢会"
+     ]
+    },
+    {
+     "old": [
+      "keep away from ...",
+      "使）远离；避免……靠近"
+     ],
+     "new": [
+      "keep away from ...",
+      "（使）远离；避免……靠近"
+     ]
+    },
+    {
+     "old": [
+      "cost",
+      "费用；价钱；代价价格为；使损失；使付出努力"
+     ],
+     "new": [
+      "cost",
+      "费用；价钱；代价；价格为；使损失；使付出努力"
+     ]
+    },
+    {
+     "old": [
+      "benefit",
+      "对……有用；使受益益处；成效"
+     ],
+     "new": [
+      "benefit",
+      "对……有用；使受益；益处；成效"
+     ]
+    },
+    {
+     "old": [
+      "honour =honor",
+      "荣幸；尊敬给……荣誉；表彰"
+     ],
+     "new": [
+      "honour =honor",
+      "荣幸；尊敬；给……荣誉；表彰"
+     ]
+    },
+    {
+     "old": [
+      "opening",
+      "开篇的；开始的开始；孔；洞"
+     ],
+     "new": [
+      "opening",
+      "开篇的；开始的；开始；孔；洞"
+     ]
+    },
+    {
+     "old": [
+      "closing",
+      "结尾的；结束的停业；关闭"
+     ],
+     "new": [
+      "closing",
+      "结尾的；结束的；停业；关闭"
+     ]
+    },
+    {
+     "old": [
+      "sentence",
+      "句子；判决判决；宣判"
+     ],
+     "new": [
+      "sentence",
+      "句子；判决；宣判"
+     ]
+    },
+    {
+     "old": [
+      "date",
+      "日期；日子确定年代；注明日期"
+     ],
+     "new": [
+      "date",
+      "日期；日子；确定年代；注明日期"
+     ]
+    },
+    {
+     "old": [
+      "pick up",
+      "开车)接某人"
+     ],
+     "new": [
+      "pick up",
+      "(开车)接某人"
+     ]
+    },
+    {
+     "old": [
+      "It's hard to do sth.",
+      "做果事很难"
+     ],
+     "new": [
+      "It's hard to do sth.",
+      "做某事很难"
+     ]
+    },
+    {
+     "old": [
+      "one of… …",
+      "之一"
+     ],
+     "new": [
+      "one of…",
+      "……之一"
+     ]
+    },
+    {
+     "old": [
+      "agree with sb.",
+      "和某人争论"
+     ],
+     "new": [
+      "agree with sb.",
+      "同意某人的看法"
+     ]
+    },
+    {
+     "old": [
+      "tell the true",
+      "说实话"
+     ],
+     "new": [
+      "tell the truth",
+      "说实话"
+     ],
+     "example": [
+      "Good kids always tell the true to their parents.",
+      "Good kids always tell the truth to their parents.",
+      "好孩子总是对爸爸妈妈说实话。"
+     ]
+    },
+    {
+     "old": [
+      "attend the eventIspeech",
+      "参加活动/演讲"
+     ],
+     "new": [
+      "attend the event/speech",
+      "参加活动/演讲"
+     ],
+     "example": [
+      "Our monitor will attend the eventIspeech next Monday.",
+      "Our monitor will attend the event/speech next Monday.",
+      "我们班长下周一要参加活动/演讲。"
+     ]
+    },
+    {
+     "old": [
+      "Texting can make things worse if you're not careful with your words.",
+      "6.这是我表妹第一次来北京，所以我主动提出带她逛逛。"
+     ],
+     "new": [
+      "Texting can make things worse if you're not careful with your words.",
+      "如果你用词不注意，发短信可能会让事情变得更糟。"
+     ]
+    },
+    {
+     "old": [
+      "If the rehearsal ends at 7:00 p.m., I'll pick you up at 7:15 p.m.",
+      "如果你用词不注意，发短信可能会让事情变得更糟。"
+     ],
+     "new": [
+      "If the rehearsal ends at 7:00 p.m., I'll pick you up at 7:15 p.m.",
+      "如果排练晚上7点结束，我会在7点15分来接你。"
+     ]
+    },
+    {
+     "old": [
+      "However, it is impolite to ask someone's age, weight, or other personal informatio",
+      "然而，询问别人的年龄、体重或其他个人信息是不礼貌的。"
+     ],
+     "new": [
+      "However, it is impolite to ask someone's age, weight, or other personal information.",
+      "然而，询问别人的年龄、体重或其他个人信息是不礼貌的。"
+     ],
+     "kind": "sentence"
+    }
+   ]
+  },
+  "Unit 7 For Fun For Health For spirit 单元核心知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "pajamas",
+      "一套)睡衣裤"
+     ],
+     "new": [
+      "pajamas",
+      "(一套)睡衣裤"
+     ]
+    },
+    {
+     "old": [
+      "indoor",
+      "在)室内的；在户内进行的；在室内用的"
+     ],
+     "new": [
+      "indoor",
+      "(在)室内的；在户内进行的；在室内用的"
+     ]
+    },
+    {
+     "old": [
+      "skipping rope",
+      "1.跳绳"
+     ],
+     "new": [
+      "skipping rope",
+      "跳绳"
+     ]
+    },
+    {
+     "old": [
+      "high jump",
+      "2.跳高"
+     ],
+     "new": [
+      "high jump",
+      "跳高"
+     ]
+    },
+    {
+     "old": [
+      "take part in",
+      "3.参加"
+     ],
+     "new": [
+      "take part in",
+      "参加"
+     ]
+    },
+    {
+     "old": [
+      "sum up",
+      "4.总结；概括"
+     ],
+     "new": [
+      "sum up",
+      "总结；概括"
+     ]
+    },
+    {
+     "old": [
+      "physical activities",
+      "5.体育活动"
+     ],
+     "new": [
+      "physical activities",
+      "体育活动"
+     ]
+    },
+    {
+     "old": [
+      "build up one's body",
+      "6.增强体质；锻炼身体"
+     ],
+     "new": [
+      "build up one's body",
+      "增强体质；锻炼身体"
+     ]
+    },
+    {
+     "old": [
+      "learn a lot from",
+      "7.从……中学到很多"
+     ],
+     "new": [
+      "learn a lot from",
+      "从……中学到很多"
+     ]
+    },
+    {
+     "old": [
+      "work with one's team",
+      "8.与团队合作"
+     ],
+     "new": [
+      "work with one's team",
+      "与团队合作"
+     ]
+    },
+    {
+     "old": [
+      "feel good inside",
+      "9.心情舒畅；内心感到愉悦"
+     ],
+     "new": [
+      "feel good inside",
+      "心情舒畅；内心感到愉悦"
+     ]
+    },
+    {
+     "old": [
+      "stay healthy",
+      "10.保持健康"
+     ],
+     "new": [
+      "stay healthy",
+      "保持健康"
+     ]
+    },
+    {
+     "old": [
+      "be excited to do sth.",
+      "11.做某事很兴奋"
+     ],
+     "new": [
+      "be excited to do sth.",
+      "做某事很兴奋"
+     ]
+    },
+    {
+     "old": [
+      "be not sure whether...or...",
+      "12.不确定是……还是……"
+     ],
+     "new": [
+      "be not sure whether...or...",
+      "不确定是……还是……"
+     ]
+    },
+    {
+     "old": [
+      "help sb. do sth.",
+      "13.帮助某人做某事"
+     ],
+     "new": [
+      "help sb. do sth.",
+      "帮助某人做某事"
+     ]
+    },
+    {
+     "old": [
+      "look forward to doing sth.",
+      "14.期待做某事"
+     ],
+     "new": [
+      "look forward to doing sth.",
+      "期待做某事"
+     ]
+    },
+    {
+     "old": [
+      "decide to do sth.",
+      "15.决定做某事"
+     ],
+     "new": [
+      "decide to do sth.",
+      "决定做某事"
+     ]
+    },
+    {
+     "old": [
+      "What a pity!",
+      "16.真遗憾！"
+     ],
+     "new": [
+      "What a pity!",
+      "真遗憾！"
+     ]
+    },
+    {
+     "old": [
+      "sports field",
+      "17.运动场"
+     ],
+     "new": [
+      "sports field",
+      "运动场"
+     ]
+    },
+    {
+     "old": [
+      "have PE classes",
+      "18.上体育课"
+     ],
+     "new": [
+      "have PE classes",
+      "上体育课"
+     ]
+    },
+    {
+     "old": [
+      "have a great time doing sth.",
+      "19.做某事很开心"
+     ],
+     "new": [
+      "have a great time doing sth.",
+      "做某事很开心"
+     ]
+    },
+    {
+     "old": [
+      "outdoor sports",
+      "20.户外运动"
+     ],
+     "new": [
+      "outdoor sports",
+      "户外运动"
+     ]
+    },
+    {
+     "old": [
+      "indoor sports",
+      "21.室内运动"
+     ],
+     "new": [
+      "indoor sports",
+      "室内运动"
+     ]
+    },
+    {
+     "old": [
+      "be good at",
+      "22.擅长"
+     ],
+     "new": [
+      "be good at",
+      "擅长"
+     ]
+    },
+    {
+     "old": [
+      "metre races",
+      "23.100米赛跑100-"
+     ],
+     "new": [
+      "100-metre races",
+      "100米赛跑"
+     ],
+     "example": [
+      "We join short metre races today.",
+      "We join the 100-metre races today.",
+      "我们今天参加100米赛跑。"
+     ]
+    },
+    {
+     "old": [
+      "come first",
+      "24.获得第一名"
+     ],
+     "new": [
+      "come first",
+      "获得第一名"
+     ]
+    },
+    {
+     "old": [
+      "encourage sb. to do sth.",
+      "25.鼓励某人做某事"
+     ],
+     "new": [
+      "encourage sb. to do sth.",
+      "鼓励某人做某事"
+     ]
+    },
+    {
+     "old": [
+      "play an important role i ..",
+      "32.在……中扮演重要角色"
+     ],
+     "new": [
+      "play an important role in...",
+      "在……中扮演重要角色"
+     ]
+    },
+    {
+     "old": [
+      "one of the most popular subjects",
+      "26.最受欢迎的科目之一"
+     ],
+     "new": [
+      "one of the most popular subjects",
+      "最受欢迎的科目之一"
+     ]
+    },
+    {
+     "old": [
+      "serve as a way to...",
+      "27.作为……的一种方式"
+     ],
+     "new": [
+      "serve as a way to...",
+      "作为……的一种方式"
+     ]
+    },
+    {
+     "old": [
+      "experience the beauty of...",
+      "28.体验……的美"
+     ],
+     "new": [
+      "experience the beauty of...",
+      "体验……的美"
+     ]
+    },
+    {
+     "old": [
+      "exercise on an empty stomach",
+      "29.空腹运动"
+     ],
+     "new": [
+      "exercise on an empty stomach",
+      "空腹运动"
+     ]
+    },
+    {
+     "old": [
+      "get through the competitions",
+      "30.完成比赛"
+     ],
+     "new": [
+      "get through the competitions",
+      "完成比赛"
+     ]
+    },
+    {
+     "old": [
+      "warm up",
+      "31.热身"
+     ],
+     "new": [
+      "warm up",
+      "热身"
+     ]
+    },
+    {
+     "old": [
+      "be less likely to get hurt",
+      "32.不太可能受伤"
+     ],
+     "new": [
+      "be less likely to get hurt",
+      "不太可能受伤"
+     ]
+    },
+    {
+     "old": [
+      "do what is within one's ability",
+      "33.量力而行"
+     ],
+     "new": [
+      "do what is within one's ability",
+      "量力而行"
+     ]
+    },
+    {
+     "old": [
+      "ask one's teachers for help",
+      "34.向老师求助"
+     ],
+     "new": [
+      "ask one's teachers for help",
+      "向老师求助"
+     ]
+    },
+    {
+     "old": [
+      "Running builds up my body and makes me more confident.",
+      "1.跑步能增强我的体质，还能让我变得更自信。"
+     ],
+     "new": [
+      "Running builds up my body and makes me more confident.",
+      "跑步能增强我的体质，还能让我变得更自信。"
+     ]
+    },
+    {
+     "old": [
+      "From basketball, I know it's important to work with my team.",
+      "2.从打篮球中，我明白了团队合作的重要性。"
+     ],
+     "new": [
+      "From basketball, I know it's important to work with my team.",
+      "从打篮球中，我明白了团队合作的重要性。"
+     ]
+    },
+    {
+     "old": [
+      "Skipping rope makes me feel good inside.",
+      "3.跳绳让我心情舒畅。"
+     ],
+     "new": [
+      "Skipping rope makes me feel good inside.",
+      "跳绳让我心情舒畅。"
+     ]
+    },
+    {
+     "old": [
+      "Badminton is good for my eyes and helps me stay healthy.",
+      "4.羽毛球对我的眼睛有好处，还能帮我保持健康。"
+     ],
+     "new": [
+      "Badminton is good for my eyes and helps me stay healthy.",
+      "羽毛球对我的眼睛有好处，还能帮我保持健康。"
+     ]
+    },
+    {
+     "old": [
+      "Teng Fei is excited to hear that and decides to take ping-pong.",
+      "5.腾飞听到那个消息很兴奋，决定选乒乓球课。"
+     ],
+     "new": [
+      "Teng Fei is excited to hear that and decides to take ping-pong.",
+      "腾飞听到那个消息很兴奋，决定选乒乓球课。"
+     ]
+    },
+    {
+     "old": [
+      "Peter is not sure whether he will take kung fu or football.",
+      "6.彼得不确定自己是选武术课还是足球课。"
+     ],
+     "new": [
+      "Peter is not sure whether he will take kung fu or football.",
+      "彼得不确定自己是选武术课还是足球课。"
+     ]
+    },
+    {
+     "old": [
+      "Teng Fei thinks the kung fu class can help Peter understand China better.",
+      "7.腾飞认为武术课能帮助彼得更深入地了解中国。"
+     ],
+     "new": [
+      "Teng Fei thinks the kung fu class can help Peter understand China better.",
+      "腾飞认为武术课能帮助彼得更深入地了解中国。"
+     ]
+    },
+    {
+     "old": [
+      "They both look forward to trying new sports in the coming term.",
+      "8.他们俩都期待着在即将到来的学期尝试新的运动项目。"
+     ],
+     "new": [
+      "They both look forward to trying new sports in the coming term.",
+      "他们俩都期待着在即将到来的学期尝试新的运动项目。"
+     ]
+    },
+    {
+     "old": [
+      "I'm so upset that we don't have ping-pong class this term.",
+      "9.我这学期没有乒乓球课，真郁闷。"
+     ],
+     "new": [
+      "I'm so upset that we don't have ping-pong class this term.",
+      "我这学期没有乒乓球课，真郁闷。"
+     ]
+    },
+    {
+     "old": [
+      "Kung fu is one of the most famous examples of traditional Chinese culture.",
+      "10.武术是中国传统文化最著名的代表之一。"
+     ],
+     "new": [
+      "Kung fu is one of the most famous examples of traditional Chinese culture.",
+      "武术是中国传统文化最著名的代表之一。"
+     ]
+    },
+    {
+     "old": [
+      "It's really hard to drop it.",
+      "11.真的很难放弃它（足球）。"
+     ],
+     "new": [
+      "It's really hard to drop it.",
+      "真的很难放弃它（足球）。"
+     ]
+    },
+    {
+     "old": [
+      "How do you like our football class?",
+      "12.你觉得足球课怎么样？"
+     ],
+     "new": [
+      "How do you like our football class?",
+      "你觉得足球课怎么样？"
+     ]
+    },
+    {
+     "old": [
+      "Ella dances better than me.",
+      "13.埃拉舞跳得比我好。"
+     ],
+     "new": [
+      "Ella dances better than me.",
+      "埃拉舞跳得比我好。"
+     ]
+    },
+    {
+     "old": [
+      "Do you know what I like best about badminton?",
+      "14.你知道我最喜欢羽毛球的哪一点吗？"
+     ],
+     "new": [
+      "Do you know what I like best about badminton?",
+      "你知道我最喜欢羽毛球的哪一点吗？"
+     ]
+    },
+    {
+     "old": [
+      "What a great idea !",
+      "15.多好的主意啊！"
+     ],
+     "new": [
+      "What a great idea !",
+      "多好的主意啊！"
+     ]
+    },
+    {
+     "old": [
+      "I want to be an IT engineer.",
+      "16.我想成为一名信息技术工程师。"
+     ],
+     "new": [
+      "I want to be an IT engineer.",
+      "我想成为一名信息技术工程师。"
+     ]
+    },
+    {
+     "old": [
+      "I am going to learn about AI.",
+      "17.我打算学习人工智能相关知识。"
+     ],
+     "new": [
+      "I am going to learn about AI.",
+      "我打算学习人工智能相关知识。"
+     ]
+    },
+    {
+     "old": [
+      "If I have good news, I will call you right away.",
+      "18.如果我有好消息，我会马上给你打电话。"
+     ],
+     "new": [
+      "If I have good news, I will call you right away.",
+      "如果我有好消息，我会马上给你打电话。"
+     ]
+    },
+    {
+     "old": [
+      "We always have a great time doing outdoor sports like football or high jump.",
+      "19.我们做足球、跳高这类户外运动时总是玩得很开心。"
+     ],
+     "new": [
+      "We always have a great time doing outdoor sports like football or high jump.",
+      "我们做足球、跳高这类户外运动时总是玩得很开心。"
+     ]
+    },
+    {
+     "old": [
+      "However, if it rains, we will go to the gym to play indoor sports like badminton or ping-pong.",
+      "20.但如果下雨，我们就会去体育馆打羽毛球、乒乓球这类室内运动。"
+     ],
+     "new": [
+      "However, if it rains, we will go to the gym to play indoor sports like badminton or ping-pong.",
+      "但如果下雨，我们就会去体育馆打羽毛球、乒乓球这类室内运动。"
+     ]
+    },
+    {
+     "old": [
+      "His love for sports encourages us to be even better.",
+      "22.他对运动的热爱激励着我们变得更优秀。"
+     ],
+     "new": [
+      "His love for sports encourages us to be even better.",
+      "他对运动的热爱激励着我们变得更优秀。"
+     ]
+    },
+    {
+     "old": [
+      "Physical education plays an important role in the lives of middle school students in China.",
+      "23.体育在中国中学生的生活中发挥着重要作用。"
+     ],
+     "new": [
+      "Physical education plays an important role in the lives of middle school students in China.",
+      "体育在中国中学生的生活中发挥着重要作用。"
+     ]
+    },
+    {
+     "old": [
+      "More importantly, they serve as a way for students to experience the beauty of traditional Chinese culture.",
+      "25.更重要的是，这些项目是学生体验中华传统文化之美的一种途径。"
+     ],
+     "new": [
+      "More importantly, they serve as a way for students to experience the beauty of traditional Chinese culture.",
+      "更重要的是，这些项目是学生体验中华传统文化之美的一种途径。"
+     ]
+    },
+    {
+     "old": [
+      "A good breakfast will give you enough energy to get through the competitions.",
+      "26.一顿营养的早餐会为你提供足够的能量来完成比赛。"
+     ],
+     "new": [
+      "A good breakfast will give you enough energy to get through the competitions.",
+      "一顿营养的早餐会为你提供足够的能量来完成比赛。"
+     ]
+    },
+    {
+     "old": [
+      "Remember to warm up before your event begins.",
+      "27.记得在比赛开始前热身。"
+     ],
+     "new": [
+      "Remember to warm up before your event begins.",
+      "记得在比赛开始前热身。"
+     ]
+    },
+    {
+     "old": [
+      "Do what is within your ability. If you don't feel well, ask your teachers for help.",
+      "28.量力而行，身体不适就向老师求助。"
+     ],
+     "new": [
+      "Do what is within your ability. If you don't feel well, ask your teachers for help.",
+      "量力而行，身体不适就向老师求助。"
+     ]
+    }
+   ]
+  }
+ },
+ "8上": {
+  "Unit 1 Time to relax （学习任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "program",
+      "编写程序程序"
+     ],
+     "new": [
+      "program",
+      "编写程序；程序"
+     ]
+    },
+    {
+     "old": [
+      "fear",
+      "害怕担忧"
+     ],
+     "new": [
+      "fear",
+      "害怕；担忧"
+     ]
+    },
+    {
+     "old": [
+      "coin",
+      "硬币sensen.感觉，感官"
+     ],
+     "new": [
+      "coin",
+      "硬币"
+     ]
+    },
+    {
+     "old": [
+      "sense",
+      "感觉；感官；察觉；意识到→sensible明智的；合理的"
+     ],
+     "new": [
+      "sense",
+      "感觉；感官；察觉；意识到"
+     ]
+    },
+    {
+     "old": [
+      "give into",
+      "开始做某事，进入"
+     ],
+     "new": [
+      "get into",
+      "开始做某事，进入"
+     ],
+     "example": [
+      "Let's give into our fun game now.",
+      "How did you get into painting?",
+      "你是怎么开始画画的？"
+     ]
+    },
+    {
+     "old": [
+      "creat an app",
+      "创建一个应用程序"
+     ],
+     "new": [
+      "create an app",
+      "创建一个应用程序"
+     ],
+     "example": [
+      "We learn to creat an app in class.",
+      "We learn to create an app in class.",
+      "我们在课上学习创建一个应用程序。"
+     ]
+    },
+    {
+     "old": [
+      "ski",
+      "滑雪→skier滑雪者→skiing滑雪（运动）"
+     ],
+     "new": [
+      "ski",
+      "滑雪"
+     ]
+    },
+    {
+     "old": [
+      "Yaming does calligraphy to relax after study.",
+      "滕飞通常在每天晚上回到房间后会先完成作业，然后在房间里练习书法来放松一下。"
+     ],
+     "new": [
+      "Yaming does calligraphy to relax after study.",
+      "亚明学习后通过练书法来放松。"
+     ]
+    },
+    {
+     "old": [
+      "What did your instructor say?She told me not to give up so easil.",
+      "你的老师说了什么？她告诉我不要这么轻易就放弃。"
+     ],
+     "new": [
+      "What did your instructor say?She told me not to give up so easily.",
+      "你的老师说了什么？她告诉我不要这么轻易就放弃。"
+     ]
+    }
+   ]
+  },
+  "Unit 2 Stay healthy （学习任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "X-ray X",
+      "光照片；X射线"
+     ],
+     "new": [
+      "X-ray",
+      "X光照片；X射线"
+     ],
+     "kind": "word",
+     "ipa": "/ˌeksˈreɪ/",
+     "ipa_old": [
+      ""
+     ]
+    },
+    {
+     "old": [
+      "mask",
+      "罩"
+     ],
+     "new": [
+      "mask",
+      "口罩"
+     ]
+    },
+    {
+     "old": [
+      "patient",
+      "病人有耐心的"
+     ],
+     "new": [
+      "patient",
+      "病人；有耐心的"
+     ]
+    },
+    {
+     "old": [
+      "clear",
+      "清晰的；清楚的清理"
+     ],
+     "new": [
+      "clear",
+      "清晰的；清楚的；清理"
+     ]
+    },
+    {
+     "old": [
+      "roll",
+      "使）翻滚；滚动"
+     ],
+     "new": [
+      "roll",
+      "（使）翻滚；滚动"
+     ]
+    },
+    {
+     "old": [
+      "quick",
+      "快的；迅速的迅速地；快速地"
+     ],
+     "new": [
+      "quick",
+      "快的；迅速的；迅速地；快速地"
+     ]
+    },
+    {
+     "old": [
+      "tonight",
+      "在今晚今夜；今晚"
+     ],
+     "new": [
+      "tonight",
+      "在今晚；今夜；今晚"
+     ]
+    },
+    {
+     "old": [
+      "smoke",
+      "烟吸烟；冒烟"
+     ],
+     "new": [
+      "smoke",
+      "烟；吸烟；冒烟"
+     ]
+    },
+    {
+     "old": [
+      "painful",
+      "身体部位）疼痛的；令人痛苦的"
+     ],
+     "new": [
+      "painful",
+      "（身体部位）疼痛的；令人痛苦的"
+     ]
+    },
+    {
+     "old": [
+      "hit",
+      "碰撞；击；打打；击；击中"
+     ],
+     "new": [
+      "hit",
+      "碰撞；击；打；击中"
+     ]
+    },
+    {
+     "old": [
+      "shock",
+      "震惊；令人震惊的事使震惊"
+     ],
+     "new": [
+      "shock",
+      "震惊；令人震惊的事；使震惊"
+     ]
+    },
+    {
+     "old": [
+      "check",
+      "检查；查明检查；调查"
+     ],
+     "new": [
+      "check",
+      "检查；查明；调查"
+     ]
+    },
+    {
+     "old": [
+      "stop ... from doing",
+      "防止......；阻止......"
+     ],
+     "new": [
+      "stop ... from doing",
+      "防止……；阻止……"
+     ]
+    },
+    {
+     "old": [
+      "flue season",
+      "流感季节"
+     ],
+     "new": [
+      "flu season",
+      "流感季节"
+     ]
+    },
+    {
+     "old": [
+      "X 光检查 目前你可以吃些软食",
+      "你应该去看牙医并做一下"
+     ],
+     "new": [
+      "You should see the dentist and get an X-ray. You could eat some soft food for now.",
+      "你应该去看牙医并做一下X光检查。目前你可以吃些软食。"
+     ],
+     "kind": "sentence",
+     "example": [
+      "You need an X-ray and eat soft food now.",
+      "",
+      ""
+     ]
+    },
+    {
+     "old": [
+      "How did you hurt yourself? I hurt myself when I fell off my bike.",
+      "你是怎么受伤的？我是在从自行车上摔下来的时候受伤的。你现在可以吃些软食。"
+     ],
+     "new": [
+      "How did you hurt yourself? I hurt myself when I fell off my bike.",
+      "你是怎么受伤的？我是在从自行车上摔下来的时候受伤的。"
+     ]
+    },
+    {
+     "old": [
+      "He turned on the stove and left the oil to heat while he prepared the chicke",
+      "他打开炉灶，让油在火上加热，同时开始准备鸡肉。"
+     ],
+     "new": [
+      "He turned on the stove and left the oil to heat while he prepared the chicken.",
+      "他打开炉灶，让油在火上加热，同时开始准备鸡肉。"
+     ],
+     "kind": "sentence"
+    }
+   ]
+  },
+  "Unit 3 Growing Up（学习任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "standard",
+      "标准；水平标准的"
+     ],
+     "new": [
+      "standard",
+      "标准；水平；标准的"
+     ]
+    },
+    {
+     "old": [
+      "bully",
+      "霸凌；恐吓恶霸"
+     ],
+     "new": [
+      "bully",
+      "霸凌；恐吓；恶霸"
+     ]
+    },
+    {
+     "old": [
+      "kick oneself",
+      "因干了蠢事等)自责或懊恼"
+     ],
+     "new": [
+      "kick oneself",
+      "(因干了蠢事等)自责或懊恼"
+     ]
+    },
+    {
+     "old": [
+      "How about writing then a letter so that you can get your message across clearly?",
+      "那不如写封信呢，这样你就能把你的意思表达得更清楚了。"
+     ],
+     "new": [
+      "How about writing them a letter so that you can get your message across clearly?",
+      "那不如写封信呢，这样你就能把你的意思表达得更清楚了。"
+     ]
+    }
+   ]
+  },
+  "Unit 4 The Wonders of Nature（学习任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "wonder",
+      "奇观；惊叹想知道；感到诧异"
+     ],
+     "new": [
+      "wonder",
+      "奇观；惊叹；想知道；感到诧异"
+     ]
+    },
+    {
+     "old": [
+      "below",
+      "少于；低于在（或到）下面"
+     ],
+     "new": [
+      "below",
+      "少于；低于；在（或到）下面"
+     ]
+    },
+    {
+     "old": [
+      "mile",
+      "里"
+     ],
+     "new": [
+      "mile",
+      "英里"
+     ]
+    },
+    {
+     "old": [
+      "measure",
+      "测量；量度为措施；度量单位"
+     ],
+     "new": [
+      "measure",
+      "测量；量度为；措施；度量单位"
+     ]
+    },
+    {
+     "old": [
+      "risk",
+      "使……冒风险危险；风险"
+     ],
+     "new": [
+      "risk",
+      "使……冒风险；危险；风险"
+     ]
+    },
+    {
+     "old": [
+      "underwater",
+      "水下的；用于水下的在水下"
+     ],
+     "new": [
+      "underwater",
+      "水下的；用于水下的；在水下"
+     ]
+    },
+    {
+     "old": [
+      "snorkel",
+      "使用呼吸管潜泳（浮潜用的）呼吸管"
+     ],
+     "new": [
+      "snorkel",
+      "使用呼吸管潜泳；（浮潜用的）呼吸管"
+     ]
+    },
+    {
+     "old": [
+      "development",
+      "发展；壮大→develop发展；开发→developed发达的；成熟的→developing发展中的"
+     ],
+     "new": [
+      "development",
+      "发展；壮大"
+     ]
+    }
+   ]
+  },
+  "Unit 5 Nature's temper（学习任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "flood",
+      "水灾；洪水泛滥；淹没"
+     ],
+     "new": [
+      "flood",
+      "水灾；洪水；泛滥；淹没"
+     ]
+    },
+    {
+     "old": [
+      "wave",
+      "波浪；波；挥手挥手；挥舞"
+     ],
+     "new": [
+      "wave",
+      "波浪；波；挥手；挥舞"
+     ]
+    },
+    {
+     "old": [
+      "interview",
+      "采访；面试采访"
+     ],
+     "new": [
+      "interview",
+      "采访；面试"
+     ]
+    },
+    {
+     "old": [
+      "trouble",
+      "苦恼；困难使忧虑、苦恼；劳驾"
+     ],
+     "new": [
+      "trouble",
+      "苦恼；困难；使忧虑、苦恼；劳驾"
+     ]
+    },
+    {
+     "old": [
+      "soundly",
+      "睡觉)酣畅地；完全彻底地"
+     ],
+     "new": [
+      "soundly",
+      "(睡觉)酣畅地；完全彻底地"
+     ]
+    },
+    {
+     "old": [
+      "guard",
+      "卫兵；保卫保卫"
+     ],
+     "new": [
+      "guard",
+      "卫兵；保卫"
+     ]
+    },
+    {
+     "old": [
+      "nearby",
+      "附近的在附近"
+     ],
+     "new": [
+      "nearby",
+      "附近的；在附近"
+     ]
+    },
+    {
+     "old": [
+      "hero",
+      "雄；男主角；偶像"
+     ],
+     "new": [
+      "hero",
+      "英雄；男主角；偶像"
+     ]
+    },
+    {
+     "old": [
+      "landslide",
+      "山坡或悬崖的)滑坡；塌方"
+     ],
+     "new": [
+      "landslide",
+      "(山坡或悬崖的)滑坡；塌方"
+     ]
+    },
+    {
+     "old": [
+      "safeguard",
+      "保护；捍卫安全设施"
+     ],
+     "new": [
+      "safeguard",
+      "保护；捍卫；安全设施"
+     ]
+    },
+    {
+     "old": [
+      "rescue",
+      "救援援救；营救"
+     ],
+     "new": [
+      "rescue",
+      "救援；援救；营救"
+     ]
+    },
+    {
+     "old": [
+      "volunteer",
+      "志愿者自愿做；义务做"
+     ],
+     "new": [
+      "volunteer",
+      "志愿者；自愿做；义务做"
+     ]
+    },
+    {
+     "old": [
+      "review",
+      "复习；回顾；复查回顾；审查"
+     ],
+     "new": [
+      "review",
+      "复习；回顾；复查；审查"
+     ]
+    },
+    {
+     "old": [
+      "thunder",
+      "雷；雷声打雷；发出雷鸣般响声"
+     ],
+     "new": [
+      "thunder",
+      "雷；雷声；打雷；发出雷鸣般响声"
+     ]
+    },
+    {
+     "old": [
+      "slow down",
+      "使)慢下来"
+     ],
+     "new": [
+      "slow down",
+      "(使)慢下来"
+     ]
+    },
+    {
+     "old": [
+      "except for",
+      "除……之外6.assoonas---就……"
+     ],
+     "new": [
+      "except for",
+      "除……之外"
+     ]
+    },
+    {
+     "old": [
+      "alarm clock",
+      "闹钟8.wakeup醒来"
+     ],
+     "new": [
+      "alarm clock",
+      "闹钟"
+     ]
+    },
+    {
+     "old": [
+      "go off",
+      "警报器等)突然发出巨响"
+     ],
+     "new": [
+      "go off",
+      "(警报器等)突然发出巨响"
+     ]
+    },
+    {
+     "old": [
+      "come off",
+      "从某物上）脱落，掉落"
+     ],
+     "new": [
+      "come off",
+      "（从某物上）脱落，掉落"
+     ]
+    },
+    {
+     "old": [
+      "possible",
+      "可能的；潜在的→possibly可能；或许→possibility可能性；可能发生的事"
+     ],
+     "new": [
+      "possible",
+      "可能的；潜在的"
+     ]
+    },
+    {
+     "old": [
+      "report",
+      "汇报；报道→reporter记者；报道者"
+     ],
+     "new": [
+      "report",
+      "汇报；报道"
+     ]
+    },
+    {
+     "old": [
+      "neighbour",
+      "邻居；邻人→neighbourhood街区；临近的地方"
+     ],
+     "new": [
+      "neighbour",
+      "邻居；邻人"
+     ]
+    },
+    {
+     "old": [
+      "near",
+      "近的；接近；靠近→nearly几乎；差不多；将近"
+     ],
+     "new": [
+      "near",
+      "近的；接近；靠近"
+     ]
+    },
+    {
+     "old": [
+      "prepare",
+      "准备；筹备→preparation准备（工作）；预备→"
+     ],
+     "new": [
+      "prepare",
+      "准备；筹备"
+     ]
+    },
+    {
+     "old": [
+      "bad",
+      "坏的；糟糕的（原级）；→worse&更坏（的）；更糟（的）（比较级）→worst&最坏（的）；最糟（的）"
+     ],
+     "new": [
+      "bad",
+      "坏的；糟糕的"
+     ]
+    },
+    {
+     "old": [
+      "thank",
+      "感谢；感谢→thankfully幸亏；感激地→thankful感激的；感谢的"
+     ],
+     "new": [
+      "thank",
+      "感谢"
+     ]
+    },
+    {
+     "old": [
+      "know",
+      "知道；了解→knowledge知识；学问→knowledgeable有知识的；博学的"
+     ],
+     "new": [
+      "know",
+      "知道；了解"
+     ]
+    },
+    {
+     "old": [
+      "think",
+      "认为；思考→thinking思考；想法→thought想法；思想（过去式/过去分词）→thoughtful深思的；体贴的"
+     ],
+     "new": [
+      "think",
+      "认为；思考"
+     ]
+    },
+    {
+     "old": [
+      "terrible",
+      "可怕的；糟糕的→terribly非常糟地；非常→terror恐惧；恐怖→terrifying令人恐惧的"
+     ],
+     "new": [
+      "terrible",
+      "可怕的；糟糕的"
+     ]
+    },
+    {
+     "old": [
+      "luck",
+      "运气；幸运→unlucky不幸的；不顺利的；不吉利的→lucky幸运的；侥幸的（反义词）→luckily幸运地"
+     ],
+     "new": [
+      "luck",
+      "运气；幸运"
+     ]
+    },
+    {
+     "old": [
+      "rain",
+      "雨；雨水；下雨→rainy阴雨的；多雨的→rainfall降雨量；降雨"
+     ],
+     "new": [
+      "rain",
+      "雨；雨水；下雨"
+     ]
+    },
+    {
+     "old": [
+      "What were you doing while it was snowing heavily?I was traveling on the train the",
+      "当时雪下得很大，你在做什么？那时我正在火车上旅行。"
+     ],
+     "new": [
+      "What were you doing while it was snowing heavily?I was traveling on the train then.",
+      "当时雪下得很大，你在做什么？那时我正在火车上旅行。"
+     ]
+    },
+    {
+     "old": [
+      "Dad gave her some chocolate and told her that they were hiding from an angry lio",
+      "爸爸给了她一些巧克力，并告诉她他们正在躲避一只愤怒的狮子。"
+     ],
+     "new": [
+      "Dad gave her some chocolate and told her that they were hiding from an angry lion.",
+      "爸爸给了她一些巧克力，并告诉她他们正在躲避一只愤怒的狮子。"
+     ],
+     "kind": "sentence"
+    }
+   ],
+   "add": [
+    {
+     "after": "alarm clock",
+     "en": "wake up",
+     "zh": "醒来",
+     "kind": "phrase",
+     "example": [
+      "I wake up early every morning.",
+      "我每天早上很早醒来。"
+     ]
+    }
+   ]
+  },
+  "Unit 6 Crossing Cultures（学习任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "bump",
+      "碰；撞碰撞；4.fist拳头"
+     ],
+     "new": [
+      "bump",
+      "碰；撞；碰撞"
+     ]
+    },
+    {
+     "old": [
+      "kiss",
+      "亲吻吻"
+     ],
+     "new": [
+      "kiss",
+      "亲吻；吻"
+     ]
+    },
+    {
+     "old": [
+      "Indian",
+      "印度的;印度人的印度人"
+     ],
+     "new": [
+      "Indian",
+      "印度的；印度人的；印度人"
+     ]
+    },
+    {
+     "old": [
+      "serving",
+      "分菜用的一份食物"
+     ],
+     "new": [
+      "serving",
+      "分菜用的；一份食物"
+     ]
+    },
+    {
+     "old": [
+      "blouse",
+      "女式)衬衫或短上衣"
+     ],
+     "new": [
+      "blouse",
+      "(女式)衬衫或短上衣"
+     ]
+    },
+    {
+     "old": [
+      "Asian",
+      "亚洲的亚洲人"
+     ],
+     "new": [
+      "Asian",
+      "亚洲的；亚洲人"
+     ]
+    },
+    {
+     "old": [
+      "cheer",
+      "欢呼庆祝"
+     ],
+     "new": [
+      "cheer",
+      "欢呼；庆祝"
+     ]
+    },
+    {
+     "old": [
+      "embarrass",
+      "使尴尬；使难堪→embarrassed尴尬的→embarrassing使人难堪的"
+     ],
+     "new": [
+      "embarrass",
+      "使尴尬；使难堪"
+     ]
+    },
+    {
+     "old": [
+      "confuse",
+      "使困惑；混淆→confused困惑的→confusion困惑；混乱→confusing令人困惑的"
+     ],
+     "new": [
+      "confuse",
+      "使困惑；混淆"
+     ]
+    },
+    {
+     "old": [
+      "common",
+      "常见的；普通的（反义词）→uncommon罕见的；不寻常的→commonly通常；常常"
+     ],
+     "new": [
+      "common",
+      "常见的；普通的"
+     ]
+    },
+    {
+     "old": [
+      "India",
+      "印度（国家名）→Indian印度的；印度人的；印度人"
+     ],
+     "new": [
+      "India",
+      "印度（国家名）"
+     ]
+    },
+    {
+     "old": [
+      "serve",
+      "服务；提供；端上（食物）→service服务；服务行业→server服务员；发球者"
+     ],
+     "new": [
+      "serve",
+      "服务；提供；端上（食物）"
+     ]
+    },
+    {
+     "old": [
+      "culture",
+      "文化；文明→cultural与文化有关的；文化的"
+     ],
+     "new": [
+      "culture",
+      "文化；文明"
+     ]
+    },
+    {
+     "old": [
+      "nice",
+      "好的；令人愉快的→nicely漂亮地；令人愉快地"
+     ],
+     "new": [
+      "nice",
+      "美好的；令人愉快的"
+     ]
+    },
+    {
+     "old": [
+      "safe",
+      "安全的（反义词）→unsafe不安全的；危险的→safety安全；安全处所"
+     ],
+     "new": [
+      "safe",
+      "安全的"
+     ]
+    },
+    {
+     "old": [
+      "Asia",
+      "亚洲（大洲名）→Asian亚洲的；亚洲人"
+     ],
+     "new": [
+      "Asia",
+      "亚洲（大洲名）"
+     ]
+    },
+    {
+     "old": [
+      "first",
+      "第一的；最初的；→首先；第一；第一；开始→firstly第一；首先"
+     ],
+     "new": [
+      "first",
+      "第一的；最初的；首先；第一；开始"
+     ]
+    },
+    {
+     "old": [
+      "second",
+      "第二的；第二；秒；第二名→secondly第二；其次"
+     ],
+     "new": [
+      "second",
+      "第二的；第二；秒；第二名"
+     ]
+    },
+    {
+     "old": [
+      "third",
+      "第三的；第三；三分之一；第三名→thirdly第三"
+     ],
+     "new": [
+      "third",
+      "第三的；第三；三分之一；第三名"
+     ]
+    },
+    {
+     "old": [
+      "impress",
+      "给……留下深刻印象→impression印象→impressed印象深刻的"
+     ],
+     "new": [
+      "impress",
+      "给……留下深刻印象"
+     ]
+    }
+   ],
+   "add": [
+    {
+     "after": "bump",
+     "en": "fist",
+     "zh": "拳头",
+     "kind": "word",
+     "ipa": "/fɪst/",
+     "example": [
+      "He held up his fist.",
+      "他举起了拳头。"
+     ]
+    }
+   ]
+  },
+  "Unit+7+To+Spend+or+to+Save（知识清单）（教师版）": {
+   "update": [
+    {
+     "old": [
+      "save money",
+      "存钱Isavemoneytobuyanewbike.我存钱想买一辆新自行车。"
+     ],
+     "new": [
+      "save money",
+      "存钱"
+     ]
+    },
+    {
+     "old": [
+      "put money aside",
+      "攒钱，储存零钱Youshouldputsomemoneyasideeveryweek."
+     ],
+     "new": [
+      "put money aside",
+      "攒钱，储存零钱"
+     ]
+    },
+    {
+     "old": [
+      "spend money on sth.",
+      "在某物上花钱Don’tspendmuchmoneyonsnacks."
+     ],
+     "new": [
+      "spend money on sth.",
+      "在某物上花钱"
+     ]
+    },
+    {
+     "old": [
+      "How much pocket money do you get every month?",
+      "一、询问零花钱与消费习惯"
+     ],
+     "new": [
+      "How much pocket money do you get every month?",
+      "你每个月有多少零花钱？"
+     ]
+    },
+    {
+     "old": [
+      "What do you usually spend your pocket money on?",
+      "你每个月有多少零花钱？"
+     ],
+     "new": [
+      "What do you usually spend your pocket money on?",
+      "你通常把零花钱花在什么地方？"
+     ]
+    },
+    {
+     "old": [
+      "Do you have the habit of saving money?",
+      "你通常把零花钱花在什么地方？"
+     ],
+     "new": [
+      "Do you have the habit of saving money?",
+      "你有存钱的习惯吗？"
+     ]
+    },
+    {
+     "old": [
+      "Where do you keep your savings?",
+      "你有存钱的习惯吗？"
+     ],
+     "new": [
+      "Where do you keep your savings?",
+      "你把存款存放在哪里？"
+     ]
+    },
+    {
+     "old": [
+      "Will you borrow money from your friends if you run out of money?",
+      "你把存款存放在哪里？"
+     ],
+     "new": [
+      "Will you borrow money from your friends if you run out of money?",
+      "如果钱花光了你会向朋友借钱吗？"
+     ]
+    },
+    {
+     "old": [
+      "You are really thrifty with your pocket money.",
+      "二、评价他人消费观念"
+     ],
+     "new": [
+      "You are really thrifty with your pocket money.",
+      "你花零花钱真的很节俭。"
+     ]
+    },
+    {
+     "old": [
+      "It’s generous of you to spend money helping poor kids.",
+      "你花零花钱真的很节俭。"
+     ],
+     "new": [
+      "It’s generous of you to spend money helping poor kids.",
+      "你愿意出钱帮助贫困孩子，很大方。"
+     ]
+    },
+    {
+     "old": [
+      "He is careless with money and always runs out quickly.",
+      "你愿意出钱帮助贫困孩子，很大方。"
+     ],
+     "new": [
+      "He is careless with money and always runs out quickly.",
+      "他花钱大手大脚，钱总是很快就花光。"
+     ]
+    },
+    {
+     "old": [
+      "Buying things without thinking is a bad habit.",
+      "他花钱大手大脚，钱总是很快就花光。"
+     ],
+     "new": [
+      "Buying things without thinking is a bad habit.",
+      "冲动消费是一个坏习惯。"
+     ]
+    },
+    {
+     "old": [
+      "You’d better form a good saving habit from young.",
+      "三、提出建议句型"
+     ],
+     "new": [
+      "You’d better form a good saving habit from young.",
+      "你最好从小养成存钱的好习惯。"
+     ]
+    },
+    {
+     "old": [
+      "Why not make a budget before shopping?",
+      "你最好从小养成存钱的好习惯。"
+     ],
+     "new": [
+      "Why not make a budget before shopping?",
+      "为什么不购物前做好预算呢？"
+     ]
+    },
+    {
+     "old": [
+      "You should cut down your spending on snacks.",
+      "为什么不购物前做好预算呢？"
+     ],
+     "new": [
+      "You should cut down your spending on snacks.",
+      "你应该减少在零食上的开销。"
+     ]
+    },
+    {
+     "old": [
+      "Try to only buy things that meet your real needs.",
+      "你应该减少在零食上的开销。"
+     ],
+     "new": [
+      "Try to only buy things that meet your real needs.",
+      "尽量只买满足你真实需求的物品"
+     ]
+    }
+   ],
+   "add": [
+    {
+     "after": "save money",
+     "en": "I save money to buy a new bike.",
+     "zh": "我存钱想买一辆新自行车。",
+     "kind": "sentence"
+    },
+    {
+     "after": "put money aside",
+     "en": "You should put some money aside every week.",
+     "zh": "你每周都该存一点钱。",
+     "kind": "sentence"
+    },
+    {
+     "after": "spend money on sth.",
+     "en": "Don’t spend much money on snacks.",
+     "zh": "别把大量钱花在零食上。",
+     "kind": "sentence"
+    }
+   ]
+  }
+ },
+ "8下": {
+  "Unit 1 Animal Friends 单元核心知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "born",
+      "出生天生的"
+     ],
+     "new": [
+      "born",
+      "出生；天生的"
+     ]
+    },
+    {
+     "old": [
+      "chemist .",
+      "化学家；药剂师"
+     ],
+     "new": [
+      "chemist",
+      "化学家；药剂师"
+     ],
+     "kind": "word",
+     "example": [
+      "",
+      "My uncle is a chemist.",
+      "我叔叔是一名化学家。"
+     ],
+     "ipa": "/ˈkemɪst/",
+     "ipa_old": [
+      ""
+     ]
+    },
+    {
+     "old": [
+      "novel",
+      "长篇）小说"
+     ],
+     "new": [
+      "novel",
+      "（长篇）小说"
+     ]
+    },
+    {
+     "old": [
+      "besides",
+      "除......之外"
+     ],
+     "new": [
+      "besides",
+      "除……之外"
+     ]
+    },
+    {
+     "old": [
+      "be named after",
+      "以...命名"
+     ],
+     "new": [
+      "be named after",
+      "以……命名"
+     ]
+    },
+    {
+     "old": [
+      "He spends all his free time with his grandso",
+      "他的所有空闲时间都是和他的孙子一起度过的。"
+     ],
+     "new": [
+      "He spends all his free time with his grandson.",
+      "他的所有空闲时间都是和他的孙子一起度过的。"
+     ],
+     "kind": "sentence"
+    },
+    {
+     "old": [
+      "Imagine entered the UK charts again and got to number 1.《",
+      "想象》再次进了英国音乐排行榜并且荣居第一。"
+     ],
+     "new": [
+      "Imagine entered the UK charts again and got to number 1.",
+      "《想象》再次进了英国音乐排行榜并且荣居第一。"
+     ]
+    }
+   ]
+  },
+  "Unit 2 It's a nice day, isn't it  单元核心知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "by",
+      "在......之前"
+     ],
+     "new": [
+      "by",
+      "在……之前"
+     ]
+    },
+    {
+     "old": [
+      "unsure .",
+      "无把握；不确知"
+     ],
+     "new": [
+      "unsure",
+      "无把握；不确知"
+     ],
+     "kind": "word",
+     "example": [
+      "",
+      "I am unsure about the answer.",
+      "我对这个答案没有把握。"
+     ],
+     "ipa": "/ˌʌnˈʃʊə/",
+     "ipa_old": [
+      ""
+     ]
+    },
+    {
+     "old": [
+      "secret",
+      "秘密；秘诀秘密的；保密的"
+     ],
+     "new": [
+      "secret",
+      "秘密；秘诀；秘密的；保密的"
+     ]
+    },
+    {
+     "old": [
+      "cost",
+      "花费花费；价钱"
+     ],
+     "new": [
+      "cost",
+      "花费；价钱"
+     ]
+    },
+    {
+     "old": [
+      "general",
+      "总的；普遍的将军"
+     ],
+     "new": [
+      "general",
+      "总的；普遍的；将军"
+     ]
+    },
+    {
+     "old": [
+      "be different from",
+      "与......不同"
+     ],
+     "new": [
+      "be different from",
+      "与……不同"
+     ]
+    },
+    {
+     "old": [
+      "feel unsure of",
+      "对......无把握；对......不自信"
+     ],
+     "new": [
+      "feel unsure of",
+      "对……无把握；对……不自信"
+     ]
+    },
+    {
+     "old": [
+      "depend on",
+      "依赖；视......而定"
+     ],
+     "new": [
+      "depend on",
+      "依赖；视……而定"
+     ]
+    },
+    {
+     "old": [
+      "It's natural to feel unsure of ourselves when starting conversations with strangers .",
+      "在和陌生人开始对话时，感到不自信是自然的。"
+     ],
+     "new": [
+      "It's natural to feel unsure of ourselves when starting conversations with strangers.",
+      "在和陌生人开始对话时，感到不自信是自然的。"
+     ]
+    },
+    {
+     "old": [
+      "Ben isn’t the only person that has experienced this situatio Ben",
+      "不是唯一经历过这种情形的人。"
+     ],
+     "new": [
+      "Ben isn’t the only person that has experienced this situation.",
+      "Ben不是唯一经历过这种情形的人。"
+     ],
+     "kind": "sentence"
+    }
+   ]
+  },
+  "Unit 3 Where would you like to visit  单元核心知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "jungle",
+      "热带）丛林"
+     ],
+     "new": [
+      "jungle",
+      "（热带）丛林"
+     ]
+    },
+    {
+     "old": [
+      "underground",
+      "地下的地铁"
+     ],
+     "new": [
+      "underground",
+      "地下的；地铁"
+     ]
+    },
+    {
+     "old": [
+      "sail",
+      "航行；在......上航行"
+     ],
+     "new": [
+      "sail",
+      "航行；在……上航行"
+     ]
+    },
+    {
+     "old": [
+      "translate...into...",
+      "把......翻译成......"
+     ],
+     "new": [
+      "translate...into...",
+      "把……翻译成……"
+     ]
+    },
+    {
+     "old": [
+      "And quite a few students said they dream of going to the moon one day.",
+      "相当多的学生说他们梦想有一天去"
+     ],
+     "new": [
+      "And quite a few students said they dream of going to the moon one day.",
+      "相当多的学生说他们梦想有一天去月球。"
+     ]
+    }
+   ]
+  },
+  "Unit 4 How can we become good learners （单元核心知识）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "novel",
+      "长篇）小说"
+     ],
+     "new": [
+      "novel",
+      "（长篇）小说"
+     ]
+    },
+    {
+     "old": [
+      "spoken English",
+      "语口语"
+     ],
+     "new": [
+      "spoken English",
+      "英语口语"
+     ]
+    },
+    {
+     "old": [
+      "look up the word in a dictionary",
+      "在词典中查单词lookitup"
+     ],
+     "new": [
+      "look up the word in a dictionary",
+      "在词典中查单词"
+     ]
+    },
+    {
+     "old": [
+      "the secret to ... ……",
+      "的秘诀"
+     ],
+     "new": [
+      "the secret to ...",
+      "……的秘诀"
+     ]
+    },
+    {
+     "old": [
+      "over and over again",
+      "一次又一词地"
+     ],
+     "new": [
+      "over and over again",
+      "一次又一次地"
+     ]
+    },
+    {
+     "old": [
+      "I was afraid to ask questions because of my poor pronunciatio",
+      "由于我的发音不好，我害怕提问。"
+     ],
+     "new": [
+      "I was afraid to ask questions because of my poor pronunciation.",
+      "由于我的发音不好，我害怕提问。"
+     ],
+     "kind": "sentence"
+    },
+    {
+     "old": [
+      "Everyone is born with the ability to lear",
+      "每个人天生都有学习的能力。"
+     ],
+     "new": [
+      "Everyone is born with the ability to learn.",
+      "每个人天生都有学习的能力。"
+     ],
+     "kind": "sentence"
+    },
+    {
+     "old": [
+      "Good learners often connect what they need to learn with something they are interested i",
+      "好的学习者常常将他们需要学习的内容与自己感兴趣的事物联系起来。"
+     ],
+     "new": [
+      "Good learners often connect what they need to learn with something they are interested in.",
+      "好的学习者常常将他们需要学习的内容与自己感兴趣的事物联系起来。"
+     ],
+     "kind": "sentence"
+    }
+   ]
+  },
+  "Unit 5 I think that mooncakes are delicious!（单元核心知识）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "dessert",
+      "饭后）甜点；甜食"
+     ],
+     "new": [
+      "dessert",
+      "（饭后）甜点；甜食"
+     ]
+    },
+    {
+     "old": [
+      "treat",
+      "款待；招待招待；请客"
+     ],
+     "new": [
+      "treat",
+      "款待；招待；请客"
+     ]
+    },
+    {
+     "old": [
+      "tie",
+      "领带捆；束"
+     ],
+     "new": [
+      "tie",
+      "领带；捆；束"
+     ]
+    },
+    {
+     "old": [
+      "firework",
+      "烟火；烟花（pl）烟花表演"
+     ],
+     "new": [
+      "firework",
+      "烟火；烟花；烟花表演"
+     ]
+    },
+    {
+     "old": [
+      "dust",
+      "沙土；尘土擦灰"
+     ],
+     "new": [
+      "dust",
+      "沙土；尘土；擦灰"
+     ]
+    },
+    {
+     "old": [
+      "smell",
+      "闻到；发出......气味；气味；臭味"
+     ],
+     "new": [
+      "smell",
+      "闻到；发出……气味；气味；臭味"
+     ]
+    },
+    {
+     "old": [
+      "coming",
+      "即将发生的；下一个的到来"
+     ],
+     "new": [
+      "coming",
+      "即将发生的；下一个的；到来"
+     ]
+    },
+    {
+     "old": [
+      "be similar to",
+      "与...相似"
+     ],
+     "new": [
+      "be similar to",
+      "与……相似"
+     ]
+    },
+    {
+     "old": [
+      "throw...at... ...",
+      "把...洒向..."
+     ],
+     "new": [
+      "throw...at...",
+      "……把……洒向……"
+     ]
+    },
+    {
+     "old": [
+      "in the shape of",
+      "呈...的形状"
+     ],
+     "new": [
+      "in the shape of",
+      "呈……的形状"
+     ]
+    },
+    {
+     "old": [
+      "steal...from...",
+      "从...偷..."
+     ],
+     "new": [
+      "steal...from...",
+      "从……偷……"
+     ]
+    },
+    {
+     "old": [
+      "the tradition of... ....",
+      "的传统"
+     ],
+     "new": [
+      "the tradition of...",
+      "……的传统"
+     ]
+    },
+    {
+     "old": [
+      "share...with... ...",
+      "和...分享..."
+     ],
+     "new": [
+      "share...with...",
+      "……和……分享……"
+     ]
+    },
+    {
+     "old": [
+      "one...the other...",
+      "两者中)一个...另一个..."
+     ],
+     "new": [
+      "one...the other...",
+      "(两者中)一个……另一个……"
+     ]
+    },
+    {
+     "old": [
+      "a symbol of... ....",
+      "的象征"
+     ],
+     "new": [
+      "a symbol of...",
+      "……的象征"
+     ]
+    },
+    {
+     "old": [
+      "say goodbye to",
+      "向...告别"
+     ],
+     "new": [
+      "say goodbye to",
+      "向……告别"
+     ]
+    },
+    {
+     "old": [
+      "the beginning of... ...",
+      "的开始"
+     ],
+     "new": [
+      "the beginning of...",
+      "……的开始"
+     ]
+    },
+    {
+     "old": [
+      "be known as... ...",
+      "被称为..."
+     ],
+     "new": [
+      "be known as...",
+      "……被称为……"
+     ]
+    },
+    {
+     "old": [
+      "show respect for...",
+      "向...表达敬意"
+     ],
+     "new": [
+      "show respect for...",
+      "向……表达敬意"
+     ]
+    },
+    {
+     "old": [
+      "tie...to...",
+      "把...系在...上"
+     ],
+     "new": [
+      "tie...to...",
+      "把……系在……上"
+     ]
+    },
+    {
+     "old": [
+      "be connected with...",
+      "与...联系起来"
+     ],
+     "new": [
+      "be connected with...",
+      "与……联系起来"
+     ]
+    },
+    {
+     "old": [
+      "New Year is wonderful time when family and friends come together to say goodbye to the old year and welcome the new one .",
+      "新年是亲朋好友聚在一堂辞旧迎新的美妙的时刻。"
+     ],
+     "new": [
+      "New Year is wonderful time when family and friends come together to say goodbye to the old year and welcome the new one.",
+      "新年是亲朋好友聚在一堂辞旧迎新的美妙的时刻。"
+     ]
+    },
+    {
+     "old": [
+      "At midnight they sing Auld Lang Syne,a traditional Scottish song, to remember friends and family .",
+      "在午夜时分，他们唱起苏格兰传统歌曲《友谊地久天长》，来怀念朋友和家人。"
+     ],
+     "new": [
+      "At midnight they sing Auld Lang Syne,a traditional Scottish song, to remember friends and family.",
+      "在午夜时分，他们唱起苏格兰传统歌曲《友谊地久天长》，来怀念朋友和家人。"
+     ]
+    },
+    {
+     "old": [
+      "People sweep out dust from their houses, hang couplets,set off fireworks,and enjoy lion or dragon dances .",
+      "人们打扫房屋，挂春联，放鞭炮，并欣赏舞狮或舞龙表演。"
+     ],
+     "new": [
+      "People sweep out dust from their houses, hang couplets,set off fireworks,and enjoy lion or dragon dances.",
+      "人们打扫房屋，挂春联，放鞭炮，并欣赏舞狮或舞龙表演。"
+     ]
+    }
+   ]
+  },
+  "Unit 6 Could you please tell me where the restrooms are（单元核心知识）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "mail",
+      "邮寄；发电子邮件邮件"
+     ],
+     "new": [
+      "mail",
+      "邮寄；发电子邮件；邮件"
+     ]
+    },
+    {
+     "old": [
+      "underground",
+      "地下的地铁"
+     ],
+     "new": [
+      "underground",
+      "地下的；地铁"
+     ]
+    },
+    {
+     "old": [
+      "go along",
+      "沿着..走"
+     ],
+     "new": [
+      "go along",
+      "沿着……走"
+     ]
+    },
+    {
+     "old": [
+      "betwee .. and",
+      "在......和......之间"
+     ],
+     "new": [
+      "between... and",
+      "在……和……之间"
+     ]
+    },
+    {
+     "old": [
+      "start/begin with",
+      "以......开始"
+     ],
+     "new": [
+      "start/begin with",
+      "以……开始"
+     ]
+    },
+    {
+     "old": [
+      "on one's way to",
+      "在某人去......的路上"
+     ],
+     "new": [
+      "on one's way to",
+      "在某人去……的路上"
+     ]
+    },
+    {
+     "old": [
+      "That is because...",
+      "那是因为......"
+     ],
+     "new": [
+      "That is because...",
+      "那是因为……"
+     ]
+    },
+    {
+     "old": [
+      "communicate with",
+      "与......交流/沟通"
+     ],
+     "new": [
+      "communicate with",
+      "与……交流/沟通"
+     ]
+    },
+    {
+     "old": [
+      "on the corner of",
+      "在......的拐角处"
+     ],
+     "new": [
+      "on the corner of",
+      "在……的拐角处"
+     ]
+    },
+    {
+     "old": [
+      "That is because it is a very direct questio",
+      "那是因为这是一个非常直接的问题。"
+     ],
+     "new": [
+      "That is because it is a very direct question.",
+      "那是因为这是一个非常直接的问题。"
+     ],
+     "kind": "sentence"
+    }
+   ]
+  },
+  "Unit 7 I used to be afraid of the dark.（单元核心知识）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "interview",
+      "采访；面试面试；访谈"
+     ],
+     "new": [
+      "interview",
+      "采访；面试；访谈"
+     ]
+    },
+    {
+     "old": [
+      "Asian",
+      "亚洲(人)的亚洲人"
+     ],
+     "new": [
+      "Asian",
+      "亚洲(人)的；亚洲人"
+     ]
+    },
+    {
+     "old": [
+      "guard",
+      "警卫；看守守卫；保卫"
+     ],
+     "new": [
+      "guard",
+      "警卫；看守；守卫；保卫"
+     ]
+    },
+    {
+     "old": [
+      "European",
+      "欧洲(人)的欧洲人"
+     ],
+     "new": [
+      "European",
+      "欧洲(人)的；欧洲人"
+     ]
+    },
+    {
+     "old": [
+      "African",
+      "非洲(人)的非洲人"
+     ],
+     "new": [
+      "African",
+      "非洲(人)的；非洲人"
+     ]
+    },
+    {
+     "old": [
+      "British",
+      "国(人)的"
+     ],
+     "new": [
+      "British",
+      "英国(人)的"
+     ]
+    },
+    {
+     "old": [
+      "public",
+      "民众公开的；公众的"
+     ],
+     "new": [
+      "public",
+      "民众；公开的；公众的"
+     ]
+    },
+    {
+     "old": [
+      "be interested in",
+      "对..感兴趣"
+     ],
+     "new": [
+      "be interested in",
+      "对……感兴趣"
+     ]
+    },
+    {
+     "old": [
+      "from time to time",
+      "时常：有时"
+     ],
+     "new": [
+      "from time to time",
+      "时常；有时"
+     ]
+    },
+    {
+     "old": [
+      "hang out",
+      "闲逛：常去某处"
+     ],
+     "new": [
+      "hang out",
+      "闲逛；常去某处"
+     ]
+    },
+    {
+     "old": [
+      "be nervous about",
+      "对..感到紧张/焦虑"
+     ],
+     "new": [
+      "be nervous about",
+      "对……感到紧张/焦虑"
+     ]
+    },
+    {
+     "old": [
+      "take pride in=be proud of",
+      "为...感到自豪"
+     ],
+     "new": [
+      "take pride in=be proud of",
+      "为……感到自豪"
+     ]
+    },
+    {
+     "old": [
+      "be active in",
+      "在......方面积极"
+     ],
+     "new": [
+      "be active in",
+      "在……方面积极"
+     ]
+    },
+    {
+     "old": [
+      "She advised them to talk with their son in perso",
+      "她建议他们亲自和儿子谈谈。"
+     ],
+     "new": [
+      "She advised them to talk with their son in person.",
+      "她建议他们亲自和儿子谈谈。"
+     ],
+     "kind": "sentence"
+    }
+   ]
+  },
+  "Unit 8 What are the shirts made of（单元核心知识）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "blouse",
+      "女士）短上衣；衬衫"
+     ],
+     "new": [
+      "blouse",
+      "（女士）短上衣；衬衫"
+     ]
+    },
+    {
+     "old": [
+      "sliver",
+      "银，银器；银色的"
+     ],
+     "new": [
+      "silver",
+      "银，银器；银色的"
+     ],
+     "example": [
+      "That sliver bell is very pretty.",
+      "That silver bell is very pretty.",
+      "那个银色的小铃铛特别好看。"
+     ],
+     "ipa": "/ˈsɪlvə/",
+     "ipa_old": [
+      "",
+      "/ˈslɪvə/"
+     ]
+    },
+    {
+     "old": [
+      "cap",
+      "尤指有帽舌的）帽"
+     ],
+     "new": [
+      "cap",
+      "（尤指有帽舌的）帽"
+     ]
+    },
+    {
+     "old": [
+      "glove",
+      "分手指的）手套"
+     ],
+     "new": [
+      "glove",
+      "（分手指的）手套"
+     ]
+    },
+    {
+     "old": [
+      "historical",
+      "有关）历史的"
+     ],
+     "new": [
+      "historical",
+      "（有关）历史的"
+     ]
+    },
+    {
+     "old": [
+      "buy sth.for +",
+      "价格以多少钱买……"
+     ],
+     "new": [
+      "buy sth.for ...",
+      "以多少钱买……"
+     ]
+    },
+    {
+     "old": [
+      "a symbol of/symbols of ……",
+      "的象征"
+     ],
+     "new": [
+      "a symbol of/symbols of ……",
+      "……的象征"
+     ]
+    },
+    {
+     "old": [
+      "good wishes",
+      "好的祝愿"
+     ],
+     "new": [
+      "good wishes",
+      "美好的祝愿"
+     ]
+    },
+    {
+     "old": [
+      "put...o ..",
+      "把……放/贴在……上"
+     ],
+     "new": [
+      "put...on...",
+      "把……放/贴在……上"
+     ]
+    },
+    {
+     "old": [
+      "What’ s the ring made of ? It’s made of silver",
+      "1.这枚戒指是什么材质的？它是由银制作的。"
+     ],
+     "new": [
+      "What’s the ring made of ? It’s made of silver",
+      "这枚戒指是什么材质的？它是由银制作的。"
+     ]
+    },
+    {
+     "old": [
+      "China is famous for tea.",
+      "2.中国以茶著称。"
+     ],
+     "new": [
+      "China is famous for tea.",
+      "中国以茶著称。"
+     ]
+    },
+    {
+     "old": [
+      "Hangzhou is widely known for its tea.",
+      "3.杭州以茶而广为人知。"
+     ],
+     "new": [
+      "Hangzhou is widely known for its tea.",
+      "杭州以茶而广为人知。"
+     ]
+    },
+    {
+     "old": [
+      "As far as I know, tea plants are grown on the sides of mountains.",
+      "4.据我所知，茶是在山坡上种植的。"
+     ],
+     "new": [
+      "As far as I know, tea plants are grown on the sides of mountains.",
+      "据我所知，茶是在山坡上种植的。"
+     ]
+    },
+    {
+     "old": [
+      "When the leaves are ready, they are picked by hand.",
+      "5.当叶子成熟时，人们手工采摘。"
+     ],
+     "new": [
+      "When the leaves are ready, they are picked by hand.",
+      "当叶子成熟时，人们手工采摘。"
+     ]
+    },
+    {
+     "old": [
+      "It seems that people all over the world drink Chinese tea.",
+      "6.似乎世界各地的人都喝中国茶。"
+     ],
+     "new": [
+      "It seems that people all over the world drink Chinese tea.",
+      "似乎世界各地的人都喝中国茶。"
+     ]
+    },
+    {
+     "old": [
+      "People say that tea is good for both health and business.",
+      "7.人们常说茶对健康和商业都有好处。"
+     ],
+     "new": [
+      "People say that tea is good for both health and business.",
+      "人们常说茶对健康和商业都有好处。"
+     ]
+    },
+    {
+     "old": [
+      "No matter what you may buy, you might think those products are made in those countries.",
+      "8.无论你买什么，你会认为那些产品是在那些国家制造的。"
+     ],
+     "new": [
+      "No matter what you may buy, you might think those products are made in those countries.",
+      "无论你买什么，你会认为那些产品是在那些国家制造的。"
+     ]
+    },
+    {
+     "old": [
+      "Americans can hardly avoid buying products made in China.",
+      "9.美国人几乎不能避免买到中国制造的产品。"
+     ],
+     "new": [
+      "Americans can hardly avoid buying products made in China.",
+      "美国人几乎不能避免买到中国制造的产品。"
+     ]
+    },
+    {
+     "old": [
+      "China is so good at making these everyday things.",
+      "10.中国如此擅长制作这些日常用品。"
+     ],
+     "new": [
+      "China is so good at making these everyday things.",
+      "中国如此擅长制作这些日常用品。"
+     ]
+    },
+    {
+     "old": [
+      "We are paid by the boss on the last Friday of each month.",
+      "11.在每月的最后一个星期五，老板付给我们薪水。"
+     ],
+     "new": [
+      "We are paid by the boss on the last Friday of each month.",
+      "在每月的最后一个星期五，老板付给我们薪水。"
+     ]
+    },
+    {
+     "old": [
+      "Most of the earth’s surface is covered by water.",
+      "12.地球表面大部分被水覆盖。"
+     ],
+     "new": [
+      "Most of the earth’s surface is covered by water.",
+      "地球表面大部分被水覆盖。"
+     ]
+    },
+    {
+     "old": [
+      "Careless driving causes many traffic accidents.",
+      "13.粗心驾驶导致了许多交通事故。"
+     ],
+     "new": [
+      "Careless driving causes many traffic accidents.",
+      "粗心驾驶导致了许多交通事故。"
+     ]
+    },
+    {
+     "old": [
+      "Children under 18 are not allowed to watch the show without parents.",
+      "14.十八岁以下孩子没有家长（陪同）不允许看这个节目"
+     ],
+     "new": [
+      "Children under 18 are not allowed to watch the show without parents.",
+      "十八岁以下孩子没有家长（陪同）不允许看这个节目"
+     ]
+    },
+    {
+     "old": [
+      "The most common things are turned into objects of beauty.",
+      "5.这些最普通的东西变成了美的物体。"
+     ],
+     "new": [
+      "The most common things are turned into objects of beauty.",
+      "这些最普通的东西变成了美的物体。"
+     ]
+    },
+    {
+     "old": [
+      "When the lanterns are lit, they slowly rise into the air.",
+      "16.当灯笼被点燃时，它们会慢慢升到空中。"
+     ],
+     "new": [
+      "When the lanterns are lit, they slowly rise into the air.",
+      "当灯笼被点燃时，它们会慢慢升到空中。"
+     ]
+    },
+    {
+     "old": [
+      "Each different part of China has its own special forms of traditional",
+      "17.中国的每一个不同地方都有他自己的特殊的传统艺术形式。"
+     ],
+     "new": [
+      "Each different part of China has its own special forms of traditional",
+      "中国的每一个不同地方都有他自己的特殊的传统艺术形式。"
+     ]
+    },
+    {
+     "old": [
+      "It takes several weeks to complete everything",
+      "18.完成一切要花费几周的时间。"
+     ],
+     "new": [
+      "It takes several weeks to complete everything",
+      "完成一切要花费几周的时间。"
+     ]
+    },
+    {
+     "old": [
+      "Cheese is made from milk.",
+      "19.奶酪是牛奶制成的。"
+     ],
+     "new": [
+      "Cheese is made from milk.",
+      "奶酪是牛奶制成的。"
+     ]
+    },
+    {
+     "old": [
+      "Postcards are sent to people's homes by the postma",
+      "20.明信片被邮递员送到人们家中。"
+     ],
+     "new": [
+      "Postcards are sent to people's homes by the postman.",
+      "明信片被邮递员送到人们家中。"
+     ],
+     "kind": "sentence"
+    }
+   ]
+  }
+ },
+ "9全一册": {
+  "Unit 1 Power of Ideas 单元必背知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "Super See",
+      "是一副设计用来保护人们眼睛的太阳镜。"
+     ],
+     "new": [
+      "Super See is a pair of sunglasses designed to protect people's eyes.",
+      "Super See是一副设计用来保护人们眼睛的太阳镜。"
+     ],
+     "kind": "sentence",
+     "example": [
+      "My new Super See sunglasses protect my eyes well.",
+      "",
+      ""
+     ]
+    },
+    {
+     "old": [
+      "News could travel much more rapidly with inventions like the radio and the televisio",
+      "借助收音机和电视这类发明，新闻的传播速度可以快得多。"
+     ],
+     "new": [
+      "News could travel much more rapidly with inventions like the radio and the television.",
+      "借助收音机和电视这类发明，新闻的传播速度可以快得多。"
+     ],
+     "kind": "sentence"
+    }
+   ]
+  },
+  "Unit 10 Symbols of China 单元必背知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "zone",
+      "有某特色或作用的）地区；地带将……分成区（或划成带）"
+     ],
+     "new": [
+      "zone",
+      "（有某特色或作用的）地区；地带；将……分成区（或划成带）"
+     ]
+    },
+    {
+     "old": [
+      "region",
+      "通常界限不明的）地区；区域"
+     ],
+     "new": [
+      "region",
+      "（通常界限不明的）地区；区域"
+     ]
+    },
+    {
+     "old": [
+      "cocoon",
+      "茧；保护膜把……包围起来保护"
+     ],
+     "new": [
+      "cocoon",
+      "茧；保护膜；把……包围起来保护"
+     ]
+    },
+    {
+     "old": [
+      "weave",
+      "用手或机器）编；织"
+     ],
+     "new": [
+      "weave",
+      "（用手或机器）编；织"
+     ]
+    }
+   ]
+  },
+  "Unit 11 Open to New Beginning 单元必背知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "graduate",
+      "毕业毕业生"
+     ],
+     "new": [
+      "graduate",
+      "毕业；毕业生"
+     ]
+    },
+    {
+     "old": [
+      "Our teacher always encourages us to try agai",
+      "老师总是鼓励我们再试一次。"
+     ],
+     "new": [
+      "Our teacher always encourages us to try again.",
+      "老师总是鼓励我们再试一次。"
+     ],
+     "kind": "sentence"
+    }
+   ]
+  },
+  "Unit 2 Beyond Earth 单元必背知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "in case",
+      "宇宙飞船"
+     ],
+     "new": [
+      "in case",
+      "以防万一"
+     ],
+     "example": [
+      "The in case flies to the far space.",
+      "Take an umbrella in case it rains.",
+      "带把伞，以防下雨。"
+     ]
+    },
+    {
+     "old": [
+      "board",
+      "以防万一"
+     ],
+     "new": [
+      "board",
+      "板；牌子"
+     ],
+     "example": [
+      "Take an umbrella just in case rain.",
+      "The teacher wrote my name on the board.",
+      "老师把我的名字写在了板子上。"
+     ]
+    },
+    {
+     "old": [
+      "on board",
+      "板；牌子"
+     ],
+     "new": [
+      "on board",
+      "在船（或火车、飞机）上"
+     ]
+    },
+    {
+     "old": [
+      "billion",
+      "在船（或火车、飞机）上"
+     ],
+     "new": [
+      "billion",
+      "十亿"
+     ]
+    },
+    {
+     "old": [
+      "trillion",
+      "十亿"
+     ],
+     "new": [
+      "trillion",
+      "万亿；兆"
+     ]
+    },
+    {
+     "old": [
+      "completely",
+      "万亿；兆"
+     ],
+     "new": [
+      "completely",
+      "彻底地；完全地"
+     ]
+    },
+    {
+     "old": [
+      "cooperate",
+      "彻底地；完全地"
+     ],
+     "new": [
+      "cooperate",
+      "合作；协作"
+     ]
+    },
+    {
+     "old": [
+      "cooperate with",
+      "合作；协作"
+     ],
+     "new": [
+      "cooperate with",
+      "合作；协作；配合"
+     ]
+    },
+    {
+     "old": [
+      "set foot on",
+      "合作；协作；配合"
+     ],
+     "new": [
+      "set foot on",
+      "踏上；访问；参观（某地）"
+     ]
+    },
+    {
+     "old": [
+      "galaxy",
+      "访问；参观（某地）"
+     ],
+     "new": [
+      "galaxy",
+      "星系"
+     ]
+    },
+    {
+     "old": [
+      "unmanned",
+      "星系"
+     ],
+     "new": [
+      "unmanned",
+      "无（需）人操作的"
+     ]
+    },
+    {
+     "old": [
+      "craft",
+      "无（需）人操作的"
+     ],
+     "new": [
+      "craft",
+      "技艺；工艺；飞行器；船"
+     ]
+    },
+    {
+     "old": [
+      "spaceship",
+      "技艺；工艺；飞行器；船"
+     ],
+     "new": [
+      "spaceship",
+      "（航天）飞船"
+     ]
+    },
+    {
+     "old": [
+      "survey",
+      "（航天）飞船"
+     ],
+     "new": [
+      "survey",
+      "测绘；民意调查"
+     ]
+    },
+    {
+     "old": [
+      "crowded",
+      "测绘；民意调查"
+     ],
+     "new": [
+      "crowded",
+      "人（太）多的；拥挤的"
+     ]
+    },
+    {
+     "old": [
+      "operate",
+      "人（太）多的；拥挤的"
+     ],
+     "new": [
+      "operate",
+      "操作；运行"
+     ]
+    }
+   ],
+   "add": [
+    {
+     "after": "mysterious",
+     "en": "spacecraft",
+     "zh": "宇宙飞船",
+     "kind": "word",
+     "ipa": "/ˈspeɪskrɑːft/",
+     "example": [
+      "The spacecraft flies to the moon.",
+      "宇宙飞船飞向月球。"
+     ]
+    }
+   ]
+  },
+  "Unit 3 Feel the Rhythm 单元必背知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "deaf",
+      "女警察"
+     ],
+     "new": [
+      "deaf",
+      "聋的"
+     ]
+    },
+    {
+     "old": [
+      "composer",
+      "聋的"
+     ],
+     "new": [
+      "composer",
+      "作曲家"
+     ]
+    },
+    {
+     "old": [
+      "electronic",
+      "作曲家"
+     ],
+     "new": [
+      "electronic",
+      "电子的"
+     ]
+    },
+    {
+     "old": [
+      "download",
+      "电子的"
+     ],
+     "new": [
+      "download",
+      "下载；已下载的数据资料"
+     ]
+    },
+    {
+     "old": [
+      "rating",
+      "下载；已下载的数据资料"
+     ],
+     "new": [
+      "rating",
+      "评分；等级"
+     ]
+    },
+    {
+     "old": [
+      "hats off",
+      "评分；等级"
+     ],
+     "new": [
+      "hats off",
+      "（向某人）表示敬佩"
+     ]
+    },
+    {
+     "old": [
+      "genius",
+      "（向某人）表示敬佩"
+     ],
+     "new": [
+      "genius",
+      "天才人物；天赋"
+     ]
+    },
+    {
+     "old": [
+      "pianist",
+      "天才人物；天赋"
+     ],
+     "new": [
+      "pianist",
+      "钢琴家；钢琴演奏者"
+     ]
+    },
+    {
+     "old": [
+      "gifted",
+      "钢琴家；钢琴演奏者"
+     ],
+     "new": [
+      "gifted",
+      "有天赋的"
+     ]
+    },
+    {
+     "old": [
+      "outdo",
+      "有天赋的"
+     ],
+     "new": [
+      "outdo",
+      "胜过；超过"
+     ]
+    },
+    {
+     "old": [
+      "outdone",
+      "胜过；超过"
+     ],
+     "new": [
+      "outdone",
+      "胜过"
+     ]
+    },
+    {
+     "old": [
+      "widen",
+      "胜过"
+     ],
+     "new": [
+      "widen",
+      "拓宽；（使）扩展"
+     ]
+    },
+    {
+     "old": [
+      "soul",
+      "拓宽；（使）扩展"
+     ],
+     "new": [
+      "soul",
+      "真挚情感；灵魂"
+     ]
+    },
+    {
+     "old": [
+      "look down on",
+      "真挚情感；灵魂"
+     ],
+     "new": [
+      "look down on",
+      "轻视；蔑视"
+     ]
+    },
+    {
+     "old": [
+      "Polish",
+      "轻视；蔑视"
+     ],
+     "new": [
+      "Polish",
+      "波兰的；波兰人；波兰语"
+     ]
+    },
+    {
+     "old": [
+      "characteristic",
+      "波兰的；波兰人；波兰语"
+     ],
+     "new": [
+      "characteristic",
+      "特征；品质；典型的；独特的"
+     ]
+    },
+    {
+     "old": [
+      "valuable",
+      "特征；品质；典型的；独特的"
+     ],
+     "new": [
+      "valuable",
+      "宝贵的；贵重的"
+     ]
+    },
+    {
+     "old": [
+      "proudly",
+      "宝贵的；贵重的"
+     ],
+     "new": [
+      "proudly",
+      "自豪地；壮观地"
+     ]
+    },
+    {
+     "old": [
+      "funeral",
+      "自豪地；壮观地"
+     ],
+     "new": [
+      "funeral",
+      "葬礼"
+     ]
+    },
+    {
+     "old": [
+      "young and old",
+      "葬礼"
+     ],
+     "new": [
+      "young and old",
+      "老老少少"
+     ]
+    },
+    {
+     "old": [
+      "profession",
+      "老老少少"
+     ],
+     "new": [
+      "profession",
+      "职业；行业"
+     ]
+    },
+    {
+     "old": [
+      "contribution",
+      "职业；行业"
+     ],
+     "new": [
+      "contribution",
+      "贡献；捐款"
+     ]
+    },
+    {
+     "old": [
+      "cartoon",
+      "贡献；捐款"
+     ],
+     "new": [
+      "cartoon",
+      "动画片；漫画"
+     ]
+    },
+    {
+     "old": [
+      "fair",
+      "动画片；漫画"
+     ],
+     "new": [
+      "fair",
+      "公平的；合理的；露天游乐场；集市"
+     ]
+    },
+    {
+     "old": [
+      "fair and square",
+      "公平的；合理的；露天游乐场；集市"
+     ],
+     "new": [
+      "fair and square",
+      "光明正大"
+     ]
+    },
+    {
+     "old": [
+      "tape",
+      "光明正大"
+     ],
+     "new": [
+      "tape",
+      "磁带；录像带"
+     ]
+    },
+    {
+     "old": [
+      "tap",
+      "磁带；录像带"
+     ],
+     "new": [
+      "tap",
+      "用（手或脚）打节拍；轻敲；水龙头；轻拍"
+     ]
+    },
+    {
+     "old": [
+      "tap one's feet",
+      "用（手或脚）打节拍；轻敲；水龙头；轻拍"
+     ],
+     "new": [
+      "tap one's feet",
+      "用脚打节拍"
+     ]
+    },
+    {
+     "old": [
+      "champion",
+      "用脚打节拍"
+     ],
+     "new": [
+      "champion",
+      "冠军；捍卫"
+     ]
+    },
+    {
+     "old": [
+      "finger",
+      "冠军；捍卫"
+     ],
+     "new": [
+      "finger",
+      "手指"
+     ]
+    },
+    {
+     "old": [
+      "schoolmate",
+      "手指"
+     ],
+     "new": [
+      "schoolmate",
+      "同学"
+     ]
+    },
+    {
+     "old": [
+      "nowadays",
+      "同学"
+     ],
+     "new": [
+      "nowadays",
+      "现在；目前"
+     ]
+    },
+    {
+     "old": [
+      "imagination",
+      "现在；目前；认为"
+     ],
+     "new": [
+      "imagination",
+      "想象力；想象"
+     ]
+    },
+    {
+     "old": [
+      "Chris",
+      "在五岁的时候就对弹钢琴产生了兴趣。"
+     ],
+     "new": [
+      "Chris began to show an interest in playing the piano when he was five years old.",
+      "Chris在五岁的时候就对弹钢琴产生了兴趣。"
+     ],
+     "kind": "sentence",
+     "example": [
+      "Chris likes to play the piano every day.",
+      "",
+      ""
+     ],
+     "ipa": "",
+     "ipa_old": [
+      "",
+      "/krɪs/"
+     ]
+    },
+    {
+     "old": [
+      "Today, the Polish people proudly think of Poland as the country of Chopi",
+      "如今，波兰人民自豪地将波兰视为肖邦之国。"
+     ],
+     "new": [
+      "Today, the Polish people proudly think of Poland as the country of Chopin.",
+      "如今，波兰人民自豪地将波兰视为肖邦之国。"
+     ],
+     "kind": "sentence"
+    },
+    {
+     "old": [
+      "Boya was a gifted musicia He played the guqin with all his soul, but it was only fully understood by his friend Zhong Ziqi.",
+      "伯牙是一位有天赋的音乐家。他全身心地弹奏古琴，但只有他的朋友钟子期能完全听懂。"
+     ],
+     "new": [
+      "Boya was a gifted musician. He played the guqin with all his soul, but it was only fully understood by his friend Zhong Ziqi.",
+      "伯牙是一位有天赋的音乐家。他全身心地弹奏古琴，但只有他的朋友钟子期能完全听懂。"
+     ]
+    },
+    {
+     "old": [
+      "The term zhiyin is now used to describe a friend who knows you well. “",
+      "知音”（懂音乐）这个词现在用来形容非常了解你的朋友。"
+     ],
+     "new": [
+      "The term zhiyin is now used to describe a friend who knows you well.",
+      "“知音”（懂音乐）这个词现在用来形容非常了解你的朋友。"
+     ]
+    }
+   ],
+   "add": [
+    {
+     "after": "poet",
+     "en": "policewoman",
+     "zh": "女警察",
+     "kind": "word",
+     "ipa": "/pəˈliːswʊmən/",
+     "example": [
+      "The policewoman helps the little boy.",
+      "女警察帮助那个小男孩。"
+     ]
+    }
+   ]
+  },
+  "Unit 4 More than a Game 单元必背知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "motto",
+      "号；格言"
+     ],
+     "new": [
+      "motto",
+      "口号；格言"
+     ]
+    },
+    {
+     "old": [
+      "Peter performed a smooth handoff to Han Li",
+      "彼得顺利地把接力棒传给了韩林。"
+     ],
+     "new": [
+      "Peter performed a smooth handoff to Han Lin.",
+      "彼得顺利地把接力棒传给了韩林。"
+     ],
+     "kind": "sentence"
+    },
+    {
+     "old": [
+      "Li Lei was making up ground on Han Li",
+      "李雷正在追赶韩林。"
+     ],
+     "new": [
+      "Li Lei was making up ground on Han Lin.",
+      "李雷正在追赶韩林。"
+     ],
+     "kind": "sentence"
+    }
+   ]
+  },
+  "Unit 5 Let's Celebrate! 单元必背知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "row",
+      "划(船)一排；一列"
+     ],
+     "new": [
+      "row",
+      "划(船)；一排；一列"
+     ]
+    },
+    {
+     "old": [
+      "policeman",
+      "男)警察"
+     ],
+     "new": [
+      "policeman",
+      "(男)警察"
+     ]
+    },
+    {
+     "old": [
+      "president",
+      "公司)董事长；主席；总统"
+     ],
+     "new": [
+      "president",
+      "(公司)董事长；主席；总统"
+     ]
+    },
+    {
+     "old": [
+      "compound",
+      "复合的复合词；混合物"
+     ],
+     "new": [
+      "compound",
+      "复合的；复合词；混合物"
+     ]
+    },
+    {
+     "old": [
+      "reunite",
+      "使)再次相聚"
+     ],
+     "new": [
+      "reunite",
+      "(使)再次相聚"
+     ]
+    },
+    {
+     "old": [
+      "dust",
+      "尘土擦去"
+     ],
+     "new": [
+      "dust",
+      "尘土；擦去"
+     ]
+    },
+    {
+     "old": [
+      "fool",
+      "蠢人；傻瓜欺骗powder/'pavdə(r)/粉末；细面"
+     ],
+     "new": [
+      "fool",
+      "蠢人；傻瓜；欺骗"
+     ]
+    },
+    {
+     "old": [
+      "turn pale",
+      "1、变得苍白"
+     ],
+     "new": [
+      "turn pale",
+      "变得苍白"
+     ]
+    },
+    {
+     "old": [
+      "almost get lost",
+      "2、差点迷路"
+     ],
+     "new": [
+      "almost get lost",
+      "差点迷路"
+     ]
+    },
+    {
+     "old": [
+      "on a business trip",
+      "3、出差"
+     ],
+     "new": [
+      "on a business trip",
+      "出差"
+     ]
+    },
+    {
+     "old": [
+      "go all out for your dream",
+      "4、为梦想全力以赴"
+     ],
+     "new": [
+      "go all out for your dream",
+      "为梦想全力以赴"
+     ]
+    },
+    {
+     "old": [
+      "wait for",
+      "5、等待"
+     ],
+     "new": [
+      "wait for",
+      "等待"
+     ]
+    },
+    {
+     "old": [
+      "reunite with family members",
+      "6、与家人团聚"
+     ],
+     "new": [
+      "reunite with family members",
+      "与家人团聚"
+     ]
+    },
+    {
+     "old": [
+      "admire the full moon",
+      "7、赏月"
+     ],
+     "new": [
+      "admire the full moon",
+      "赏月"
+     ]
+    },
+    {
+     "old": [
+      "in the shape of...",
+      "8、呈……形状"
+     ],
+     "new": [
+      "in the shape of...",
+      "呈……形状"
+     ]
+    },
+    {
+     "old": [
+      "show one’s best wishes for...",
+      "9、表达某人对……的美好祝愿"
+     ],
+     "new": [
+      "show one’s best wishes for...",
+      "表达某人对……的美好祝愿"
+     ]
+    },
+    {
+     "old": [
+      "come together",
+      "10、团聚;聚在一起"
+     ],
+     "new": [
+      "come together",
+      "团聚;聚在一起"
+     ]
+    },
+    {
+     "old": [
+      "put up couplets",
+      "11、贴对联"
+     ],
+     "new": [
+      "put up couplets",
+      "贴对联"
+     ]
+    },
+    {
+     "old": [
+      "show hope for the coming year",
+      "12、对来年寄予希望"
+     ],
+     "new": [
+      "show hope for the coming year",
+      "对来年寄予希望"
+     ]
+    },
+    {
+     "old": [
+      "the 24 solar terms",
+      "13、二十四节气"
+     ],
+     "new": [
+      "the 24 solar terms",
+      "二十四节气"
+     ]
+    },
+    {
+     "old": [
+      "be related to",
+      "14、与……有关"
+     ],
+     "new": [
+      "be related to",
+      "与……有关"
+     ]
+    },
+    {
+     "old": [
+      "nature awakens",
+      "15、万物复苏"
+     ],
+     "new": [
+      "nature awakens",
+      "万物复苏"
+     ]
+    },
+    {
+     "old": [
+      "plant crops",
+      "16、播种"
+     ],
+     "new": [
+      "plant crops",
+      "播种"
+     ]
+    },
+    {
+     "old": [
+      "a good harvest",
+      "17、丰收"
+     ],
+     "new": [
+      "a good harvest",
+      "丰收"
+     ]
+    },
+    {
+     "old": [
+      "store harvests",
+      "18、储存收成"
+     ],
+     "new": [
+      "store harvests",
+      "储存收成"
+     ]
+    },
+    {
+     "old": [
+      "prepare for",
+      "19、为……做准备"
+     ],
+     "new": [
+      "prepare for",
+      "为……做准备"
+     ]
+    },
+    {
+     "old": [
+      "play an important role in",
+      "20、在……扮演重要角色"
+     ],
+     "new": [
+      "play an important role in",
+      "在……扮演重要角色"
+     ]
+    },
+    {
+     "old": [
+      "live in harmony with nature",
+      "21、与自然和谐相处"
+     ],
+     "new": [
+      "live in harmony with nature",
+      "与自然和谐相处"
+     ]
+    },
+    {
+     "old": [
+      "For Chinese people, eating yuanxiao expresses hope for togetherness and happiness in the family.",
+      "1、对中国人来说，吃元宵表达了对家庭团圆和幸福的希望。"
+     ],
+     "new": [
+      "For Chinese people, eating yuanxiao expresses hope for togetherness and happiness in the family.",
+      "对中国人来说，吃元宵表达了对家庭团圆和幸福的希望。"
+     ]
+    },
+    {
+     "old": [
+      "It’s a way to remember who we are and where we come from.",
+      "2、这是一种铭记我们是谁、来自哪里的方式。"
+     ],
+     "new": [
+      "It’s a way to remember who we are and where we come from.",
+      "这是一种铭记我们是谁、来自哪里的方式。"
+     ]
+    },
+    {
+     "old": [
+      "It’s on the fifth day of the fifth month of the Chinese lunar calendar.",
+      "3、它在农历五月初五。"
+     ],
+     "new": [
+      "It’s on the fifth day of the fifth month of the Chinese lunar calendar.",
+      "它在农历五月初五。"
+     ]
+    },
+    {
+     "old": [
+      "I heard it is even celebrated in other countries like Malaysia and Singapore.",
+      "4、我听说甚至在马来西亚、新加坡等其他国家也庆祝这个节日。"
+     ],
+     "new": [
+      "I heard it is even celebrated in other countries like Malaysia and Singapore.",
+      "我听说甚至在马来西亚、新加坡等其他国家也庆祝这个节日。"
+     ]
+    },
+    {
+     "old": [
+      "The locals rowed boats and threw rice into the river to keep fish away from his body.",
+      "5、当地人划着船，把米扔进河里，让鱼远离他的身体。"
+     ],
+     "new": [
+      "The locals rowed boats and threw rice into the river to keep fish away from his body.",
+      "当地人划着船，把米扔进河里，让鱼远离他的身体。"
+     ]
+    },
+    {
+     "old": [
+      "People go into the streets and throw water at each other.",
+      "6、人们走上街头，互相泼水。"
+     ],
+     "new": [
+      "People go into the streets and throw water at each other.",
+      "人们走上街头，互相泼水。"
+     ]
+    },
+    {
+     "old": [
+      "I hope I’ll get some good luck in Thailand!",
+      "7、我希望我在泰国能得到一些好运！"
+     ],
+     "new": [
+      "I hope I’ll get some good luck in Thailand!",
+      "我希望我在泰国能得到一些好运！"
+     ]
+    },
+    {
+     "old": [
+      "They are symbols of reunion and show people’s best wishes for the family and friends they love and miss.",
+      "8、它们是团圆的象征，表达了人们对所挚爱、所思念的家人与朋友的美好祝愿。"
+     ],
+     "new": [
+      "They are symbols of reunion and show people’s best wishes for the family and friends they love and miss.",
+      "它们是团圆的象征，表达了人们对所挚爱、所思念的家人与朋友的美好祝愿。"
+     ]
+    },
+    {
+     "old": [
+      "It is said that Chang’e has lived on the moon since the",
+      "9、据说嫦娥从那以后就一直住在月亮上。"
+     ],
+     "new": [
+      "It is said that Chang’e has lived on the moon since then.",
+      "据说嫦娥从那以后就一直住在月亮上。"
+     ],
+     "kind": "sentence"
+    },
+    {
+     "old": [
+      "Houyi planned to share it with his beautiful wife, whose name was Chang’e.",
+      "10、后羿打算和他美丽的妻子分享这药，她的名字叫嫦娥。"
+     ],
+     "new": [
+      "Houyi planned to share it with his beautiful wife, whose name was Chang’e.",
+      "后羿打算和他美丽的妻子分享这药，她的名字叫嫦娥。"
+     ]
+    },
+    {
+     "old": [
+      "How she wished to be reunited with her family again!",
+      "11、她多么希望能再次与家人团聚啊！"
+     ],
+     "new": [
+      "How she wished to be reunited with her family again!",
+      "她多么希望能再次与家人团聚啊！"
+     ]
+    },
+    {
+     "old": [
+      "Although New Year celebrations are different throughout the world, something remains the same.",
+      "12、尽管世界各地的新年庆祝活动各不相同，但有一件事是不变的。"
+     ],
+     "new": [
+      "Although New Year celebrations are different throughout the world, something remains the same.",
+      "尽管世界各地的新年庆祝活动各不相同，但有一件事是不变的。"
+     ]
+    },
+    {
+     "old": [
+      "He regretted not reuniting with his family during the Spring Festival because he was on a business trip in Brazil.",
+      "13、他后悔春节期间没能和家人团聚，因为他正在巴西出差。"
+     ],
+     "new": [
+      "He regretted not reuniting with his family during the Spring Festival because he was on a business trip in Brazil.",
+      "他后悔春节期间没能和家人团聚，因为他正在巴西出差。"
+     ]
+    },
+    {
+     "old": [
+      "The next day, crowds fill the streets to celebrate by throwing coloured powders and water into the air.",
+      "14、第二天，人群挤满街道，通过向空中泼洒彩色的粉末和水来庆祝。"
+     ],
+     "new": [
+      "The next day, crowds fill the streets to celebrate by throwing coloured powders and water into the air.",
+      "第二天，人群挤满街道，通过向空中泼洒彩色的粉末和水来庆祝。"
+     ]
+    }
+   ],
+   "add": [
+    {
+     "after": "fool",
+     "en": "powder",
+     "zh": "粉末；细面",
+     "kind": "word",
+     "ipa": "/ˈpaʊdə/",
+     "example": [
+      "Mix the powder with water.",
+      "把粉末和水混合。"
+     ]
+    }
+   ]
+  },
+  "Unit 6 A Look into the Past 单元必背知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "artefact",
+      "有史学价值的）人工制品"
+     ],
+     "new": [
+      "artefact",
+      "（有史学价值的）人工制品"
+     ]
+    },
+    {
+     "old": [
+      "horn",
+      "羊、牛等动物的）角"
+     ],
+     "new": [
+      "horn",
+      "（羊、牛等动物的）角"
+     ]
+    }
+   ]
+  },
+  "Unit 7 A Taste of Art 单元必背知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "combine",
+      "使）结合；（使）组合"
+     ],
+     "new": [
+      "combine",
+      "（使）结合；（使）组合"
+     ]
+    },
+    {
+     "old": [
+      "opposite",
+      "截然相反的；对立的反面"
+     ],
+     "new": [
+      "opposite",
+      "截然相反的；对立的；反面"
+     ]
+    },
+    {
+     "old": [
+      "empty",
+      "空的倒空"
+     ],
+     "new": [
+      "empty",
+      "空的；倒空"
+     ]
+    },
+    {
+     "old": [
+      "beauty",
+      "人；美丽"
+     ],
+     "new": [
+      "beauty",
+      "美人；美丽"
+     ]
+    },
+    {
+     "old": [
+      "on a diet",
+      "介词短语.节食"
+     ],
+     "new": [
+      "on a diet",
+      "节食"
+     ]
+    },
+    {
+     "old": [
+      "knock",
+      "敲门（窗）；敲击敲击声"
+     ],
+     "new": [
+      "knock",
+      "敲门（窗）；敲击；敲击声"
+     ]
+    },
+    {
+     "old": [
+      "model",
+      "做模型；模拟模样；模型"
+     ],
+     "new": [
+      "model",
+      "做模型；模拟；模样；模型"
+     ]
+    },
+    {
+     "old": [
+      "artistic",
+      "术的；艺术的"
+     ],
+     "new": [
+      "artistic",
+      "美术的；艺术的"
+     ]
+    },
+    {
+     "old": [
+      "on show",
+      "介词短语.在展出"
+     ],
+     "new": [
+      "on show",
+      "在展出"
+     ]
+    },
+    {
+     "old": [
+      "copy",
+      "模仿；复制复制件"
+     ],
+     "new": [
+      "copy",
+      "模仿；复制；复制件"
+     ]
+    },
+    {
+     "old": [
+      "Venus de Milo 《",
+      "米洛的维纳斯》（雕塑）"
+     ],
+     "new": [
+      "Venus de Milo",
+      "《米洛的维纳斯》（雕塑）"
+     ]
+    },
+    {
+     "old": [
+      "Mona Lisa 《",
+      "蒙娜丽莎》（油画）"
+     ],
+     "new": [
+      "Mona Lisa",
+      "《蒙娜丽莎》（油画）"
+     ]
+    },
+    {
+     "old": [
+      "Metropolitan Museum of",
+      "大都会艺术博物馆"
+     ],
+     "new": [
+      "Metropolitan Museum of Art",
+      "大都会艺术博物馆"
+     ]
+    },
+    {
+     "old": [
+      "works of",
+      "艺术作品"
+     ],
+     "new": [
+      "works of art",
+      "艺术作品"
+     ]
+    },
+    {
+     "old": [
+      "I want to visit the museum this weekend.",
+      "我想本周末参观艺术博物馆。"
+     ],
+     "new": [
+      "I want to visit the art museum this weekend.",
+      "我想本周末参观艺术博物馆。"
+     ]
+    },
+    {
+     "old": [
+      "We expect her to enjoy the exhibitio",
+      "我们期待她会喜欢这个展览。"
+     ],
+     "new": [
+      "We expect her to enjoy the exhibition.",
+      "我们期待她会喜欢这个展览。"
+     ],
+     "kind": "sentence"
+    }
+   ]
+  },
+  "Unit 8 Reduce, Reuse, Recycle 单元必背知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "chemical",
+      "化学制品；化学品化学的；化学品的"
+     ],
+     "new": [
+      "chemical",
+      "化学制品；化学品；化学的；化学品的"
+     ]
+    },
+    {
+     "old": [
+      "package",
+      "把……包装好包，包装好的东西"
+     ],
+     "new": [
+      "package",
+      "把……包装好；包，包装好的东西"
+     ]
+    },
+    {
+     "old": [
+      "trap",
+      "设网捕捉；卡住陷阱；罗网"
+     ],
+     "new": [
+      "trap",
+      "设网捕捉；卡住；陷阱；罗网"
+     ]
+    }
+   ]
+  },
+  "Unit 9 Travel Around 单元必背知识（背诵默写任务单）（背诵版）": {
+   "update": [
+    {
+     "old": [
+      "damage",
+      "有形的）损坏；破坏破坏；毁坏"
+     ],
+     "new": [
+      "damage",
+      "（有形的）损坏；破坏；毁坏"
+     ]
+    },
+    {
+     "old": [
+      "dozen",
+      "一）打；十二个"
+     ],
+     "new": [
+      "dozen",
+      "（一）打；十二个"
+     ]
+    },
+    {
+     "old": [
+      "feature",
+      "特点；特征以……为特色"
+     ],
+     "new": [
+      "feature",
+      "特点；特征；以……为特色"
+     ]
+    },
+    {
+     "old": [
+      "the capital city of… ……",
+      "的首都/都城"
+     ],
+     "new": [
+      "the capital city of…",
+      "……的首都/都城"
+     ]
+    },
+    {
+     "old": [
+      "the birthplace of………",
+      "的出生地/……的发源地"
+     ],
+     "new": [
+      "the birthplace of……",
+      "……的出生地/……的发源地"
+     ]
+    },
+    {
+     "old": [
+      "I am glad to hear that you are coming to Chengdu soo",
+      "听说你很快就要来成都了，我很高兴。"
+     ],
+     "new": [
+      "I am glad to hear that you are coming to Chengdu soon.",
+      "听说你很快就要来成都了，我很高兴。"
+     ],
+     "kind": "sentence"
+    }
+   ]
+  }
+ }
+}

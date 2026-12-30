@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../services/speak_text.dart';
 import '../../services/tts_service.dart';
 import '../../widgets/app_toast.dart';
 
@@ -10,11 +11,14 @@ Future<void> showDemoPronunciation(
   String? accent,
   String? gender,
   String? languageCode,
+  bool asEntry = true,
 }) async {
   try {
+    // 词条示范音和跟读评分用同一份朗读文本。
+    final text = asEntry && languageCode == null ? speakableText(word) : word;
     // 未传口音/性别时，走「我的」默认设置（AI 对话、单喇叭、自动播报）
     await TtsService.instance.speak(
-      word,
+      text,
       accent: accent,
       gender: gender,
       languageCode: languageCode,

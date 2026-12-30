@@ -30,6 +30,8 @@ class SpeechEvalOut(BaseModel):
     record_id: str | None = None
     details: Any | None = None
     phonemes: list[SpeechPhonemeOut] = Field(default_factory=list)
+    speak_pass_score: int = 60
+    recording_sync_error: str | None = None
 
 
 class SpeechStatusOut(BaseModel):

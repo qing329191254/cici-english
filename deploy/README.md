@@ -40,6 +40,8 @@ bash /opt/cici-english/deploy/setup.sh
 
 管理员账号 `admin`。密码在首次装机时随机生成，见服务器 `server/.env` 的 `ADMIN_PASSWORD`（仅首次建账号时生效）。
 
+`cici-api` 服务启动时会检查 `SECRET_KEY`。`server/.env` 里没写、留空或仍是示例值时，服务拒绝启动，`journalctl -u cici-api` 会提示配置 `SECRET_KEY`。本地开发不受影响。
+
 ## 更新运营后台
 
 服务器固定目录：`/opt/cici-english/admin/`

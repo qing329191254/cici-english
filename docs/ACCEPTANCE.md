@@ -1,89 +1,108 @@
-测试脚本验收报告
+# 七重验证报告
 
-本次只验测试脚本，第 1、3–7 层未重跑，不代表可交付。
+- 验收方式：独立 Agent
+- 交付档位：完整
+- 变更范围：HEAD `69e5f98` 之上工作区未提交、未发版的改动。app：学习流程、口语跟读与评分、语音报告、口音与示范音、作业与正确率、学生查看老师点评、老师作业与批改、游戏大厅与星词突击、单词数据；server：作业设置与正确率、跟读录音与点评、口语评测与录音质量、学习与口语报告、教材背诵导入、释义修正与音标补全、配置与迁移；admin：作业设置页、路由与布局、导入相关 e2e；以及 `deploy/`、`.github/workflows/ui-e2e.yml`、`REQUIREMENTS.md`、`docs/`。验收范围为 `REQUIREMENTS.md` 与 `docs/DELIVERY_COVERAGE.md` 中未标「不纳入」的行。
+- UI 自动化：工具=Flutter `flutter test test/ui` + Playwright `admin/e2e`（均打本地隔离 API） 用户路径=学生、老师、运营三类角色的登录、学习、作业、正确率、跟读、点评、积分商城、对话、游戏、资料设置、后台管理与导入 结果=通过（命令全部跑绿；覆盖缺口见测试缺陷）
+- 是否只测了主流程或页面巡检：否
 
-- 验收方式：独立 Agent，没有实现过程上下文。上一份报告只用来核对它点名的测试缺陷，没有沿用它的通过结论；本次的命令都是自己跑的。
-- 交付档位：完整（`AGENTS.md` 没有「交付档位」一行，按完整档）
+1 静态门禁：通过 — `flutter pub get --enforce-lockfile` 退出码 0；`flutter analyze` 退出码 0，No issues found；admin `npm install --package-lock=false` 退出码 0；`vite build` 退出码 0；`vue-tsc --noEmit` 退出码 0；server `pip check` 退出码 0；`compileall app scripts` 退出码 0。
 
-## 范围
+2 自动化测试：失败 — 命令本身全部跑绿，但覆盖表在范围内的行仍有测试缺陷。
+- server `pytest -q`：418 passed，1 skipped（`test_zh_enrich.py`，本地无 ECDICT）。
+- app `flutter test test/widget_test.dart test/account_local_state_test.dart test/study_catalog_cache_test.dart test/ui --concurrency=1 --dart-define=API_BASE_URL=http://127.0.0.1:8000`：退出码 0，129 passed。
+- app `flutter test test/session_guard_test.dart`：退出码 0，4 passed。
+- admin `playwright test`：退出码 0，35 passed。
+- 上一份报告点名的 3 条测试缺陷均已不在：`teacher_ui_test.dart` 布置作业用例已先滚动到练习模式；`pages.spec.ts` 协议用例已等待正文加载并核对恢复；`teacher_assign_ui_test.dart` 已有换老师账号和迟到响应两条词集隔离用例。三条本次均通过。
+- 抽查：埋 5 个，抓住 5 个。临时 worktree 基于 HEAD，并复制了当前工作区的未提交改动，否则新行为无从抽查；埋之前相关后端用例 289 passed。
+  - 跟读过关分写死为默认值：`test_homework_settings.py::test_configured_pass_score_drives_mastery` 等 14 条失败。
+  - 选择题重做覆盖首次作答：`test_homework_accuracy.py::test_first_attempt_accuracy_in_list_and_detail` 等 2 条失败。
+  - 学生点评去掉本人过滤：`test_student_speak_reviews.py::test_student_sees_only_own_comments` 失败。
+  - 服务端忽略过期录音版本：`test_review_recording_version.py::test_stale_version_is_rejected` 失败。
+  - App 点评不传录音版本：`review_rerecord_ui_test.dart`「老师点评时学生重录，提交被拦下并换成新录音」失败。
+  - 临时 worktree 已删除，主工作区 `git status` 与开始时一致。
 
-自己用 `git status`、`git diff`、`git log` 确定。`origin/master` 停在 `66bd662`。`master` 超前 4 个提交。工作区未提交 3 个文件：`admin/e2e/closed_loop.spec.ts`、`docs/DELIVERY_COVERAGE.md`、`docs/ACCEPTANCE.md`。产品代码与 HEAD `704de62` 一致。
+3 冒烟：通过 — 隔离 API `/api/v1/health` 200；学生、老师、管理员登录后分别读到教材、作业和账号列表；老师布置作业成功。UI 主干由 `login_ui_test.dart`、`z_closed_loop_ui_test.dart`、`login.spec.ts`、`closed_loop.spec.ts` 执行：登录 → 学习或布置作业 → 交作业、兑换、后台发放 → 退出，全部通过。
 
-上一份工作区报告把范围收成「只验未提交的设成 0 用例」，并写提交部分已验到 `704de62`。本次不沿用那条范围限定。HEAD 里已提交的上一份验收报告停在 `e52347f`，结论是有 3 条测试缺陷。其后 `b57537f`、`7f7e775`、`704de62` 以及当前未提交测试，都按这次改动重新核对。
+4 真功能对账：失败 — 静态扫描得到 14 条线索（下列前 6 条功能线索和 8 条残留），并对照需求逐项核对功能接线。
+- 教材与学习目录：`demo_words.dart`、`demo_word_sets.dart` 只剩旧名，本地词表已清空，数据来自 `/books` 和 `/homework`。后台导入后学生接口读到新词。无害，可改名。
+- 游戏目录：`demoGames` 只提供本地封面和配色，列表由服务端返回，失败时清空并报错。无害。
+- 游戏离线分支：`BlastGamePage`、`MatchGamePage` 唯一入口固定 `synced: true`，离线分支不可达。无害。
+- 首页占位页：`home_shell.dart` 的「即将开放」对学生和老师的全部页签都不可达。无害。
+- 口语报告本机兜底：`mine_page.dart` 的 fallback 分支不可达，首次加载失败显示错误和重试。无害。
+- 后台 `admin/src/data/seed.ts`：没有任何引用。无害，可删除。
+- 作业、正确率、过关分、点评：后台改过关分后学生作业和老师点评按新分数；学生答题后老师看到正确率；老师点评后学生作业页看到评语。均为真实接口对账。
+- 跟读评分：隔离环境用替身引擎，鉴权、录音质量和过关判断走真实代码。未配置时 TTS 和口语评测返回 503。
+- 背诵版导入：解析结果与原文不一致，见产品缺陷。
+- 游戏词集列表：与需求规定的排列不符，见产品缺陷。
+- 本地存储：学习进度、错词、最近词集、对话记录、学习目录缓存按账号隔离，有自动化证据。`speak_pass_score` 是全平台共用配置，口音、音效、跳过的更新版本是设备偏好，后台 `localStorage` 只存登录态和教材树展开状态。无害。
+- 换账号内存状态：老师作业列表和点评列表的迟到响应会串到下一个老师，见产品缺陷。
+- 残留：
+  - 演示账号：`SEED_DEMO_ACCOUNTS` 默认 false。按默认配置启动空库，用户数 0、作业数 0。无害。
+  - 管理员密码：代码无默认值，未设置时跳过创建。无害。
+  - 登录密钥：`cici-api` 服务使用公开或空 `SECRET_KEY` 时拒绝启动，`test_production_secret.py` 通过。无害。
+  - 调试开关：`debug` 默认 True，只影响 SQL 回显，生产示例为 `DEBUG=false`。无害，建议默认关闭。
+  - 测试接口：`/__ui_test__/*` 只在 `server/scripts/run_ui_test_api.py`；`resetForTest` 标了 `visibleForTesting`。无害。
+  - 环境地址：App 默认 `https://cicilongkou.cn`；Vite 代理 `127.0.0.1:8000` 只用于开发；`speech.py`、`oral_eval.py` 的 `127.0.0.1` 是取不到客户端 IP 时的回退值。无害。`config.py` 默认和 `deploy/env.production.example` 的 CORS 仍含 `localhost:5173`、`127.0.0.1:5173`、`120.27.15.145:5173`，建议生产配置去掉。
+  - 手工脚本：`server/scripts/seed_speech_report_demo.py`、`_seed_sample_word_set.py`、`verify_speech_report_demo.py`、`_smoke_import_preview.py`、`_verify_books.py`，以及 `deploy/git_pull_deploy.sh`、`_sync_server*.sh`、`_check_hw_modes.py`、`_migrate_apk_local.py` 不在启动或 Deploy ECS 流程中。`deploy/README.md` 第 68 行仍写 `git pull`，与现行 SCP 发布方式不一致。
+  - 未完成标记：产品源码中没有 TODO、FIXME、暂未实现、敬请期待。
 
-这次改动新增或改变的行为，以及覆盖表对应行：
+5 回归：失败 — 全量接口和 UI 回归跑绿；用 HEAD 代码建库后以当前代码启动，迁移补上 `choice_first_correct`、`spell_first_correct`，原有账号保留。但背诵版导入在若干输入上比 HEAD 退化，见产品缺陷。
 
-1. `e52347f` 布置作业页：学生列表和词集分开加载，学生不等词集；名册和分组按账号记在内存，进页先显示再静默刷新；用户页新建 / 改名 / 删除分组、改组员后布置页立刻按新分组显示；换老师看不到上一个老师的名册和分组；学生格子等宽三列、长名省略、不显示积分；搜索框点外面失焦，布置成功返回不抢焦点；Overlay 轻提示随键盘上移。覆盖表「老师布置作业页」一行。本条是 App 本地行为，无新接口。
-2. `e52347f` 并行请求：登录后不等收藏、不预拉商城礼品；旧 token 迟到的 401 不踢当前登录；换号丢弃上一个号迟到的收藏；老师作业完整列表不等筛选项；礼品和待发放数同时拉；兑换后库存和余额同时刷新。覆盖表「互不依赖的请求并行」一行。
-3. `e52347f` / `b57537f`：布置页名册失败路径、改名 / 删除 / 改组员后的同步、当前 token 的 401 仍踢下线。用来补 HEAD 报告点名的测试缺口。
-4. `7f7e775`：学习页下拉刷新失败时看到失败提示，上次作业和份数留着，恢复后再下拉出现新作业。覆盖表「学习页冷启动秒开」一行。
-5. `704de62`：运营后台「积分规则」输入框为空时点保存，提示「请填写交作业积分（0–100）」，不发保存请求，配置不被改成 0。覆盖表「交作业积分」一行。需求：`REQUIREMENTS.md`「默认 5，范围 0–100；配 0 时交作业不加分、不记流水」。
-6. 工作区未提交：后台把交作业积分设成 0 能保存，离开再进仍是 0，学生交作业不加分；覆盖表「交作业积分」UI 列补上这一句。对应需求里 0 是合法配置，空值校验不能把 0 一起拦掉。
+6 异常与权限：通过 — 错密 401；未登录访问作业设置、导入、过关分、学生点评 401；学生和老师读写作业设置、导入教材 403；老师访问学生点评 403；学生访问老师点评列表 403；非法过关分 422 且配置不变；未过关交作业 400；客户端上报跟读分 400。UI 上看到登录失败、空数据、接口失败、积分不足等结果。个别行缺少的失败界面断言记在测试缺陷。
 
-接口完成标准：布置页、并行加载、冷启动刷新是 App 本地行为，覆盖表写明无新接口。积分规则接口这次没改，仍核对其成功、失败、越权用例。界面按完整档核对成功、取消、失败、换端的结果断言。
+7 发版后签收：本次不适用 — 本次未部署、未产出安装包。
 
-## 跑了哪些文件及结果
+失败项：
+- 第 2 层：覆盖表在范围内的行存在测试缺陷。
+- 第 4 层：背诵版导入、游戏词集列表、老师换账号隔离存在产品缺陷。
+- 第 5 层：背诵版导入相对 HEAD 退化。
 
-开跑前确认 8000、5174 没有 Listen 进程。测试只打本地隔离库。
+产品缺陷：
+- 背诵版导入把小节标题并进释义。需求要求跳过标题和表头。`cat n. 猫` 下一行是「单词」「词汇」「短语」「句型」「语法」「句子」「词组」「单词表」「词汇表」「拓展词汇」等时，结果为 `猫短语` 这类拼接，文件末尾同样如此；带音标的词条也会发生。表格后接「短语」再接 `look at` / `看` 时，`look at` 被配成「短语」。HEAD 均能跳过。已通过 `/admin/books/import/commit` 实际导入复现，学生 `/books` 读到 `cat=猫短语`。
+- 背诵版导入中文在前时，单字释义导致错位。`中文` / `英文` / `猫` / `cat` / `狗` / `dog` / `苹果` / `apple` 解析为 `cat=狗`、`dog=苹果`；`吃` / `eat` / `喝` / `drink` / `跑` / `run` 解析为 `eat=喝`、`drink=跑`。原因是 `recite_import.py` 第 425 行直接跳过单个汉字的行。HEAD 对齐正确。
+- 背诵版导入词性列识别不全，把词性当成英文。表格词性列为 `N.`、`Adj.`、`V.`、`int.`、`det.`、`modal`、`[C]`、`excl.` 时，英文变成词性标记，原单词丢失；HEAD 保留原单词。`cat` 下一行 `N. 猫` 导入为 `N.=猫`。行内 `apple N. 苹果`、`apple n: 苹果`、`take care of v 照顾` 把词性留在英文里，HEAD 会去掉。
+- 背诵版导入同一行多条拆分不完整。需求写明有词性时拆开。`go vi. 去 eat vt. 吃`、`in prep. 在……里 on prep. 在……上`、`I pron. 我 you pron. 你`、`China n. 中国 Japan n. 日本` 仍合成一条；`go v. 去 eat v. 吃` 只剩 `eat=吃`，`go` 丢失。
+- 背诵版导入在英文单独成行时，换行释义被配给下一个词。`apple` / `n. 苹果` / `苹果树` / `banana` / `n. 香蕉` 解析为 `apple=苹果`、`banana=苹果树`。
+- 背诵版导入遗留的错位和截断（HEAD 同样存在）：`Listen.` / `听。` 变成 `Liste`，`Again.` 变成 `Agai`；`art` / `艺术` / `cat` / `猫` 变成 `cat=艺术`，表格里的 `art` 同样错位；`TV` / `abbr. 电视`、`clothes` / `pl. 衣服` 把 `abbr.`、`pl.` 当英文；`cat` / `/kæt/ n. 猫` 整条丢失。
+- 老师换账号后看到上一个老师的作业。`TeacherHomeworkService.loadFromApi` 和 `TeacherReviewService.refresh` 没有校验响应是否属于当前账号。实测老师 2001 的作业和点评请求在途时退出并登录新老师，迟到响应返回后，新老师作业页显示 2001 的作业，点评缓存也是 2001 的记录。点评页首次打开会重新拉取，若点评页已打开则同样会显示旧数据。
+- 游戏开局词集列表不符合需求。需求要求按「待完成作业 → 课本/词库单元 → 最近玩过 → 练习兜底」排列。实测 Matchy 选词集只有「老师作业」和「课本」两类，没有「最近玩过」和「练习兜底」；`game_lobby_page.dart` 取全部作业，已交作业也排在最前。
 
-- `server`：`.\.venv\Scripts\python.exe -m pytest tests/test_homework_points.py -q --tb=line`（Python 3.11.15）：2 passed，退出码 0。
-- `server`：`.\.venv\Scripts\python.exe -m pytest tests/test_homework_mastery.py -q --tb=line`：10 passed，退出码 0。`e52347f` 改过这份文件，一并跑了。
-- 后台：`npx playwright test e2e/closed_loop.spec.ts`（自带本地隔离 API 和 `127.0.0.1:5174`）：7 passed，退出码 0。含「后台改交作业积分后离开再进仍是新值…」「后台清空交作业积分点保存会提示且不改配置…」「后台把交作业积分设成 0 能保存…」。
-- App：`flutter test test/session_guard_test.dart test/study_catalog_cache_test.dart`：15 passed，退出码 0。
-- 先启动 `server/scripts/run_ui_test_api.py`，健康检查 `{"status":"ok"}` 后：
-  - `flutter test test/ui/teacher_assign_ui_test.dart --concurrency=1 --dart-define=API_BASE_URL=http://127.0.0.1:8000`：12 passed，退出码 0。
-  - `flutter test test/ui/parallel_loading_ui_test.dart --concurrency=1 --dart-define=API_BASE_URL=http://127.0.0.1:8000`：6 passed，退出码 0。
-  - `flutter test test/ui/suggested_ui_test.dart --concurrency=1 --dart-define=API_BASE_URL=http://127.0.0.1:8000 --name "学习页"`：3 passed，退出码 0。含冷启动秒开和下拉刷新失败。
+测试缺陷：
+- 重复提交缺少连点用例。只有商城兑换在请求返回前再次触发。以下写入口只点了一次，或只验证了服务端幂等：
+  - 学生作业页「交作业」「撤回交作业」；「我的作业」里的「交作业」「撤回交作业」（`mine_page.dart` 的 `_markComplete`、`_markUncomplete` 请求进行中没有禁用或进行中提示）。
+  - 老师「布置作业」提交、作业详情「确认放行」跟读、点评详情「提交点评」（现有用例是别人先点评后再提交）。
+  - 老师用户页「确认发放」积分、「积分记录」页「提交」调分。
+  - 老师新建词集、新建分组。
+  - 学生和老师「提交反馈」。
+  - 后台添加用户、调整积分、新增礼品、标记已发放、教材确认导入、新建教材/单元/词条、AI 对话新增分类/话题/场景。
+- 老师词集（`teacher_ui_test.dart`「老师我的页菜单都能打开」）：没有失败结果，例如不选词时的「请至少选择 1 个词」或加载失败后的重试；删除词集确认框没有取消后词集仍在的断言。
+- App 更新配置（`pages.spec.ts`「安卓和 iOS 更新保存后重新进入仍是刚提交的内容」）：后台只有成功保存，没有「请填写版本号」或「开启前请填写 APK 下载链接」等失败结果。
+- 协议管理（`pages.spec.ts` 协议用例）：没有清空后保存看到「请填写标题、日期和正文」且原内容不变的失败结果。
+- AI 陪练（`student_ui_test.dart` 的 `waitForChatPageResult`、`sendFreeTalkAndSeeResult`）：回复和任意轻提示二选一即通过，失败分支不核对失败文案。应固定一种环境，分别断言回复内容或具体失败文案。
+- 测试环境未隔离第三方：`server/tests/conftest.py` 和 `server/scripts/run_ui_test_api.py` 仍读取本机 `server/.env`。本机配置了生产 OSS bucket `cici-english-media` 和 `cici/` 前缀，两次启动都把默认游戏封面写到了 `cici/games/covers/match_default.jpg` 和 `blast_default.jpg`；对话、TTS 和未替换的口语评测也会调用真实云服务。
+- 背诵版导入用例（`test_recite_import.py`）没有覆盖上面产品缺陷中的输入，这些退化在全绿时漏过。
+- 老师换账号隔离用例只覆盖布置页词集和名册，没有覆盖作业列表和点评列表的迟到响应。
+- `app/test/session_guard_test.dart` 不在 `docs/UI_E2E.md` 和 `.github/workflows/ui-e2e.yml` 的执行命令里。
+- `docs/DELIVERY_COVERAGE.md` 补测提示仍写「学生端无点评正文页」，与现有「学生查看老师点评」不一致。
 
-逐条核对（完整档）：
+需求待确认：
+- 协议发布后的持久性：现在后台「保存并发布」写入 `website/legal`，`deploy/apply_release_tarball.sh` 每次后端发布都用仓库内容覆盖 `website/`。可能的问题是运营改过的协议在下次发版后被还原。建议明确协议以仓库为准还是以后台发布为准，后者需在发布时保留该目录。
+- 旧版 App 点评：`recording_version` 可选，不传时不校验录音是否已被重录。可能的问题是旧版老师端仍会把评语和积分记到新录音上。建议明确兼容期限，或到期后强制校验。
+- 旧口音设置：旧版保存的 `general` 以前迁成全球，现在落到默认英式。可能的问题是老用户的口音选择被改变。建议明确旧值的迁移规则。
+- 跟读分取值：作业过关保留历次最高分，老师点评和学生点评显示最近一次录音的分数。可能的问题是同一词过关状态和点评分数看起来矛盾。建议明确两处是否需要统一口径。
+- 首次作答上报失败：首次答错的上报失败后只提示「练习结果未同步」，之后重做答对会被记成首次作答。可能的问题是正确率偏高。建议明确上报失败时是否重试或暂存。
+- 释义修正删除项：`gloss_fix_data.json` 删除了 `cut.into pieces / 将……切成碎片`，同单元没有对应的替换词条。可能的问题是删掉一个有效短语。建议确认该单元是否已有 `cut into pieces`。
+- 点评重录后刷新失败：服务端返回「学生已重新录音」后，若重新拉取失败，页面仍提示「已换成新录音」并显示旧录音。建议明确此时提示刷新失败。
 
-- 交作业积分 / 空值保存：清空后看到「请填写交作业积分（0–100）」，没有「积分规则已保存」，没有发出保存请求，接口仍是 9，离开再进仍是 9。能区分失败和保存成功。这个操作没有弹窗，取消不适用。保存的是配置值，重复提交不适用。
-- 交作业积分 / 设成 0：先用接口把配置设成 9，界面看到 9；填 0 保存看到「积分规则已保存」，没有空值提示；接口回读 0；离开再进仍是 0；学生交作业 `submit_points_delta` 为 0，余额不变。能区分「0 被存下」和「0 被当成空拦下」。换端用接口交作业对账，覆盖表这一行就是这样写的。配 0 不记流水由 `test_homework_points.py` 断言流水里没有「交作业 · pytest-points-0」。
-- 交作业积分 / 改成 9：看到「积分规则已保存」，离开再进仍是 9，学生按 9 发分、余额加 9。
-- 交作业积分 / 接口：默认 5；-1 和 101 返回 422；老师改配置 403；配 0 后交作业不加分、不记流水。失败 422 之后这份文件没有立刻回读配置仍是 5；老师 403 之后同样没有立刻回读。后面成功写入 12 会盖掉这次结果。这是原有接口用例写法。这次没改后端，按「某一行已经能区分成功和失败并看到要求的结果，不再新开缺陷」不新开。
-- 老师布置作业页：课本慢时 3 秒内看到学生；有缓存时名册慢、无转圈、勾选仍在；新建分组后立刻看到「新分组 · 0」；换老师看不到上一个老师的分组；没缓存时先转圈再看到「学生列表加载失败」，重试后看到学生；有缓存时静默刷新失败，学生和勾选仍在、不报错不转圈；改名后看到新名字、旧名字不在；删除后该分组不在；改组员后看到「名 · 1」；等宽三列；布置成功返回看到「已布置」且搜索框未聚焦；键盘弹起时轻提示在键盘上方。取消：新建分组弹窗有取消路径，布置页这次改动没有新的确认弹窗。换老师即换端隔离。失败路径有结果。
-- 并行加载：登录 3 秒内进「学习」、之后收藏加载完；同号重登不被旧 401 踢下线；换号后新号看不到上一个号的收藏且总数 0；作业列表 3 秒内不再转圈；商城 6 秒内看到种子礼品；兑换后 10 秒内看到「待发放」。
-- 冷启动 / 刷新失败：延迟 8 秒重开，4 秒内看到上次作业和「1 份」、没有「加载中」；下拉刷新失败看到失败提示，上次作业和「1 份」仍在、不出新作业、不退回骨架屏；恢复后再下拉出现新作业和「2 份」。`study_catalog_cache_test.dart` 覆盖有缓存失败保留、没缓存失败报错、换号、注销、损坏缓存。
-- SessionGuard：当前 token 的 401 清掉登录态并给出踢下线文案；旧 token 的 401 登录态和提示都不变。
-- 覆盖表：未提交的「交作业积分」UI 列已写上设成 0 的结果，与当前 e2e 一致。其余这次改动对应行在仓库里已有对应描述。判定标准不因「还能再写一条」新开缺陷。
+未覆盖 / 残余风险：
+- 真机 / 人工清单全部未签收：安装、麦克风权限、示范音、真实口语打分、录音回放、AI 陪练语音、游戏手感、弱网、更新安装、头像和礼品图显示。
+- 真实第三方云服务的成功路径未覆盖；口语评测和录音存储在自动化中使用替身。
+- 本地无 ECDICT，音标和释义的词典补全用替身验证。
+- 旧版 App 仍按 80 分判断跟读过关，需要更新 App。
+- `PointsMallService` 的待发放数刷新同样没有账号校验，未做运行复现。
+- 游戏词集列表的排列和默认选中上次玩过的词集没有 UI 用例。
+- 发版闸门：Deploy ECS 在后端变更时先跑 pytest，失败不部署；只改 admin 时只做构建，不跑测试；App 和后台 UI 自动化只手动触发，不作为发版闸门。发布包会带上 CI 中 pytest 生成的 `server/tests/.tmp` 测试库。
+- 缺交付级测试的部分应交回 delivery-tests 补齐。
 
-## 抽查：埋 3 个，抓住 3 个
-
-抽查基于 HEAD `704de62`，并把工作区未提交的 `admin/e2e/closed_loop.spec.ts`、`docs/DELIVERY_COVERAGE.md` 复制进 `%TEMP%` 下的临时 git worktree，复制后核对过与主工作区文件哈希一致。主工作区开始时这 3 个文件未提交，产品代码与 HEAD 一致。`admin/node_modules`、`server/.venv` 用目录联接借主工作区。每次只改一处产品代码，只跑相关测试，跑完还原再埋下一个。全部结束后先拆掉目录联接，再删除 worktree。主工作区 `git status` 与开始时一致：仍是上述 3 个未提交文件。没有提交，没有推送。
-
-- 抓住：`admin/src/views/MallView.vue` 的 `saveRules` 把空值判断 `value == null` 改成 `!value`（0 也当成空）。「后台把交作业积分设成 0 能保存…」失败：等不到「积分规则已保存」。
-- 抓住：`app/lib/services/session_guard.dart` 把「带的 token 不是当前 token 才忽略」改成「只要带了 token 就忽略」（当前登录被挤下线后也不再清登录态）。`session_guard_test.dart`「带着当前 token 的 401 仍然踢下线」失败：`auth_token` 期望 null，实际仍是 `current-token`。
-- 抓住：`app/lib/services/teacher_groups_api_service.dart` 的 `deleteGroup` 成功后不再从分组缓存里删掉这个分组。`teacher_assign_ui_test.dart`「用户页删除分组后进布置页立刻不显示该分组」失败：布置页仍看到被删分组。
-
-## 测试缺陷清单
-
-本次无。
-
-上一份报告（工作区里那份，点名 1 条）逐条核对：
-
-- 「`docs/DELIVERY_COVERAGE.md`「交作业积分」一行没有同步设成 0 的用例」：已不在。当前 UI 列已写：后台把交作业积分设成 0 保存看到「积分规则已保存」、没有「请填写交作业积分（0–100）」，接口回读 0，离开再进仍是 0，学生交作业 `submit_points_delta` 为 0、余额不变。本次跑过的 e2e 与这句一致。
-
-HEAD 已提交报告点名、其后提交声称已补的 3 条，本次也重新跑过，不再当作未核对项：
-
-- 布置页名册没缓存失败、有缓存静默刷新失败：两条用例都在，本次跑绿，断言能看到转圈 / 「学生列表加载失败」 / 重试后的学生，以及失败后学生和勾选仍在。
-- 改名 / 删除 / 改组员后布置页立刻按新分组显示：三条用例都在，本次跑绿。抽查里「删除分组不更新缓存」被删除那条抓住。
-- 当前 token 的 401 仍踢下线：`session_guard_test.dart` 已有这条，本次跑绿。抽查里「带 token 的 401 一律忽略」被它抓住。
-
-## 发现的产品缺陷
-
-- 本次没有发现。只记，没有展开做第 4 层对账。
-
-## 需求待确认
-
-- 本次没有新增。上一份报告写过「冷启动后台刷新失败时没有任何提示」仍由用户决定。本次跑到的下拉刷新失败用例看到了失败提示，并保留上次作业和份数；冷启动后台刷新失败有没有提示，这次没有单独重核。
-
-## 未覆盖
-
-- `docs/UI_E2E.md` 后台「闭环」一行仍只写「积分规则改成 9…」，没有写清空保存和设成 0。`AGENTS.md` 完成标准只要求同步覆盖表，不单独记测试缺陷。
-- 积分规则接口层只断言了 -1、101 返回 422。`null`、缺字段、小数、未登录没有写在 `test_homework_points.py`。后端这次没改。
-- 布置页窄屏两列没有用例，只测了三列。用户页搜索框「点外面即失焦」没有单独用例；现有用例看到的是布置成功返回后搜索框未聚焦。两种词集并行没有单独用例，覆盖表已写明。
-- 真机：键盘遮挡、冷启动耗时、跟读与听音，没有在设备上看过。
-- 本次没有跑后台 `login.spec.ts`、`pages.spec.ts`，没有跑 App 全套 `flutter test test/ui`，没有跑后端全量 pytest。只跑了这次改动相关文件。
-- 第 1、3–7 层未重跑。
-
-结论：测试脚本：无测试缺陷
+结论：不可交付

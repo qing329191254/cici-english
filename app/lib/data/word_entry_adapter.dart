@@ -51,6 +51,7 @@ DemoWordSet homeworkToWordSet(Map<String, dynamic> json) {
     homeworkMasteredCount: (json['mastered_count'] as num?)?.toInt(),
     homeworkMasteryWordCount: (json['mastery_word_count'] as num?)?.toInt(),
     homeworkWordMastery: homeworkWordMasteryFromJson(json['word_mastery']),
+    speakPassScore: parseSpeakPassScore(json['speak_pass_score']),
   );
 }
 

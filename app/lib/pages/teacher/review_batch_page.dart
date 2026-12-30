@@ -7,6 +7,7 @@ import '../../services/teacher_review_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/count_format.dart';
 import '../../widgets/profile_avatar.dart';
+import '../study/speak_score_panel.dart' show speakScoreColor;
 import 'review_detail_page.dart';
 
 enum _ItemFilter { pending, done, all }
@@ -783,11 +784,7 @@ class _ReviewTile extends StatelessWidget {
   final TeacherReviewItem item;
   final VoidCallback onTap;
 
-  Color get _scoreColor {
-    if (item.aiScore >= 85) return const Color(0xFF4EBEB2);
-    if (item.aiScore >= 75) return const Color(0xFFF0A85C);
-    return const Color(0xFFF07A9F);
-  }
+  Color get _scoreColor => speakScoreColor(item.speakPassed);
 
   String get _timeLabel {
     final diff = DateTime.now().difference(item.submittedAt);

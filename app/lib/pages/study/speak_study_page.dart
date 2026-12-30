@@ -2,12 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../data/demo_word_sets.dart';
 import '../../data/demo_words.dart';
-import '../../data/word_entry_adapter.dart';
-import '../../services/homework_api_service.dart';
 import '../../services/speech_eval_service.dart';
 import '../../services/study_progress_service.dart';
 import '../../theme/app_theme.dart';
-import '../../services/api_http.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/favorite_star_button.dart';
 import 'speak_score_panel.dart';
@@ -32,10 +29,12 @@ class _SpeakStudyPageState extends State<SpeakStudyPage> {
   var _recording = false;
   var _scoring = false;
   int? _lastScore;
+  String? _qualityHint;
   List<SpeechPhonemeScore> _lastPhonemes = const [];
   var _done = false;
   var _sum = 0;
   var _scoredCount = 0;
+  late int _passScore = widget.wordSet.speakPassScore;
 
   DemoWord get _current => _words[_index];
 
@@ -72,6 +71,7 @@ class _SpeakStudyPageState extends State<SpeakStudyPage> {
       setState(() {
         _recording = true;
         _lastScore = null;
+        _qualityHint = null;
         _lastPhonemes = const [];
       });
       return;
@@ -95,14 +95,10 @@ class _SpeakStudyPageState extends State<SpeakStudyPage> {
         fluency: result.fluency,
         integrity: result.integrity,
       );
-      await _maybeUploadHomeworkSpeak(
-        word: _current,
-        score: score,
-        audioBytes: outcome.audioBytes,
-      );
       if (!mounted) return;
       setState(() {
         _scoring = false;
+        _passScore = result.speakPassScore ?? _passScore;
         _lastScore = score;
         _lastPhonemes = result.phonemes;
         _sum += score;
@@ -110,36 +106,15 @@ class _SpeakStudyPageState extends State<SpeakStudyPage> {
       });
     } on SpeechEvalException catch (e) {
       if (!mounted) return;
-      setState(() => _scoring = false);
-      AppToast.show(context, e.message);
+      setState(() {
+        _scoring = false;
+        if (e.audioQuality) _qualityHint = e.message;
+      });
+      if (!e.audioQuality) AppToast.show(context, e.message);
     } catch (_) {
       if (!mounted) return;
       setState(() => _scoring = false);
       AppToast.show(context, '评测失败，请重试');
-    }
-  }
-
-  Future<void> _maybeUploadHomeworkSpeak({
-    required DemoWord word,
-    required int score,
-    required List<int> audioBytes,
-  }) async {
-    final hwId = parseHomeworkId(widget.wordSet.id);
-    if (hwId == null) return;
-    try {
-      await HomeworkApiService().submitSpeakRecording(
-        homeworkId: hwId,
-        word: word.en,
-        wordZh: word.zh,
-        aiScore: score,
-        audioBytes: audioBytes,
-      );
-    } on ApiHttpException catch (e) {
-      if (!mounted) return;
-      AppToast.show(context, '录音已评分，但未同步给老师：${e.message}');
-    } catch (_) {
-      if (!mounted) return;
-      AppToast.show(context, '录音已评分，但未同步给老师');
     }
   }
 
@@ -156,6 +131,7 @@ class _SpeakStudyPageState extends State<SpeakStudyPage> {
       _recording = false;
       _scoring = false;
       _lastScore = null;
+      _qualityHint = null;
       _lastPhonemes = const [];
     });
     if (!mounted) return;
@@ -202,7 +178,7 @@ class _SpeakStudyPageState extends State<SpeakStudyPage> {
     final lowWords = <String>[];
     for (final word in _words) {
       final score = StudyProgressService.instance.speakScore(widget.wordSet.id, word.en);
-      if (score != null && score < 85) {
+      if (score != null && score < _passScore) {
         lowWords.add(word.en);
       }
     }
@@ -246,6 +222,7 @@ class _SpeakStudyPageState extends State<SpeakStudyPage> {
                           metrics: reportMetrics,
                           summary: '根据本次跟读测评结果生成的单次报告',
                           lowScoreWords: lowWords,
+                          passScore: _passScore,
                           events: StudyProgressService.instance
                               .speakEvents()
                               .where((e) => e.wordSetId == widget.wordSet.id)
@@ -351,8 +328,12 @@ class _SpeakStudyPageState extends State<SpeakStudyPage> {
                   if (_lastScore != null) ...[
                     SpeakScorePanel(
                       overall: _lastScore!,
+                      passScore: _passScore,
                       phonemes: _lastPhonemes,
                     ),
+                    const SizedBox(height: 16),
+                  ] else if (_qualityHint != null) ...[
+                    SpeakQualityHint(message: _qualityHint!),
                     const SizedBox(height: 16),
                   ] else if (_scoring) ...[
                     const CircularProgressIndicator(),
@@ -390,7 +371,9 @@ class _SpeakStudyPageState extends State<SpeakStudyPage> {
                             child: Text(
                               _recording
                                   ? '结束录音'
-                                  : (_lastScore == null ? '开始跟读' : '再录一次'),
+                                  : (_lastScore == null && _qualityHint == null
+                                      ? '开始跟读'
+                                      : '再录一次'),
                               style: const TextStyle(fontWeight: FontWeight.w800),
                             ),
                           ),

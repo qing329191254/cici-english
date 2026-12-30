@@ -238,9 +238,10 @@ def apply_ecdict(entry: ParsedEntry) -> bool:
     if not zh:
         return False
     entry.zh = with_inflection_mark(en, zh, hit.word)
-    if hit.phonetic and not (entry.ipa_uk or "").strip():
-        ph = hit.phonetic.strip()
-        entry.ipa_uk = ph if ph.startswith("/") else f"/{ph}/"
+    if not (entry.ipa_uk or "").strip():
+        from app.services.word_ipa import dictionary_ipa
+
+        entry.ipa_uk = dictionary_ipa(en, entry.zh)[:128]
     return True
 
 

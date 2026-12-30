@@ -15,13 +15,15 @@ class PracticeVoiceSettings extends ChangeNotifier {
   static const _keyAutoSpeak = 'practice_voice_auto_speak';
 
   PracticeVoiceGender _gender = PracticeVoiceGender.female;
-  /// 默认：女音 × 全球（通用音）。
-  PracticeVoiceAccent _accent = PracticeVoiceAccent.global;
+  /// 默认：女音 × 英式，和教材常用的英式音标一致。
+  PracticeVoiceAccent _accent = PracticeVoiceAccent.uk;
   var _autoSpeak = true;
   var _loaded = false;
 
   PracticeVoiceGender get gender => _gender;
   PracticeVoiceAccent get accent => _accent;
+  /// 全球音读法接近美音，音标也按美式显示。
+  bool get prefersUsIpa => _accent != PracticeVoiceAccent.uk;
   /// 对话里 AI 回复是否自动播报
   bool get autoSpeak => _autoSpeak;
 
@@ -48,6 +50,14 @@ class PracticeVoiceSettings extends ChangeNotifier {
 
   String get summaryLabel => '$genderLabel · $accentLabel · $voiceName';
 
+  @visibleForTesting
+  void resetForTest() {
+    _gender = PracticeVoiceGender.female;
+    _accent = PracticeVoiceAccent.uk;
+    _autoSpeak = true;
+    _loaded = false;
+  }
+
   Future<void> ensureLoaded() async {
     if (_loaded) return;
     final prefs = await SharedPreferences.getInstance();
@@ -57,18 +67,10 @@ class PracticeVoiceSettings extends ChangeNotifier {
       (e) => e.name == genderName,
       orElse: () => PracticeVoiceGender.female,
     );
-    // 旧版 general → 全球
-    if (accentName == 'general') {
-      _accent = PracticeVoiceAccent.global;
-      await prefs.setString(_keyAccent, PracticeVoiceAccent.global.name);
-    } else if (accentName == null || accentName.isEmpty) {
-      _accent = PracticeVoiceAccent.global;
-    } else {
-      _accent = PracticeVoiceAccent.values.firstWhere(
-        (e) => e.name == accentName,
-        orElse: () => PracticeVoiceAccent.global,
-      );
-    }
+    _accent = PracticeVoiceAccent.values.firstWhere(
+      (e) => e.name == accentName,
+      orElse: () => PracticeVoiceAccent.uk,
+    );
     _autoSpeak = prefs.getBool(_keyAutoSpeak) ?? true;
     _loaded = true;
     notifyListeners();

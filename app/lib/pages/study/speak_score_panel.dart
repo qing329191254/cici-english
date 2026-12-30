@@ -1,26 +1,30 @@
 import 'package:flutter/material.dart';
 
+import '../../services/speak_pass_score.dart';
 import '../../services/speech_eval_service.dart';
 import '../../theme/app_theme.dart';
+
+/// 跟读分数颜色：达到过关分为绿，否则为红。
+Color speakScoreColor(bool passed) =>
+    passed ? const Color(0xFF4EBEB2) : const Color(0xFFF07A9F);
 
 class SpeakScorePanel extends StatelessWidget {
   const SpeakScorePanel({
     super.key,
     required this.overall,
     this.phonemes = const [],
+    this.passScore,
   });
 
   final int overall;
   final List<SpeechPhonemeScore> phonemes;
-
-  Color get _scoreColor {
-    if (overall >= 85) return const Color(0xFF4EBEB2);
-    if (overall >= 60) return const Color(0xFFF0A85C);
-    return const Color(0xFFF07A9F);
-  }
+  /// 不传时用当前的跟读过关分。
+  final int? passScore;
 
   @override
   Widget build(BuildContext context) {
+    final pass = passScore ?? SpeakPassScore.instance.value;
+    final scoreColor = speakScoreColor(overall >= pass);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -42,7 +46,7 @@ class SpeakScorePanel extends StatelessWidget {
                         value: (overall.clamp(0, 100)) / 100,
                         strokeWidth: 7,
                         backgroundColor: const Color(0xFFEAF2FF),
-                        color: _scoreColor,
+                        color: scoreColor,
                       ),
                     ),
                     Text(
@@ -50,7 +54,7 @@ class SpeakScorePanel extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w900,
-                        color: _scoreColor,
+                        color: scoreColor,
                         height: 1,
                       ),
                     ),
@@ -83,7 +87,7 @@ class SpeakScorePanel extends StatelessWidget {
                     itemCount: phonemes.length,
                     separatorBuilder: (_, _) => const SizedBox(width: 8),
                     itemBuilder: (context, index) {
-                      return _PhonemeBar(phone: phonemes[index]);
+                      return _PhonemeBar(phone: phonemes[index], passScore: pass);
                     },
                   ),
                 ),
@@ -93,16 +97,42 @@ class SpeakScorePanel extends StatelessWidget {
   }
 }
 
+/// 录音质量不合格时的重录提示。
+class SpeakQualityHint extends StatelessWidget {
+  const SpeakQualityHint({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF1E6),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          color: Color(0xFFC9782E),
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          height: 1.4,
+        ),
+      ),
+    );
+  }
+}
+
 class _PhonemeBar extends StatelessWidget {
-  const _PhonemeBar({required this.phone});
+  const _PhonemeBar({required this.phone, required this.passScore});
 
   final SpeechPhonemeScore phone;
+  final int passScore;
 
-  Color get _color {
-    if (phone.error || phone.score < 60) return const Color(0xFFF07A9F);
-    if (phone.score < 80) return const Color(0xFFF0A85C);
-    return const Color(0xFF4EBEB2);
-  }
+  Color get _color => speakScoreColor(!phone.error && phone.score >= passScore);
 
   @override
   Widget build(BuildContext context) {

@@ -1,5 +1,6 @@
 import '../data/demo_word_sets.dart';
 import '../data/demo_words.dart';
+import 'speak_pass_score.dart';
 import 'study_progress_service.dart';
 
 /// 薄弱词本上限：超出按优先级截断。
@@ -52,12 +53,14 @@ bool hasPracticeSignal({
       rating == CardFamiliarity.mastered;
 }
 
-/// 达标出本：认识/掌握，且跟读未低于 85（没有跟读记录也算出本）。
+/// 达标出本：认识/掌握，且跟读未低于过关分（没有跟读记录也算出本）。
 bool isGraduatedWeak({
   required CardFamiliarity? rating,
   required int? speakScore,
+  int? passScore,
 }) {
-  final speakOk = speakScore == null || speakScore >= 85;
+  final pass = passScore ?? SpeakPassScore.instance.value;
+  final speakOk = speakScore == null || speakScore >= pass;
   return (rating == CardFamiliarity.known ||
           rating == CardFamiliarity.mastered) &&
       speakOk;
@@ -67,7 +70,9 @@ bool isCurrentlyWeak({
   required CardFamiliarity? rating,
   required int? speakScore,
   required int wrongCount,
+  int? passScore,
 }) {
+  final pass = passScore ?? SpeakPassScore.instance.value;
   if (!hasPracticeSignal(
     rating: rating,
     speakScore: speakScore,
@@ -75,10 +80,10 @@ bool isCurrentlyWeak({
   )) {
     return false;
   }
-  if (isGraduatedWeak(rating: rating, speakScore: speakScore)) {
+  if (isGraduatedWeak(rating: rating, speakScore: speakScore, passScore: pass)) {
     return false;
   }
-  final speakWeak = speakScore != null && speakScore < 85;
+  final speakWeak = speakScore != null && speakScore < pass;
   final ratingWeak = rating == CardFamiliarity.fuzzy;
   final wrongWeak = wrongCount > 0;
   return ratingWeak || speakWeak || wrongWeak;

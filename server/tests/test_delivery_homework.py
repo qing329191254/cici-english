@@ -348,7 +348,7 @@ async def test_admin_cannot_create_homework(client: AsyncClient) -> None:
     assert "老师账号" in resp.json()["detail"]
 
 
-async def test_speak_submit_requires_assignment_and_rejects_empty_audio(
+async def test_speak_submit_requires_assignment_and_evaluation(
     client: AsyncClient,
 ) -> None:
     student = await create_user(client, nickname="pytest-speak")
@@ -362,51 +362,39 @@ async def test_speak_submit_requires_assignment_and_rejects_empty_audio(
     )
     hw_id = hw["id"]
 
-    from app.core import oss
-
     forbidden = await client.post(
         f"{API}/homework/{hw_id}/speak-submissions",
         headers=auth_headers(outsider["access_token"]),
         data={"word": "cat", "ai_score": "90"},
         files={"audio": ("cat.wav", b"RIFF....", "audio/wav")},
     )
-    if oss.is_configured():
-        assert forbidden.status_code == 403, forbidden.text
-    else:
-        # 未配置对象存储（如 CI）时接口先于权限校验返回 503，此环境验证不了 403。
-        assert forbidden.status_code == 503, forbidden.text
+    assert forbidden.status_code == 403, forbidden.text
 
-    empty = await client.post(
+    missing = await client.post(
         f"{API}/homework/{hw_id}/speak-submissions",
         headers=auth_headers(student["access_token"]),
         data={"word": "cat", "ai_score": "90"},
-        files={"audio": ("cat.wav", b"", "audio/wav")},
+        files={"audio": ("cat.wav", b"RIFF....", "audio/wav")},
     )
-    assert empty.status_code in {400, 503}, empty.text
-    if empty.status_code == 400:
-        assert "录音内容为空" in empty.json()["detail"]
-    else:
-        assert "对象存储未配置" in empty.json()["detail"]
+    assert missing.status_code == 409, missing.text
 
+    evaluated = await client.post(
+        f"{API}/speech/evaluate",
+        headers=auth_headers(student["access_token"]),
+        data={"ref_text": "cat", "word": "cat", "homework_id": str(hw_id)},
+        files={"audio": ("cat.wav", b"SCORE:088" + b"\x00" * 64, "audio/wav")},
+    )
+    assert evaluated.status_code == 200, evaluated.text
     recorded = await client.post(
         f"{API}/homework/{hw_id}/speak-submissions",
         headers=auth_headers(student["access_token"]),
-        data={"word": "cat", "ai_score": "88", "word_zh": "猫"},
+        data={"word": "cat", "ai_score": "100", "word_zh": "猫"},
         files={"audio": ("cat.wav", b"RIFF" + b"\x00" * 64, "audio/wav")},
     )
-    if not oss.is_configured():
-        assert recorded.status_code == 503, recorded.text
-        reviews = await client.get(
-            f"{API}/teacher/reviews",
-            headers=auth_headers(teacher["access_token"]),
-            params={"homework_id": hw_id},
-        )
-        assert reviews.status_code == 200, reviews.text
-        assert reviews.json() == []
-        return
-
     assert recorded.status_code == 201, recorded.text
-    review_id = recorded.json()["id"]
+    body = recorded.json()
+    assert body["ai_score"] == 88
+    review_id = body["id"]
     listed = await client.get(
         f"{API}/teacher/reviews",
         headers=auth_headers(teacher["access_token"]),

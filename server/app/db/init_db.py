@@ -7,6 +7,8 @@ from app.core.security import hash_password
 from app.db.models import AppReleaseConfig, User, UserRole
 from app.db.game_seed import ensure_game_catalog_seed
 from app.db.cascade import purge_orphans
+from app.db.gloss_fix import apply_gloss_fix
+from app.db.ipa_backfill import apply_ipa_backfill
 from app.db.migrate import ensure_schema_patches
 from app.db.mine_seed import ensure_mine_seed
 from app.db.practice_seed import ensure_practice_seed
@@ -85,3 +87,5 @@ async def init_db() -> None:
         await ensure_practice_seed(session)
         await ensure_game_catalog_seed(session)
         await ensure_mine_seed(session)
+        await apply_ipa_backfill(session)
+        await apply_gloss_fix(session)

@@ -14,6 +14,7 @@ from typing import Any
 import httpx
 
 from app.core.config import settings
+from app.services.speak_text import speakable_text
 
 logger = logging.getLogger(__name__)
 
@@ -239,9 +240,8 @@ def _build_eval_text(
             "refText": ref_text,
             "coreType": core_type,
             "request_id": request_id,
-            # 音素检错；accent=am 时 phone.char 更接近美式音标展示
+            # 音素检错。不传 accent，英音和美音都接受。
             "phdet": 1,
-            "accent": "am",
         },
     }
     start_param["app"]["signature"] = param_signature(start_param)
@@ -405,7 +405,7 @@ async def evaluate_audio(
     sample_rate: int = 16000,
 ) -> OralEvalResult:
     _require_configured()
-    text = ref_text.strip()
+    text = speakable_text(ref_text)
     if not text:
         raise OralEvalError("参考文本不能为空")
     if not audio_bytes:

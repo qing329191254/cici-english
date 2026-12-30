@@ -57,31 +57,14 @@ class _GameLobbyPageState extends State<GameLobbyPage> {
     ];
   }
 
-  /// 星词突击只收「单词表」：课本看文件名/书名；作业/我的看是否以单词、短语为主。
+  /// 星词突击按内容筛：可用短词够 [_blastMinCount] 个的词集都能选。
   List<DemoWordSet> get _catalogSets {
     final all = _allCatalogSets;
     if (widget.kind != GameLobbyKind.blast) return all;
-    return [for (final s in all) if (_isBlastWordList(s)) s];
-  }
-
-  bool _isBlastWordList(DemoWordSet set) {
-    final hay = '${set.bookTitle ?? ''} ${set.title} ${set.subtitle ?? ''}';
-    if (hay.contains('单词表')) return true;
-    // 课文 / 对话 / 句子表一类直接排除
-    if (hay.contains('课文') ||
-        hay.contains('对话') ||
-        hay.contains('句子表') ||
-        hay.contains('句子')) {
-      return false;
-    }
-    if (set.source == WordSetSource.textbook) {
-      // 课本没有「单词表」字样的，不当成突击词集
-      return false;
-    }
-    // 作业 / 我的：可用短词不够则不进
-    final usable = _blastUsableCount(set);
-    if (usable <= 0) return false;
-    return usable >= _blastMinCount || usable == set.words.length;
+    return [
+      for (final s in all)
+        if (_blastUsableCount(s) >= _blastMinCount) s,
+    ];
   }
 
   /// 对对碰可用：单词 / 短语，不要句子。
@@ -144,11 +127,11 @@ class _GameLobbyPageState extends State<GameLobbyPage> {
       } else {
         _selected = DemoWordSet(
           id: 'empty',
-          title: widget.kind == GameLobbyKind.blast ? '暂无单词表' : '暂无词集',
+          title: widget.kind == GameLobbyKind.blast ? '暂无可用词集' : '暂无词集',
           source: WordSetSource.demo,
           words: const [],
           subtitle: widget.kind == GameLobbyKind.blast
-              ? '请先同步带「单词表」的课本或单词作业'
+              ? '需要至少 $_blastMinCount 个短词的课本单元或作业'
               : '请先在学习页同步课本/作业',
         );
       }
@@ -172,7 +155,7 @@ class _GameLobbyPageState extends State<GameLobbyPage> {
 
   String get _subtitle => switch (widget.kind) {
         GameLobbyKind.match => '只抽单词/短语，邀请同学一起比速度',
-        GameLobbyKind.blast => '只选单词表，上场抢答，答对加分',
+        GameLobbyKind.blast => '只抽单词和短词组，上场抢答，答对加分',
       };
 
   int get _requiredWords => switch (widget.kind) {
@@ -202,7 +185,7 @@ class _GameLobbyPageState extends State<GameLobbyPage> {
       AppToast.show(
         context,
         widget.kind == GameLobbyKind.blast
-            ? '暂无单词表，请先同步带「单词表」的课本或作业'
+            ? '暂无可用词集，需要至少 $_blastMinCount 个短词'
             : '暂无可用词集，请先同步课本或作业',
       );
       return;
@@ -217,9 +200,9 @@ class _GameLobbyPageState extends State<GameLobbyPage> {
       builder: (ctx) => WordSetPickerSheet(
         selectedId: _selected.id,
         sets: _catalogSets,
-        title: widget.kind == GameLobbyKind.blast ? '选择单词表' : '选择词集',
+        title: '选择词集',
         subtitle: widget.kind == GameLobbyKind.blast
-            ? '星词突击仅支持文件名含「单词表」的课本，以及单词作业'
+            ? '只列出至少有 $_blastMinCount 个短词的词集，句子和长短语不计入'
             : null,
       ),
     );
@@ -343,9 +326,9 @@ class _GameLobbyPageState extends State<GameLobbyPage> {
                 ),
               ),
               const SizedBox(height: 16),
-              Text(
-                widget.kind == GameLobbyKind.blast ? '单词表' : '词集',
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+              const Text(
+                '词集',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
               ),
               const SizedBox(height: 8),
               CartoonCard(
@@ -502,7 +485,7 @@ class _GameLobbyPageState extends State<GameLobbyPage> {
                 const SizedBox(height: 12),
                 Text(
                   widget.kind == GameLobbyKind.blast
-                      ? '可用单词不够 $_blastMinCount 个，换一本单词表吧'
+                      ? '可用单词不够 $_blastMinCount 个，换一个词集吧'
                       : '可用单词不够 $_matchPairCount 个（句子不计入），换一组吧',
                   style: const TextStyle(
                     color: Color(0xFFF07A9F),

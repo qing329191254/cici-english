@@ -15,6 +15,7 @@ import 'services/favorite_words_service.dart';
 import 'services/game_socket_service.dart';
 import 'services/game_sound_settings.dart';
 import 'services/points_mall_service.dart';
+import 'services/practice_voice_settings.dart';
 import 'services/presence_service.dart';
 import 'services/session_guard.dart';
 import 'services/study_progress_service.dart';
@@ -129,6 +130,7 @@ class _AuthGateState extends State<AuthGate> {
   Future<void> _restore() async {
     // 只读本地，尽快出登录页 / 首页；网络刷新放到后台。
     final session = await _auth.restoreSession();
+    await PracticeVoiceSettings.instance.ensureLoaded();
     if (!mounted) return;
     if (session != null) enterAccountLocalState(session);
     setState(() {

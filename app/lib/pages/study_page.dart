@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/demo_word_sets.dart';
 import '../services/favorite_words_service.dart';
+import '../services/speak_pass_score.dart';
 import '../services/study_catalog_service.dart';
 import '../services/study_progress_service.dart';
 import '../services/weak_words.dart';
@@ -36,6 +37,7 @@ class _StudyPageState extends State<StudyPage> {
   Future<void> _refreshCatalog({bool force = false}) async {
     final needWait = !_catalog.isLoaded || !_progress.isReady;
     if (needWait && mounted) setState(() => _booting = true);
+    unawaited(SpeakPassScore.instance.refresh());
     try {
       await Future.wait([
         _progress.ensureReady(),
@@ -196,6 +198,7 @@ class _StudyPageState extends State<StudyPage> {
       listenable: Listenable.merge([
         FavoriteWordsService.instance,
         _catalog,
+        SpeakPassScore.instance,
       ]),
       builder: (context, _) => _buildBody(),
     );

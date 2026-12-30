@@ -31,10 +31,13 @@ void main() {
     await pumpUntil(tester, find.text('布置作业'));
     expect(find.text('选择词集'), findsOneWidget);
     expect(find.text('选择学生'), findsOneWidget);
-    expect(find.text('练习模式'), findsOneWidget);
     await pumpUntil(tester, find.text('全选'));
     await pumpUntil(tester, find.text('清空'));
     await pumpUntil(tester, find.text('点此选择词集'));
+    // 学生多时「练习模式」在屏幕外，懒加载列表需要先滚过去。
+    await scrollTo(tester, find.text('练习模式'));
+    expect(find.text('练习模式'), findsOneWidget);
+    await scrollTo(tester, find.text('选择词集'));
     await tapVisible(tester, find.text('点此选择词集'));
     await pumpUntil(tester, find.text('搜索书名或单元'));
     await tester.enterText(find.byType(TextField).last, seedTeacherWordSet);
@@ -147,10 +150,18 @@ void main() {
     await goBack(tester);
     await goBack(tester);
     await pumpUntil(tester, find.text('历史批次'));
-  }, skip: skipOssTests); // CI 无 OSS：需要上传跟读录音
+  });
 
   testWidgets('老师可打开用户名册并筛选', (tester) async {
+    final prefix = '筛选${DateTime.now().millisecondsSinceEpoch % 1000000}';
+    final idle = await apiCreateStudent(nickname: '$prefix甲');
+    final offline = await apiCreateStudent(nickname: '$prefix乙');
+    final idleName = idle['nickname'] as String;
+    final offlineName = offline['nickname'] as String;
+    final idleLogin = await apiLogin(idle['username'] as String);
+
     await loginAsTeacher(tester);
+    await apiHeartbeatIdle(idleLogin['access_token'] as String);
     await openTab(tester, '用户');
     await searchRoster(tester, studentNickname);
     expect(find.textContaining('全员'), findsWidgets);
@@ -169,15 +180,35 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await pumpUntil(tester, find.text(studentNickname));
-    await tester.enterText(find.byType(TextField).last, '');
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.enterText(find.byType(TextField).last, prefix);
+    await pumpUntil(tester, rosterName(idleName));
+    await pumpUntil(tester, rosterName(offlineName));
+    expect(find.text('共 2 人'), findsOneWidget);
+    expect(find.textContaining('空闲 · '), findsOneWidget);
+    expect(find.textContaining('离线 · '), findsOneWidget);
 
-    await tapVisible(tester, find.text('离线'));
-    await tester.pump(const Duration(milliseconds: 300));
-    await tapVisible(tester, find.text('空闲'));
-    await tester.pump(const Duration(milliseconds: 300));
-    await tapVisible(tester, find.text('全部'));
+    // 顶部统计栏也写着「离线」「空闲」，只点可点击的筛选标签。
+    Finder filterChip(String label) => find.descendant(
+          of: find.byType(InkWell),
+          matching: find.text(label),
+        );
+
+    await tapVisible(tester, filterChip('离线'));
+    await pumpUntil(tester, find.text('共 1 人'));
+    expect(rosterName(offlineName), findsOneWidget);
+    expect(rosterName(idleName), findsNothing);
+    expect(find.textContaining('离线 · '), findsOneWidget);
+
+    await tapVisible(tester, filterChip('空闲'));
+    await pumpUntil(tester, rosterName(idleName));
+    expect(find.text('共 1 人'), findsOneWidget);
+    expect(rosterName(offlineName), findsNothing);
+    expect(find.textContaining('空闲 · '), findsOneWidget);
+
+    await tapVisible(tester, filterChip('全部'));
+    await pumpUntil(tester, find.text('共 2 人'));
+    expect(rosterName(idleName), findsOneWidget);
+    expect(rosterName(offlineName), findsOneWidget);
     await searchRoster(tester, studentNickname);
 
     await tester.tap(find.byTooltip('新建分组'));

@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:cici_english_app/config/api_config.dart';
+import 'package:cici_english_app/services/account_scope.dart';
 import 'package:cici_english_app/pages/teacher/teacher_homework_page.dart';
+import 'package:cici_english_app/services/teacher_homework_service.dart';
 import 'package:cici_english_app/services/user_directory_service.dart';
 import 'package:cici_english_app/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
@@ -158,6 +162,148 @@ void main() {
     expect(find.text('学生列表加载失败'), findsNothing);
     await goBack(tester);
     await pumpUntil(tester, find.text('布置'));
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  testWidgets('词集加载失败时显示错误，重试成功后可以选词集', (tester) async {
+    await loginAsTeacher(tester);
+    addTearDown(() => setApiDelay('/books', 0));
+    addTearDown(() => setApiFailure('/books', 0));
+    await setApiDelay('/books', 1500);
+    await setApiFailure('/books', 503);
+
+    await tapVisible(tester, find.text('布置'));
+    await pumpUntil(tester, _inAssign(find.text('正在加载词集…')));
+    await pumpUntil(tester, _inAssign(find.text('词集加载失败')));
+    expect(find.text('正在加载词集…'), findsNothing);
+    expect(find.text('暂无可用词集'), findsNothing);
+    await tester.tap(find.text('词集加载失败'));
+    await pumpCycle(tester);
+    expect(find.text('搜索书名或单元'), findsNothing);
+
+    final retry = find.byKey(const ValueKey('assign-word-sets-retry'));
+    await tapVisible(tester, retry);
+    await pumpUntil(tester, _inAssign(find.text('正在加载词集…')));
+    expect(retry, findsNothing);
+    await pumpUntil(tester, _inAssign(find.text('词集加载失败')));
+
+    await setApiFailure('/books', 0);
+    await setApiDelay('/books', 0);
+    await tapVisible(tester, retry);
+    await pumpUntil(tester, _inAssign(find.text('点此选择词集')));
+    expect(find.text('词集加载失败'), findsNothing);
+    expect(retry, findsNothing);
+    await tapVisible(tester, find.text('点此选择词集'));
+    await pumpUntil(tester, find.text('搜索书名或单元'));
+    await dismissModal(tester);
+    await pumpUntilGone(tester, find.text('搜索书名或单元'));
+    expect(find.text('点此选择词集'), findsOneWidget);
+    await goBack(tester);
+    await pumpUntil(tester, find.text('布置'));
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  testWidgets('没有可选词集时显示空态', (tester) async {
+    await loginAsTeacher(tester);
+    for (final path in ['/books', '/teacher/word-sets']) {
+      addTearDown(() => setApiEmpty(path, false));
+      await setApiEmpty(path, true);
+    }
+    await tapVisible(tester, find.text('布置'));
+    await pumpUntil(tester, _inAssign(find.text('暂无可用词集')));
+    expect(find.text('可先在「我的 → 词集管理」里新建词集'), findsOneWidget);
+    expect(find.text('正在加载词集…'), findsNothing);
+    expect(find.text('词集加载失败'), findsNothing);
+    expect(find.byKey(const ValueKey('assign-word-sets-retry')), findsNothing);
+    await tester.tap(find.text('暂无可用词集'));
+    await pumpCycle(tester);
+    expect(find.text('搜索书名或单元'), findsNothing);
+    await goBack(tester);
+    await pumpUntil(tester, find.text('布置'));
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  testWidgets('词集有缓存时刷新失败：保留已有词集', (tester) async {
+    await loginAsTeacher(tester);
+    await tapVisible(tester, find.text('布置'));
+    await pumpUntil(tester, find.text('点此选择词集'));
+    await goBack(tester);
+    await pumpUntil(tester, find.text('布置'));
+
+    addTearDown(() => setApiFailure('/books', 0));
+    await setApiFailure('/books', 503);
+    await tapVisible(tester, find.text('布置'));
+    await pumpUntil(tester, _inAssign(find.text('点此选择词集')));
+    for (var i = 0; i < 12; i++) {
+      await pumpCycle(tester);
+    }
+    expect(_inAssign(find.text('点此选择词集')), findsOneWidget);
+    expect(find.text('词集加载失败'), findsNothing);
+    await goBack(tester);
+    await pumpUntil(tester, find.text('布置'));
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  testWidgets('换老师账号后布置页看不到上一个老师的词集', (tester) async {
+    final other = await _createTeacher();
+    await loginAsTeacher(tester);
+    await tapVisible(tester, find.text('布置'));
+    await pumpUntil(tester, _inAssign(find.text('点此选择词集')));
+    expect(_hasSeedTeacherSet(), isTrue, reason: '前置条件：A 已加载自己的词集');
+    await goBack(tester);
+    await pumpUntil(tester, find.text('布置'));
+    await logoutFromMine(tester);
+
+    await agreeAndLogin(
+      tester,
+      username: other['username']!,
+      password: demoPassword,
+    );
+    await pumpUntil(tester, find.text('布置'));
+    await _expectNoPreviousTeacherSets(tester);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  testWidgets('上一个老师的词集在退出后才返回，新老师刷新失败也看不到', (tester) async {
+    final other = await _createTeacher();
+    await loginAsTeacher(tester);
+    addTearDown(() async {
+      await setApiDelay('/books', 0);
+      await setApiDelay('/teacher/word-sets', 0);
+    });
+
+    const slowMs = 8000;
+    await setApiDelay('/books', slowMs);
+    await setApiDelay('/teacher/word-sets', slowMs);
+
+    // 只留这一条在途请求；退出前不要取消延迟，确保响应一定在退出之后才回来。
+    bool? lateResult;
+    unawaited(
+      TeacherHomeworkService.instance.loadAssignableWordSets().then((ok) {
+        lateResult = ok;
+      }),
+    );
+    for (var i = 0; i < 30; i++) {
+      await pumpCycle(tester);
+      if (lateResult != null) break;
+    }
+    expect(lateResult, isNull, reason: '延迟未结束前不应返回');
+
+    await logoutFromMine(tester);
+    expect(AccountScope.owner, isNull);
+    expect(lateResult, isNull, reason: '已退出但 A 的响应仍应挂着');
+
+    await agreeAndLogin(
+      tester,
+      username: other['username']!,
+      password: demoPassword,
+    );
+    await pumpUntil(tester, find.text('布置'));
+
+    final waitSteps = (slowMs + 4000) ~/ 120;
+    for (var i = 0; i < waitSteps && lateResult == null; i++) {
+      await pumpCycle(tester);
+    }
+    expect(lateResult, isNotNull, reason: 'A 的迟到请求应已结束（服务端 token 未因本机退出作废）');
+    expect(lateResult, isFalse, reason: '迟到的词集结果应被丢弃');
+    await setApiDelay('/books', 0);
+    await setApiDelay('/teacher/word-sets', 0);
+    await _expectNoPreviousTeacherSets(tester);
   }, timeout: const Timeout(Duration(minutes: 2)));
 
   testWidgets('名册有缓存时后台刷新失败：学生和勾选都留着，不报错不转圈', (tester) async {
@@ -385,6 +531,27 @@ Future<void> _waitSlowRequest(WidgetTester tester) async {
   for (var i = 0; i < _slowMs ~/ 120 + 5; i++) {
     await pumpCycle(tester);
   }
+}
+
+bool _hasSeedTeacherSet() => TeacherHomeworkService.instance
+    .assignableWordSets()
+    .any((s) => s.title == seedTeacherWordSet);
+
+/// 新老师刷新词集失败时只看到错误；重试成功后列表里也没有上一个老师的词集。
+Future<void> _expectNoPreviousTeacherSets(WidgetTester tester) async {
+  addTearDown(() => setApiFailure('/books', 0));
+  await setApiFailure('/books', 503);
+  await tapVisible(tester, find.text('布置'));
+  await pumpUntil(tester, _inAssign(find.text('词集加载失败')));
+  expect(_inAssign(find.text('点此选择词集')), findsNothing);
+  expect(TeacherHomeworkService.instance.assignableWordSets(), isEmpty);
+
+  await setApiFailure('/books', 0);
+  await tapVisible(tester, find.byKey(const ValueKey('assign-word-sets-retry')));
+  await pumpUntil(tester, _inAssign(find.text('点此选择词集')));
+  expect(_hasSeedTeacherSet(), isFalse);
+  await goBack(tester);
+  await pumpUntil(tester, find.text('布置'));
 }
 
 Finder _studentCell(String id) => find.byKey(ValueKey('assign-student-$id'));

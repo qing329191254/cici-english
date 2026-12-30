@@ -32,6 +32,8 @@ class HomeworkRecipientOut(BaseModel):
     allowed_modes: list[str] = Field(default_factory=list)
     # 该生本作业跟读均分（0–100）；无录音则为 null
     speak_score: float | None = None
+    # 该生选择、拼写的首次作答正确率（0–1）；没有记录则为 null
+    accuracy: float | None = None
     recording_count: int = 0
     pending_review_count: int = 0
     mastered_count: int = 0
@@ -60,8 +62,18 @@ class HomeworkOut(BaseModel):
     mastered_count: int = 0
     mastery_word_count: int = 0
     word_mastery: list[HomeworkWordMasteryOut] = Field(default_factory=list)
+    # 后台配置的跟读过关分
+    speak_pass_score: int = 60
 
     model_config = {"from_attributes": True}
+
+
+class HomeworkSettingsOut(BaseModel):
+    speak_pass_score: int
+
+
+class HomeworkSettingsUpdate(BaseModel):
+    speak_pass_score: int = Field(ge=1, le=100, strict=True)
 
 
 class HomeworkWordProgressIn(BaseModel):
@@ -118,6 +130,8 @@ class TeacherHomeworkSummaryOut(BaseModel):
     pending_review_count: int = 0
     # 有跟读录音的学生的均分再平均（0–100）；无人跟读则为 null
     avg_speak_score: float | None = None
+    # 有作答记录的学生的正确率再平均（0–1）；无人作答则为 null
+    avg_accuracy: float | None = None
     # 收件人开放模式的并集（列表卡片摘要）
     modes_summary: list[str] = Field(default_factory=list)
 

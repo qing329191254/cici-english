@@ -63,7 +63,7 @@ async def test_complete_blocked_until_required_modes_pass(client: AsyncClient) -
             json={"word": word, "kind": "speak", "score": 60},
         )
         assert speak_denied.status_code == 400, speak_denied.text
-        await eval_homework_speak(client, token, hw_id, word, score=60)
+        await eval_homework_speak(client, token, hw_id, word, score=50)
 
     still_blocked = await client.post(
         f"{API}/homework/{hw_id}/complete",
@@ -130,7 +130,7 @@ async def test_choice_wrong_alone_blocks_complete(client: AsyncClient) -> None:
     assert complete.status_code == 200, complete.text
 
 
-async def test_speak_pass_line_is_80(client: AsyncClient) -> None:
+async def test_speak_pass_line_is_60(client: AsyncClient) -> None:
     student = await create_user(client, nickname="pytest-mastery-speak-line")
     hw = await _create(
         client,
@@ -149,11 +149,11 @@ async def test_speak_pass_line_is_80(client: AsyncClient) -> None:
     assert denied.status_code == 400, denied.text
     assert "服务端评测" in denied.json()["detail"]
 
-    low = await eval_homework_speak(client, token, hw_id, "cat", score=79)
+    low = await eval_homework_speak(client, token, hw_id, "cat", score=59)
     assert low["mastered_count"] == 0
     assert low["mastery_ready"] is False
 
-    half = await eval_homework_speak(client, token, hw_id, "cat", score=80)
+    half = await eval_homework_speak(client, token, hw_id, "cat", score=60)
     assert half["mastered_count"] == 1
     assert half["mastery_ready"] is False
 
@@ -163,7 +163,7 @@ async def test_speak_pass_line_is_80(client: AsyncClient) -> None:
     )
     assert blocked.status_code == 400, blocked.text
 
-    await eval_homework_speak(client, token, hw_id, "dog", score=80)
+    await eval_homework_speak(client, token, hw_id, "dog", score=60)
     complete = await client.post(
         f"{API}/homework/{hw_id}/complete",
         headers=auth_headers(token),
@@ -365,7 +365,7 @@ async def test_teacher_sees_mastery_and_can_waive_speak(client: AsyncClient) -> 
     assert recipient["mastery_word_count"] == 2
     assert recipient["speak_unpassed_count"] == 2
 
-    await eval_homework_speak(client, token, hw_id, "cat", score=70)
+    await eval_homework_speak(client, token, hw_id, "cat", score=50)
     waived = await client.post(
         f"{API}/teacher/homework/{hw_id}/students/{student['id']}/speak-waive",
         headers=auth_headers(teacher["access_token"]),

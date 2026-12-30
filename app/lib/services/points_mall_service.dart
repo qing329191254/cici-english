@@ -143,6 +143,9 @@ class PointsMallService extends ChangeNotifier {
   DateTime? _lastGiftsFetchedAt;
   Future<String?>? _inflightRefresh;
 
+  /// 退出 / 换号时 +1；迟到返回的商城数据若代数变了就丢弃。
+  int _generation = 0;
+
   bool get mallLoading => _mallLoading;
   String? get mallError => _mallError;
 
@@ -173,6 +176,8 @@ class PointsMallService extends ChangeNotifier {
   }
 
   void resetLocalState() {
+    _generation++;
+    _mallLoading = false;
     _balance = 0;
     _gifts = const [];
     _lastRedeemedOrder = null;
@@ -228,7 +233,9 @@ class PointsMallService extends ChangeNotifier {
     String giftQuery, {
     bool notify = true,
   }) async {
+    final generation = _generation;
     final session = await _auth.restoreSession();
+    if (generation != _generation) return null;
     final token = session?.token;
     if (token == null || token.isEmpty) {
       return '请先登录';
@@ -242,6 +249,7 @@ class PointsMallService extends ChangeNotifier {
         _loadGifts(token, query: giftQuery),
         _refreshPendingCount(token),
       ]);
+      if (generation != _generation) return null;
       err = results[0] ?? results[1];
       _mallError = err;
       if (err == null) {
@@ -249,11 +257,14 @@ class PointsMallService extends ChangeNotifier {
         _lastGiftsFetchedAt = DateTime.now();
       }
     } catch (e) {
+      if (generation != _generation) return null;
       err = e.toString();
       _mallError = err;
     } finally {
-      _mallLoading = false;
-      if (notify) notifyListeners();
+      if (generation == _generation) {
+        _mallLoading = false;
+        if (notify) notifyListeners();
+      }
     }
     return err;
   }
@@ -322,6 +333,7 @@ class PointsMallService extends ChangeNotifier {
   }
 
   Future<String?> _loadGifts(String token, {String query = ''}) async {
+    final generation = _generation;
     final keyword = query.trim();
     final uri = ApiConfig.uri('/mall/gifts').replace(
       queryParameters: {
@@ -332,6 +344,7 @@ class PointsMallService extends ChangeNotifier {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       return parseApiDetail(response);
     }
+    if (generation != _generation) return null;
     final raw = jsonDecode(response.body);
     if (raw is! List) {
       _gifts = const [];
@@ -377,8 +390,10 @@ class PointsMallService extends ChangeNotifier {
   }
 
   Future<String?> _refreshPendingCount(String token) async {
+    final generation = _generation;
     try {
       final page = await fetchOrdersPage(offset: 0, limit: 1);
+      if (generation != _generation) return null;
       _pendingCount = page.pendingCount;
       return null;
     } on ApiHttpException catch (e) {
@@ -442,6 +457,7 @@ class PointsMallService extends ChangeNotifier {
   Future<String?> redeem(String giftId) async {
     final gift = giftById(giftId);
     if (gift == null) return '商品不存在';
+    final generation = _generation;
     final session = await _auth.restoreSession();
     final token = session?.token;
     if (token == null || token.isEmpty) {
@@ -456,6 +472,7 @@ class PointsMallService extends ChangeNotifier {
       if (response.statusCode < 200 || response.statusCode >= 300) {
         return parseApiDetail(response);
       }
+      if (generation != _generation) return null;
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       final order = _orderFromJson(data);
       _lastRedeemedOrder = order;
@@ -467,6 +484,7 @@ class PointsMallService extends ChangeNotifier {
         _loadGifts(token),
         _auth.fetchMe(session!),
       ]);
+      if (generation != _generation) return null;
       final me = results[1] as UserSession?;
       if (me != null) {
         syncBalanceFromServer(me.points);

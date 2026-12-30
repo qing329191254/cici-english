@@ -355,7 +355,7 @@ void main() {
 
     await tapVisible(tester, find.text('星词突击'));
     await pumpUntil(tester, find.text('去组队'));
-    expect(find.text('单词表'), findsWidgets);
+    expect(find.text('只抽单词和短词组，上场抢答，答对加分'), findsOneWidget);
     await goBack(tester);
     await pumpUntil(tester, find.text('星词突击'));
   });
@@ -383,7 +383,7 @@ void main() {
       expectStatus: 201,
     );
     const speakWord = 'aaacici';
-    const speakScore = 61;
+    const speakScore = 51;
     await apiPost(
       '/study/speak-scores',
       studentToken,

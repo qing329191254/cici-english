@@ -1144,6 +1144,8 @@ class AssignHomeworkPage extends StatefulWidget {
 class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
   DemoWordSet? _wordSet;
   List<DemoWordSet> _sets = const [];
+  var _loadingSets = true;
+  var _setsLoadFailed = false;
   var _sending = false;
 
   final _titleCtrl = TextEditingController();
@@ -1181,11 +1183,28 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
   }
 
   Future<void> _loadWordSets() async {
-    await TeacherHomeworkService.instance.loadAssignableWordSets();
     if (!mounted) return;
     setState(() {
-      _sets = TeacherHomeworkService.instance.assignableWordSets();
+      _loadingSets = true;
+      _setsLoadFailed = false;
     });
+    final service = TeacherHomeworkService.instance;
+    final ok = await service.loadAssignableWordSets();
+    if (!mounted) return;
+    setState(() {
+      _sets = service.assignableWordSets();
+      _loadingSets = false;
+      _setsLoadFailed = !ok;
+    });
+  }
+
+  bool get _showSetsError => _sets.isEmpty && _setsLoadFailed;
+
+  (String, String) get _setsPlaceholder {
+    if (_sets.isNotEmpty) return ('点此选择词集', '教材单元 / 我的词集（来自服务端）');
+    if (_loadingSets) return ('正在加载词集…', '教材单元 / 我的词集（来自服务端）');
+    if (_setsLoadFailed) return ('词集加载失败', '请检查网络后重试');
+    return ('暂无可用词集', '可先在「我的 → 词集管理」里新建词集');
   }
 
   /// [silent] 时已有缓存在显示：不转圈，刷新失败也保留缓存。
@@ -1487,15 +1506,18 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                _sets.isEmpty ? '正在加载词集…' : '点此选择词集',
-                                style: const TextStyle(
+                                _setsPlaceholder.$1,
+                                style: TextStyle(
                                   fontWeight: FontWeight.w800,
+                                  color: _showSetsError
+                                      ? Colors.red.shade700
+                                      : null,
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              const Text(
-                                '教材单元 / 我的词集（来自服务端）',
-                                style: TextStyle(
+                              Text(
+                                _setsPlaceholder.$2,
+                                style: const TextStyle(
                                   color: AppTheme.muted,
                                   fontSize: 12,
                                 ),
@@ -1522,10 +1544,17 @@ class _AssignHomeworkPageState extends State<AssignHomeworkPage> {
                             ],
                           ),
                   ),
-                  const Icon(
-                    Icons.unfold_more_rounded,
-                    color: AppTheme.muted,
-                  ),
+                  if (_showSetsError)
+                    TextButton(
+                      key: const ValueKey('assign-word-sets-retry'),
+                      onPressed: _loadWordSets,
+                      child: const Text('重试'),
+                    )
+                  else if (_sets.isNotEmpty)
+                    const Icon(
+                      Icons.unfold_more_rounded,
+                      color: AppTheme.muted,
+                    ),
                 ],
               ),
             ),
@@ -2318,7 +2347,10 @@ class _HomeworkDetailPageState extends State<HomeworkDetailPage> {
   ) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => _WaiveSpeakConfirmDialog(name: student.displayName),
+      builder: (ctx) => _WaiveSpeakConfirmDialog(
+        name: student.displayName,
+        passScore: batch.speakPassScore,
+      ),
     );
     if (ok != true || !mounted) return;
     try {
@@ -2335,9 +2367,10 @@ class _HomeworkDetailPageState extends State<HomeworkDetailPage> {
 }
 
 class _WaiveSpeakConfirmDialog extends StatelessWidget {
-  const _WaiveSpeakConfirmDialog({required this.name});
+  const _WaiveSpeakConfirmDialog({required this.name, required this.passScore});
 
   final String name;
+  final int passScore;
 
   @override
   Widget build(BuildContext context) {
@@ -2362,7 +2395,7 @@ class _WaiveSpeakConfirmDialog extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              '确认放行「$name」尚未达到 80 分的跟读？放行后这些词的跟读算过关，选择和拼写仍要自己完成。',
+              '确认放行「$name」尚未达到 $passScore 分的跟读？放行后这些词的跟读算过关，选择和拼写仍要自己完成。',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 15,
@@ -2609,7 +2642,10 @@ class _StudentProgressCard extends StatelessWidget {
                   [
                     if (total > 0) '已过关 ${student.masteredCount}/$total',
                     if (student.accuracy != null)
-                      '正确率 ${(student.accuracy! * 100).round()}%',
+                      '正确率 ${(student.accuracy! * 100).round()}%'
+                    else if (total > 0 &&
+                        homeworkModesHaveAccuracy(student.allowedModes))
+                      '正确率 —',
                     if (student.speakScore != null)
                       '跟读 ${student.speakScore!.round()}',
                     if (student.recordingCount > 0)

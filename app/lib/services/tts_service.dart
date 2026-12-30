@@ -192,6 +192,9 @@ class TtsService {
     _tokenCachedAt = null;
   }
 
+  /// 跟读录音期间不播报，避免示范音被录进去。
+  bool recordingLock = false;
+
   Future<void> speak(
     String text, {
     String? accent,
@@ -199,12 +202,14 @@ class TtsService {
     String? languageCode,
     Object? playbackKey,
   }) async {
+    if (recordingLock) return;
     final chunks = speechChunks(text);
     if (chunks.isEmpty) {
       throw TtsException('没有可播放的文本');
     }
 
     await PracticeVoiceSettings.instance.ensureLoaded();
+    if (recordingLock) return;
     final voice = PracticeVoiceSettings.instance;
     final isZh = _isZh(languageCode);
     final resolvedAccent = isZh ? 'zh' : (accent ?? voice.accentLabel);

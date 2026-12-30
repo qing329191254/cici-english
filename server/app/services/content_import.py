@@ -649,18 +649,6 @@ _POS_TOKEN = (
 )
 _POS_RE = re.compile(rf"(?<![A-Za-z]){_POS_TOKEN}\.?(?![A-Za-z])", re.I)
 _IPA_RE = re.compile(r"/[^/\n]{1,48}/")
-_LEAD_MARK_RE = re.compile(r"^[\*\d]+[\.、\)]\s*")
-_SECTION_RE = re.compile(
-    r"^(?:"
-    r"[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ一二三四五六七八九十]+[\.、．]?\s*"
-    r")?(?:"
-    r"必背|核心|重点|单元|目录|语法|词汇|短语|句型|单词|知识|"
-    r"中文|英文|音标|词性|中文释义|黑体"
-    r")"
-)
-_SKIP_LINE_RE = re.compile(
-    r"(第三人称|复数形式|过去式|过去分词|比较级|最高级|答案版|背诵版|学习任务单)"
-)
 _TABLE_HEADERS = {"英文单词", "音标", "词性", "中文释义", "英文", "中文"}
 
 
@@ -693,120 +681,21 @@ def looks_like_recite_list(lines: list[str]) -> bool:
     return zh_lines >= 8 and (pos_or_ipa >= 4 or table or zh_lines >= 20)
 
 
-def _clean_en(text: str) -> str:
-    s = text.strip()
-    s = _LEAD_MARK_RE.sub("", s)
-    s = s.lstrip("*").strip()
-    for pos in ("interj", "conj", "pron", "prep", "adj", "adv"):
-        s = re.sub(rf"([A-Za-z])({pos})\.", rf"\1 \2.", s, flags=re.I)
-    s = re.sub(r"(?i)([A-Za-z])(?<!pro)(?<!co)n\.", r"\1 n.", s)
-    s = re.sub(r"(?i)([A-Za-z])(?<!ad)v\.", r"\1 v.", s)
-    s = _IPA_RE.sub(" ", s)
-    s = re.sub(r"\([^)]*\)", " ", s)
-    s = re.sub(r"（[^）]*）", " ", s)
-    s = _POS_RE.sub(" ", s)
-    s = s.replace("&", " ")
-    s = s.replace("．", " ").replace("。", " ")
-    s = s.replace("(", " ").replace(")", " ").replace("（", " ").replace("）", " ")
-    s = re.sub(r"\s+", " ", s).strip(" \t-–—:：;；,，")
-    return s
-
-
-def _clean_zh(text: str) -> str:
-    s = text.strip()
-    s = re.sub(r"^[）\)\]】；;，,：:\s]+", "", s)
-    s = re.sub(r"^(?:美|英|口|俚)\s*", "", s)
-    s = _POS_RE.sub(" ", s)
-    s = re.sub(r"\s+", "", s)
-    return s.strip("；;，,")
-
-
-def _split_en_zh(line: str) -> tuple[str, str] | None:
-    raw = line.strip()
-    raw = re.sub(r"[（(](?:美|英|口|俚)[）)]", "", raw)
-    if not raw or not _HAS_CJK_RE.search(raw) or not _HAS_LATIN_RE.search(raw):
-        return None
-    # 1.money (钱) example...
-    m = re.match(
-        r"^(?:\d+[\.、]\s*)?([A-Za-z][A-Za-z0-9 \-/'’]*?)\s*[（(]([^）)]*[\u4e00-\u9fff][^）)]*)[）)]\s*(.*)$",
-        raw,
-    )
-    after = (m.group(3) if m else "").strip()
-    if m and (not after or _HAS_LATIN_RE.search(after)):
-        en = _clean_en(m.group(1))
-        zh = _clean_zh(m.group(2))
-        if en and zh and len(zh) >= 1:
-            # (美)洗手间 这种短标注不是释义本身
-            if zh not in {"美", "英", "口", "俚"}:
-                return en, zh
-    first_cjk = _HAS_CJK_RE.search(raw)
-    if first_cjk is None:
-        return None
-    if first_cjk.start() == 0 or not _HAS_LATIN_RE.search(raw[: first_cjk.start()]):
-        # 中文在前：交朋友 make friends / 打篮球play basketball
-        latin = _HAS_LATIN_RE.search(raw)
-        if latin is None:
-            return None
-        zh = _clean_zh(raw[: latin.start()])
-        en = _clean_en(raw[latin.start() :])
-        if en and zh:
-            return en, zh
-        return None
-    en = _clean_en(raw[: first_cjk.start()])
-    zh = _clean_zh(raw[first_cjk.start() :])
-    if en and zh and _HAS_LATIN_RE.search(en):
-        return en, zh
-    return None
-
-
-def _is_chinese_only(line: str) -> bool:
-    return bool(_HAS_CJK_RE.search(line)) and not _HAS_LATIN_RE.search(line)
-
-
-def _is_english_only(line: str) -> bool:
-    return bool(_HAS_LATIN_RE.search(line)) and not _HAS_CJK_RE.search(line)
-
-
-def _is_pos_line(line: str) -> bool:
-    compact = re.sub(r"[\s&/]+", "", line)
-    if not compact:
-        return False
-    return bool(re.fullmatch(rf"(?:{_POS_TOKEN}\.?)+", compact, re.I))
-
-
-def _is_noise_line(line: str) -> bool:
-    s = line.strip()
-    if not s:
-        return True
-    if s in _TABLE_HEADERS:
-        return True
-    if re.match(r"^(?:Bridging\s+)?Unit\s*\d+\b", s, re.I) and (
-        "背诵" in s or "任务" in s or "知识" in s or "清单" in s or len(s) < 48
-    ):
-        return True
-    if _SECTION_RE.match(s) and not _HAS_LATIN_RE.search(s):
-        return True
-    if _SKIP_LINE_RE.search(s) and not re.search(r"[A-Za-z].*[\u4e00-\u9fff]", s):
-        return True
-    if re.fullmatch(r"[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ一二三四五六七八九十\d\.、．\s]+", s):
-        return True
-    return False
-
-
-def _entry_from_pair(en: str, zh: str, sort_order: int) -> ParsedEntry | None:
+def _entry_from_pair(en: str, zh: str, sort_order: int, ipa: str = "") -> ParsedEntry | None:
     en = re.sub(r"\s+", " ", en).strip(" -–—")
     zh = zh.strip()
     if not en or not zh or not _HAS_LATIN_RE.search(en) or not _HAS_CJK_RE.search(zh):
         return None
     if len(en) > 240 or len(zh) > 240:
         return None
-    ipa = ""
+    from app.services.word_ipa import normalize_ipa
+
+    kind = infer_kind(en)
     return ParsedEntry(
         en=en[:256],
         zh=zh[:256],
-        kind=infer_kind(en),
-        ipa_uk=ipa,
-        ipa_us=ipa,
+        kind=kind,
+        ipa_uk=normalize_ipa(ipa, en)[:128] if ipa and kind == WordEntryKind.word else "",
         sort_order=sort_order,
     )
 
@@ -832,112 +721,16 @@ def parse_recite_list(
     default_unit_title: str = "导入内容",
     filename: str = "",
 ) -> ParsedBookContent:
+    from app.services.recite_import import parse_recite_items
+
     title = default_unit_title
     if title in {"", "导入内容"}:
         title = _unit_title_from_filename(filename, title or "导入内容")
     unit = ParsedUnit(title=title)
-    pending_zh = ""
-    pending_en = ""
-    i = 0
-    table_mode = False
-
-    def add(en: str, zh: str) -> None:
-        entry = _entry_from_pair(en, zh, len(unit.entries))
+    for item in parse_recite_items(lines):
+        entry = _entry_from_pair(item.en, item.zh, len(unit.entries), item.ipa)
         if entry is not None:
             unit.entries.append(entry)
-
-    while i < len(lines):
-        line = lines[i].strip()
-        if line in {"英文单词", "英文"} and i + 1 < len(lines) and lines[i + 1].strip() in {
-            "音标",
-            "词性",
-            "中文释义",
-            "中文",
-        }:
-            table_mode = True
-            i += 1
-            continue
-        if table_mode:
-            if (
-                not line
-                or line in _TABLE_HEADERS
-                or line.startswith("/")
-                or _is_pos_line(line)
-            ):
-                i += 1
-                continue
-            if _is_noise_line(line) and not _HAS_LATIN_RE.search(line):
-                # 短语/句型分区开始，结束单词表
-                if line not in {"必背单词"}:
-                    table_mode = False
-                i += 1
-                continue
-            zh_line = ""
-            j = i + 1
-            saw_ipa = False
-            while j < len(lines):
-                nxt = lines[j].strip()
-                if not nxt or nxt in _TABLE_HEADERS:
-                    j += 1
-                    continue
-                if nxt.startswith("/"):
-                    saw_ipa = True
-                    j += 1
-                    continue
-                if _is_pos_line(nxt) or (
-                    saw_ipa
-                    and _HAS_LATIN_RE.search(nxt)
-                    and not _HAS_CJK_RE.search(nxt)
-                    and " " not in nxt
-                    and len(nxt) <= 12
-                ):
-                    j += 1
-                    continue
-                if _is_chinese_only(nxt):
-                    zh_line = nxt
-                break
-            if _HAS_LATIN_RE.search(line) and zh_line:
-                add(_clean_en(line), _clean_zh(zh_line))
-                i = j + 1
-                continue
-            table_mode = False
-
-        if _is_noise_line(line) or _is_pos_line(line) or line.startswith("/"):
-            pending_zh = ""
-            pending_en = ""
-            i += 1
-            continue
-
-        pair = _split_en_zh(line)
-        if pair:
-            add(*pair)
-            pending_zh = ""
-            pending_en = ""
-            i += 1
-            continue
-
-        if _is_chinese_only(line):
-            if pending_en:
-                add(_clean_en(pending_en), _clean_zh(line))
-                pending_en = ""
-                pending_zh = ""
-            else:
-                pending_zh = line
-            i += 1
-            continue
-
-        if _is_english_only(line):
-            if pending_zh:
-                add(_clean_en(line), _clean_zh(pending_zh))
-                pending_zh = ""
-                pending_en = ""
-            else:
-                # 可能是英文句子，下一行才是中文
-                pending_en = line
-            i += 1
-            continue
-
-        i += 1
 
     if not unit.entries:
         raise ValueError("没有解析到带中文释义的词条。若文件本身没有中文，请先补充释义后再导入")

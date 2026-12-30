@@ -22,6 +22,7 @@ from app.schemas.study import (
     WordFavoriteOut,
     WordFavoritePageOut,
 )
+from app.services.homework_mastery import speak_pass_score
 
 _ALLOWED_SOURCE_TYPES = frozenset({"textbook", "homework", "mine", "other"})
 
@@ -131,9 +132,9 @@ async def speech_report(
     db: AsyncSession = Depends(get_db),
     days: int = Query(default=7, ge=1, le=90),
     word_set_id: int | None = Query(default=None),
-    low_threshold: float = Query(default=85.0, ge=0, le=100),
 ):
-    """按近 N 天汇总口语报告（维分/低分词/事件均落在同一时间窗）。"""
+    """按近 N 天汇总口语报告（维分/低分词/事件均落在同一时间窗）。低分词以跟读过关分为准。"""
+    pass_score = await speak_pass_score(db)
     cutoff = datetime.now(timezone.utc) - timedelta(days=days)
     stmt = select(SpeakScore).where(
         SpeakScore.user_id == user.id,
@@ -151,6 +152,7 @@ async def speech_report(
             sample_count=0,
             dimension_sample_count=0,
             period_days=days,
+            speak_pass_score=pass_score,
             low_score_words=[],
             wrong_words=[],
             recent_events=[],
@@ -170,7 +172,7 @@ async def speech_report(
     pronunciation_avg = _dim_avg(pronunciation_vals)
     if pronunciation_avg is None:
         pronunciation_avg = overall_avg
-    low = sorted({r.word for r in rows if r.score < low_threshold})
+    low = sorted({r.word for r in rows if r.score < pass_score})
     wrong = sorted({r.word for r in rows if r.wrong_count > 0})
     recent = sorted(
         rows,
@@ -198,6 +200,7 @@ async def speech_report(
         sample_count=len(rows),
         dimension_sample_count=dim_rows,
         period_days=days,
+        speak_pass_score=pass_score,
         low_score_words=low,
         wrong_words=wrong,
         recent_events=recent_events,

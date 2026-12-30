@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../config/api_config.dart';
+import '../data/demo_word_sets.dart' show parseSpeakPassScore;
 import '../models/teacher_review.dart';
 import '../utils/signed_url_cache.dart';
 import 'api_http.dart';
@@ -22,10 +23,19 @@ class TeacherReviewService extends ChangeNotifier {
   List<TeacherReviewItem> _items = const [];
   var _loading = false;
   String? _loadError;
+  String? _submitError;
+  var _recordingChanged = false;
+
+  /// 退出 / 换号时 +1；迟到返回的点评若代数变了就丢弃。
+  int _generation = 0;
 
   List<TeacherReviewItem> get items => List.unmodifiable(_items);
   bool get isLoading => _loading;
   String? get loadError => _loadError;
+  /// 最近一次提交被服务端以 400 拒绝时的原因（如学生积分不足）。
+  String? get submitError => _submitError;
+  /// 最近一次提交是否因学生已重新录音被拒。
+  bool get recordingChanged => _recordingChanged;
 
   int get pendingCount =>
       _items.where((e) => e.status == TeacherReviewStatus.pending).length;
@@ -34,9 +44,12 @@ class TeacherReviewService extends ChangeNotifier {
       _items.where((e) => e.status == TeacherReviewStatus.done).length;
 
   void resetLocalState() {
+    _generation++;
     _items = const [];
     _loading = false;
     _loadError = null;
+    _submitError = null;
+    _recordingChanged = false;
     notifyListeners();
   }
 
@@ -73,6 +86,7 @@ class TeacherReviewService extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
+    final generation = _generation;
     _loading = true;
     _loadError = null;
     notifyListeners();
@@ -86,6 +100,7 @@ class TeacherReviewService extends ChangeNotifier {
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw ApiHttpException(parseApiDetail(response));
       }
+      if (generation != _generation) return;
       final raw = jsonDecode(response.body);
       if (raw is! List) {
         _items = const [];
@@ -105,11 +120,14 @@ class TeacherReviewService extends ChangeNotifier {
       }
       _loadError = null;
     } catch (e) {
+      if (generation != _generation) return;
       _loadError = e.toString();
       _items = const [];
     } finally {
-      _loading = false;
-      notifyListeners();
+      if (generation == _generation) {
+        _loading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -250,11 +268,15 @@ class TeacherReviewService extends ChangeNotifier {
     required String id,
     required String comment,
     required int pointsDelta,
+    String? recordingVersion,
   }) async {
+    _submitError = null;
+    _recordingChanged = false;
     final current = byId(id);
     if (current == null || current.status == TeacherReviewStatus.done) {
       return false;
     }
+    final generation = _generation;
     try {
       final session = await _auth.restoreSession();
       final token = session?.token;
@@ -265,22 +287,39 @@ class TeacherReviewService extends ChangeNotifier {
         body: {
           'comment': comment.trim(),
           'points_delta': pointsDelta,
+          if (recordingVersion != null && recordingVersion.isNotEmpty)
+            'recording_version': recordingVersion,
         },
       );
+      if (generation != _generation) return false;
+      if (response.statusCode == 409) {
+        _recordingChanged = parseApiDetail(response).contains('重新录音');
+        final latest =
+            await apiGet(token, ApiConfig.uri('/teacher/reviews/$id'));
+        if (generation != _generation) return false;
+        if (latest.statusCode == 200) {
+          final data = jsonDecode(latest.body);
+          if (data is Map<String, dynamic>) {
+            _replace(id, data);
+            notifyListeners();
+          }
+        }
+        return false;
+      }
+      if (response.statusCode == 400) {
+        final data = jsonDecode(response.body);
+        final detail = data is Map ? data['detail'] : null;
+        if (detail is String && detail.trim().isNotEmpty) {
+          _submitError = detail.trim();
+        }
+        return false;
+      }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         return false;
       }
       final data = jsonDecode(response.body);
       if (data is Map<String, dynamic>) {
-        final previous = byId(id);
-        final updated = _itemFromJson(
-          data,
-          previousAvatarUrl: previous?.studentAvatarUrl,
-        );
-        _items = [
-          for (final item in _items)
-            if (item.id == id) updated else item,
-        ];
+        _replace(id, data);
       } else {
         final idx = _items.indexWhere((e) => e.id == id);
         if (idx >= 0) {
@@ -301,6 +340,17 @@ class TeacherReviewService extends ChangeNotifier {
     } catch (_) {
       return false;
     }
+  }
+
+  void _replace(String id, Map<String, dynamic> data) {
+    final updated = _itemFromJson(
+      data,
+      previousAvatarUrl: byId(id)?.studentAvatarUrl,
+    );
+    _items = [
+      for (final item in _items)
+        if (item.id == id) updated else item,
+    ];
   }
 
   TeacherReviewBatch _batchFromItems(
@@ -378,7 +428,12 @@ class TeacherReviewService extends ChangeNotifier {
       word: (json['word'] as String?)?.trim() ?? '',
       wordZh: (json['word_zh'] as String?)?.trim() ?? '',
       aiScore: (json['ai_score'] as num?)?.round() ?? 0,
+      speakPassScore: parseSpeakPassScore(json['speak_pass_score']),
+      speakPassed: json['speak_passed'] as bool? ??
+          ((json['ai_score'] as num?) ?? 0) >=
+              parseSpeakPassScore(json['speak_pass_score']),
       audioUrl: (json['audio_url'] as String?)?.trim(),
+      recordingVersion: (json['recording_version'] as String?)?.trim(),
       submittedAt: submitted,
       status: status,
       homeworkWordCount: (json['homework_word_count'] as num?)?.toInt() ?? 0,

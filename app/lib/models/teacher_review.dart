@@ -108,7 +108,10 @@ class TeacherReviewItem {
     required this.homeworkWordCount,
     required this.spokenCount,
     required this.homeworkCompleted,
+    this.speakPassScore = 60,
+    this.speakPassed = false,
     this.audioUrl,
+    this.recordingVersion,
     this.studentAvatarUrl,
     this.comment,
     this.pointsDelta,
@@ -124,6 +127,9 @@ class TeacherReviewItem {
   final String word;
   final String wordZh;
   final int aiScore;
+  final int speakPassScore;
+  /// 这次跟读是否达到过关分。
+  final bool speakPassed;
   final DateTime submittedAt;
   final TeacherReviewStatus status;
   /// 该份作业总词数
@@ -134,6 +140,8 @@ class TeacherReviewItem {
   final bool homeworkCompleted;
   /// 跟读录音签名 URL（限时）
   final String? audioUrl;
+  /// 这次录音的版本，学生重录后会变。
+  final String? recordingVersion;
   final String? studentAvatarUrl;
   final String? comment;
   final int? pointsDelta;
@@ -163,12 +171,15 @@ class TeacherReviewItem {
       word: word,
       wordZh: wordZh,
       aiScore: aiScore,
+      speakPassScore: speakPassScore,
+      speakPassed: speakPassed,
       submittedAt: submittedAt,
       status: status ?? this.status,
       homeworkWordCount: homeworkWordCount,
       spokenCount: spokenCount,
       homeworkCompleted: homeworkCompleted,
       audioUrl: audioUrl ?? this.audioUrl,
+      recordingVersion: recordingVersion,
       studentAvatarUrl: studentAvatarUrl,
       comment: comment ?? this.comment,
       pointsDelta: pointsDelta ?? this.pointsDelta,

@@ -24,6 +24,7 @@ class DemoWordSet {
     this.homeworkMasteredCount,
     this.homeworkMasteryWordCount,
     this.homeworkWordMastery = const [],
+    this.speakPassScore = kDefaultSpeakPassScore,
   });
 
   final String id;
@@ -48,6 +49,9 @@ class DemoWordSet {
   final int? homeworkMasteredCount;
   final int? homeworkMasteryWordCount;
   final List<HomeworkWordMastery> homeworkWordMastery;
+
+  /// 后台配置的作业跟读过关分。
+  final int speakPassScore;
 
   bool allowsMode(HomeworkMode mode) {
     if (source != WordSetSource.homework) return true;
@@ -102,9 +106,16 @@ class DemoWordSet {
       homeworkMasteryWordCount:
           homeworkMasteryWordCount ?? this.homeworkMasteryWordCount,
       homeworkWordMastery: homeworkWordMastery ?? this.homeworkWordMastery,
+      speakPassScore: speakPassScore,
     );
   }
 }
+
+/// 服务端没给过关分时的默认值。
+const int kDefaultSpeakPassScore = 60;
+
+int parseSpeakPassScore(Object? raw) =>
+    raw is num && raw >= 1 && raw <= 100 ? raw.round() : kDefaultSpeakPassScore;
 
 class HomeworkWordMastery {
   const HomeworkWordMastery({
@@ -125,8 +136,8 @@ class HomeworkWordMastery {
   final bool speakWaived;
   final bool mastered;
 
-  bool get speakPassed =>
-      speakWaived || (speakScore != null && speakScore! >= 80);
+  bool speakPassed(int passScore) =>
+      speakWaived || (speakScore != null && speakScore! >= passScore);
 }
 
 /// 教材书本（由单元词集按 bookId 聚合）。

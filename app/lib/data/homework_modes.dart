@@ -54,6 +54,11 @@ Set<HomeworkMode> parseHomeworkModes(dynamic raw) {
   return out.isEmpty ? Set<HomeworkMode>.from(kAllHomeworkModes) : out;
 }
 
+/// 是否开放了计入作业正确率的选择或拼写；空集合按全部模式处理。
+bool homeworkModesHaveAccuracy(Set<HomeworkMode> modes) =>
+    modes.isEmpty ||
+    modes.any((m) => m != HomeworkMode.cards && m != HomeworkMode.speak);
+
 String homeworkModesSummary(Iterable<HomeworkMode> modes) {
   final list = modes.toList()
     ..sort((a, b) => a.index.compareTo(b.index));

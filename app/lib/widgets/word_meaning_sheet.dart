@@ -56,6 +56,7 @@ class _WordMeaningSheetBodyState extends State<_WordMeaningSheetBody> {
   var _recording = false;
   var _scoring = false;
   int? _lastScore;
+  String? _qualityHint;
   List<SpeechPhonemeScore> _lastPhonemes = const [];
 
   @override
@@ -135,6 +136,7 @@ class _WordMeaningSheetBodyState extends State<_WordMeaningSheetBody> {
       setState(() {
         _recording = true;
         _lastScore = null;
+        _qualityHint = null;
         _lastPhonemes = const [];
       });
       return;
@@ -164,8 +166,11 @@ class _WordMeaningSheetBodyState extends State<_WordMeaningSheetBody> {
       });
     } on SpeechEvalException catch (e) {
       if (!mounted) return;
-      setState(() => _scoring = false);
-      AppToast.show(context, e.message);
+      setState(() {
+        _scoring = false;
+        if (e.audioQuality) _qualityHint = e.message;
+      });
+      if (!e.audioQuality) AppToast.show(context, e.message);
     } catch (_) {
       if (!mounted) return;
       setState(() => _scoring = false);
@@ -190,7 +195,7 @@ class _WordMeaningSheetBodyState extends State<_WordMeaningSheetBody> {
   String get _followButtonLabel {
     if (_scoring) return '正在评分…';
     if (_recording) return '结束录音';
-    if (_lastScore != null) return '再录一次';
+    if (_lastScore != null || _qualityHint != null) return '再录一次';
     return '点击跟读';
   }
 
@@ -301,6 +306,9 @@ class _WordMeaningSheetBodyState extends State<_WordMeaningSheetBody> {
                               overall: _lastScore!,
                               phonemes: _lastPhonemes,
                             ),
+                          ] else if (_qualityHint != null) ...[
+                            const SizedBox(height: 18),
+                            SpeakQualityHint(message: _qualityHint!),
                           ] else if (_recording) ...[
                             const SizedBox(height: 18),
                             const Text(

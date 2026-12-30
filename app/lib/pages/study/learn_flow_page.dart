@@ -7,7 +7,6 @@ import '../../data/demo_word_sets.dart';
 import '../../data/demo_words.dart';
 import '../../data/homework_modes.dart';
 import '../../data/word_entry_adapter.dart';
-import '../../services/api_http.dart';
 import '../../services/homework_api_service.dart';
 import '../../services/speech_eval_service.dart';
 import '../../services/study_progress_service.dart';
@@ -75,11 +74,12 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
   bool _recording = false;
   bool _scoring = false;
   int? _lastSpeakScore;
+  String? _speakQualityHint;
   List<SpeechPhonemeScore> _lastSpeakPhonemes = const [];
   int _speakSum = 0;
   int _speakCount = 0;
 
-  static const int _speakPassScore = 80;
+  late int _speakPassScore = widget.wordSet.speakPassScore;
   static const int _speakSkipAfterFails = 3;
   static const int _speakSkipAfterEvalFails = 2;
   final Set<String> _choicePassed = {};
@@ -90,6 +90,7 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
   int _speakLowAttempts = 0;
   int _speakEvalFails = 0;
   final List<Future<void>> _pendingReports = [];
+  Future<void> _reportQueue = Future.value();
 
   bool get _isHomework => widget.wordSet.source == WordSetSource.homework;
 
@@ -171,11 +172,12 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
     _choicePassed.clear();
     _spellPassed.clear();
     _speakPassed.clear();
+    _speakPassScore = wordSet.speakPassScore;
     final mastered = <String>{};
     for (final row in wordSet.homeworkWordMastery) {
       if (row.choicePassed) _choicePassed.add(row.word);
       if (row.spellPassed) _spellPassed.add(row.word);
-      if (row.speakPassed) _speakPassed.add(row.word);
+      if (row.speakPassed(_speakPassScore)) _speakPassed.add(row.word);
       if (row.mastered) mastered.add(row.word);
     }
     final remaining = widget.wordSet.words
@@ -217,7 +219,24 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
     scheduleAutoDemoPronunciation(context, word: _currentCard.en);
   }
 
+  /// 按作答顺序逐条上报，服务端记下的首次作答才是学生真正的第一次。
   Future<void> _reportHomeworkProgress({
+    required String word,
+    required String kind,
+    bool? correct,
+    int? score,
+  }) {
+    return _reportQueue = _reportQueue.then(
+      (_) => _sendHomeworkProgress(
+        word: word,
+        kind: kind,
+        correct: correct,
+        score: score,
+      ),
+    );
+  }
+
+  Future<void> _sendHomeworkProgress({
     required String word,
     required String kind,
     bool? correct,
@@ -395,6 +414,7 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
       _recording = false;
       _scoring = false;
       _lastSpeakScore = null;
+      _speakQualityHint = null;
       _lastSpeakPhonemes = const [];
       setState(() => _stage = LearnStage.speak);
       scheduleAutoDemoPronunciation(context, word: _currentSpeakWord.en);
@@ -534,7 +554,7 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
 
   List<String> _choiceOptions(DemoWord word, {required bool ofZh}) {
     final correct = ofZh ? word.zh : word.en;
-    final pool = (_isHomework ? _cards : _focusWords)
+    final pool = (_isHomework ? widget.wordSet.words : _focusWords)
         .map((w) => ofZh ? w.zh : w.en)
         .where((v) => v != correct)
         .toSet()
@@ -654,6 +674,7 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
       setState(() {
         _recording = true;
         _lastSpeakScore = null;
+        _speakQualityHint = null;
         _lastSpeakPhonemes = const [];
       });
       return;
@@ -682,12 +703,12 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
         fluency: result.fluency,
         integrity: result.integrity,
       );
-      await _maybeUploadHomeworkSpeak(
-        word: _currentSpeakWord,
-        score: score,
-        audioBytes: outcome.audioBytes,
-      );
+      final syncError = result.recordingSyncError;
+      if (_isHomework && syncError != null && syncError.isNotEmpty) {
+        AppToast.show(context, '录音已评分，但未同步给老师：$syncError');
+      }
       if (_isHomework) {
+        _speakPassScore = result.speakPassScore ?? _speakPassScore;
         if (score >= _speakPassScore) {
           _speakPassed.add(_currentSpeakWord.en);
         } else {
@@ -706,9 +727,14 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
       if (!mounted) return;
       setState(() {
         _scoring = false;
-        if (_isHomework) _speakEvalFails += 1;
+        if (e.audioQuality) {
+          _speakQualityHint = e.message;
+          if (_isHomework) _speakLowAttempts += 1;
+        } else if (_isHomework) {
+          _speakEvalFails += 1;
+        }
       });
-      AppToast.show(context, e.message);
+      if (!e.audioQuality) AppToast.show(context, e.message);
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -716,30 +742,6 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
         if (_isHomework) _speakEvalFails += 1;
       });
       AppToast.show(context, '评测失败，请重试');
-    }
-  }
-
-  Future<void> _maybeUploadHomeworkSpeak({
-    required DemoWord word,
-    required int score,
-    required List<int> audioBytes,
-  }) async {
-    final hwId = parseHomeworkId(widget.wordSet.id);
-    if (hwId == null) return;
-    try {
-      await HomeworkApiService().submitSpeakRecording(
-        homeworkId: hwId,
-        word: word.en,
-        wordZh: word.zh,
-        aiScore: score,
-        audioBytes: audioBytes,
-      );
-    } on ApiHttpException catch (e) {
-      if (!mounted) return;
-      AppToast.show(context, '录音已评分，但未同步给老师：${e.message}');
-    } catch (_) {
-      if (!mounted) return;
-      AppToast.show(context, '录音已评分，但未同步给老师');
     }
   }
 
@@ -780,6 +782,7 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
       _recording = false;
       _scoring = false;
       _lastSpeakScore = null;
+      _speakQualityHint = null;
       _lastSpeakPhonemes = const [];
       _speakLowAttempts = 0;
       _speakEvalFails = 0;
@@ -1500,8 +1503,12 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
                   if (_lastSpeakScore != null) ...[
                     SpeakScorePanel(
                       overall: _lastSpeakScore!,
+                      passScore: _isHomework ? _speakPassScore : null,
                       phonemes: _lastSpeakPhonemes,
                     ),
+                    const SizedBox(height: 16),
+                  ] else if (_speakQualityHint != null) ...[
+                    SpeakQualityHint(message: _speakQualityHint!),
                     const SizedBox(height: 16),
                   ] else if (_scoring) ...[
                     const CircularProgressIndicator(),
@@ -1539,7 +1546,10 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
                             child: Text(
                               _recording
                                   ? '结束录音'
-                                  : (_lastSpeakScore == null ? '开始跟读' : '再录一次'),
+                                  : (_lastSpeakScore == null &&
+                                          _speakQualityHint == null
+                                      ? '开始跟读'
+                                      : '再录一次'),
                               style: const TextStyle(fontWeight: FontWeight.w800),
                             ),
                           ),
@@ -1549,6 +1559,7 @@ class _LearnFlowPageState extends State<LearnFlowPage> {
                           (_isHomework &&
                               _canAdvanceHomeworkSpeak &&
                               (_lastSpeakScore != null ||
+                                  _speakLowAttempts >= _speakSkipAfterFails ||
                                   _speakEvalFails >=
                                       _speakSkipAfterEvalFails))) ...[
                         const SizedBox(width: 10),

@@ -23,6 +23,7 @@ test('侧栏各业务页都能打开且无空白崩溃', async ({ page }) => {
   const pages: Array<{ menu: string; heading: string | RegExp; proof: string }> = [
     { menu: '概览', heading: '概览', proof: '教材册数' },
     { menu: '教材词库', heading: '教材', proof: '鲁科版七上' },
+    { menu: '作业设置', heading: '作业设置', proof: '跟读过关分' },
     { menu: '账号管理', heading: '账号管理', proof: '1001' },
     { menu: '积分商城', heading: /礼品上架/, proof: '上架礼品' },
     { menu: '意见反馈', heading: '意见反馈', proof: '内容' },
@@ -159,6 +160,26 @@ test('账号管理可新增、禁用、启用再删除一次性账号', async ({
     data: { username: disposableUser, password: initialPassword },
   })
   expect(firstLogin.ok()).toBeTruthy()
+
+  const total = page.locator('.el-pagination__total')
+  await expect(total).toBeVisible()
+  const totalBefore = (await total.innerText()).trim()
+  const duplicateName = uniqueLabel('重复手机号')
+  await page.getByRole('button', { name: '添加用户' }).click()
+  await page.getByPlaceholder('如 13800138000').fill(disposableUser)
+  await page.getByPlaceholder('显示名称').fill(duplicateName)
+  await page.getByRole('button', { name: '保存' }).click()
+  await expectToast(page, '手机号已存在')
+  await expect(page.locator('.el-message-box')).toHaveCount(0)
+  await closeDialog(page)
+  await expect(total).toHaveText(totalBefore)
+  await expect(page.locator('.el-table__row', { hasText: disposableUser })).toHaveCount(1)
+
+  await page.goto('/users')
+  await expect(page.getByText(disposableUser)).toBeVisible()
+  await expect(total).toHaveText(totalBefore)
+  await page.getByPlaceholder('搜索手机号 / 昵称 / 班级').fill(duplicateName)
+  await expect(page.locator('.el-table__row')).toHaveCount(0)
 
   await page.getByPlaceholder('搜索手机号 / 昵称 / 班级').fill(disposableUser)
   const row = page.locator('.el-table__row', { hasText: disposableUser })
@@ -490,12 +511,29 @@ test('协议管理可切换用户协议和隐私政策并看到正文', async ({
   const title = page.getByLabel('标题')
   const updatedAt = page.getByLabel('更新日期')
   const body = page.getByLabel('正文')
+  const reload = page.getByRole('button', { name: '重新加载' })
+  const save = page.getByRole('button', { name: '保存并发布' })
+  const userTab = page.getByRole('tab', { name: '用户协议' })
+  const waitForUserAgreement = async () => {
+    await expect(userTab).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByText('/legal/user-agreement.html')).toBeVisible()
+    await expect(reload).toBeEnabled()
+    for (const field of [title, updatedAt, body]) {
+      await expect(field).toHaveValue(/\S/)
+    }
+  }
   await expect(title).toBeVisible()
   await expect(body).toBeVisible()
+  await waitForUserAgreement()
   const originalTitle = await title.inputValue()
   const originalDate = await updatedAt.inputValue()
   const originalBody = await body.inputValue()
-  expect(originalBody.trim().length).toBeGreaterThan(0)
+  const assertOriginalsPresent = () => {
+    for (const value of [originalTitle, originalDate, originalBody]) {
+      expect(value.trim().length).toBeGreaterThan(0)
+    }
+  }
+  assertOriginalsPresent()
   const marker = `回读标记${Date.now().toString().slice(-6)}`
   try {
     await body.fill(`${originalBody}\n${marker}`)
@@ -507,13 +545,31 @@ test('协议管理可切换用户协议和隐私政策并看到正文', async ({
     await expect(body).toHaveValue(new RegExp(marker))
     await expect(title).toHaveValue(originalTitle)
   } finally {
+    assertOriginalsPresent()
     await openMenu(page, '协议管理')
-    await page.getByRole('tab', { name: '用户协议' }).click()
-    await expect(title).toBeVisible()
+    await expect(userTab).toBeVisible()
+    if ((await userTab.getAttribute('aria-selected')) !== 'true') {
+      await expect(reload).toBeEnabled()
+      await userTab.click()
+    }
+    await waitForUserAgreement()
     await title.fill(originalTitle)
     await updatedAt.fill(originalDate)
     await body.fill(originalBody)
-    await page.getByRole('button', { name: '保存并发布' }).click()
+    await expect(title).toHaveValue(originalTitle)
+    await expect(updatedAt).toHaveValue(originalDate)
+    await expect(body).toHaveValue(originalBody)
+    const restored = page.waitForResponse(
+      (resp) => resp.url().endsWith('/admin/legal/user-agreement') && resp.request().method() === 'PUT',
+    )
+    await save.click()
+    const resp = await restored
+    expect(resp.ok()).toBeTruthy()
+    expect(await resp.json()).toMatchObject({
+      title: originalTitle.trim(),
+      updated_at: originalDate.trim(),
+      body: originalBody.replace(/\r\n/g, '\n').trim(),
+    })
     await expectToast(page, '已保存并发布到公开页')
   }
 

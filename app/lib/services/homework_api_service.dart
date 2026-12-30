@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../data/demo_teacher_homework.dart';
@@ -33,6 +32,20 @@ class HomeworkSubmitResult {
   final bool done;
   final int submitPointsDelta;
   final int? points;
+}
+
+class StudentSpeakReview {
+  const StudentSpeakReview({
+    required this.word,
+    required this.wordZh,
+    required this.score,
+    required this.comment,
+  });
+
+  final String word;
+  final String wordZh;
+  final int score;
+  final String comment;
 }
 
 class HomeworkApiService {
@@ -290,6 +303,27 @@ class HomeworkApiService {
     );
   }
 
+  Future<List<StudentSpeakReview>> listSpeakReviews(int homeworkId) async {
+    final token = await _requireToken();
+    final response = await apiGet(
+      token,
+      ApiConfig.uri('/homework/$homeworkId/speak-reviews'),
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiHttpException(parseApiDetail(response));
+    }
+    final raw = jsonDecode(utf8.decode(response.bodyBytes)) as List<dynamic>;
+    return [
+      for (final item in raw.cast<Map<String, dynamic>>())
+        StudentSpeakReview(
+          word: item['word'] as String? ?? '',
+          wordZh: item['word_zh'] as String? ?? '',
+          score: (item['ai_score'] as num?)?.round() ?? 0,
+          comment: item['comment'] as String? ?? '',
+        ),
+    ];
+  }
+
   Future<void> uncomplete(int homeworkId) async {
     final token = await _requireToken();
     final response = await apiPost(
@@ -299,62 +333,6 @@ class HomeworkApiService {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiHttpException(parseApiDetail(response));
     }
-  }
-
-  /// 作业跟读录音上传（供老师回听点评）。
-  Future<void> submitSpeakRecording({
-    required int homeworkId,
-    required String word,
-    required int aiScore,
-    required List<int> audioBytes,
-    String wordZh = '',
-  }) async {
-    final token = await _requireToken();
-    if (audioBytes.isEmpty) {
-      throw ApiHttpException('录音内容为空');
-    }
-    final request = http.MultipartRequest(
-      'POST',
-      ApiConfig.uri('/homework/$homeworkId/speak-submissions'),
-    );
-    request.headers['Authorization'] = 'Bearer $token';
-    request.fields['word'] = word.trim();
-    request.fields['ai_score'] = aiScore.toString();
-    if (wordZh.trim().isNotEmpty) {
-      request.fields['word_zh'] = wordZh.trim();
-    }
-    request.files.add(
-      http.MultipartFile.fromBytes(
-        'audio',
-        audioBytes,
-        filename: 'audio.wav',
-      ),
-    );
-    late final http.StreamedResponse streamed;
-    try {
-      streamed = await request.send().timeout(const Duration(seconds: 45));
-    } catch (_) {
-      throw ApiHttpException('无法连接服务器，请检查网络');
-    }
-    final body = await streamed.stream.bytesToString();
-    if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
-      throw ApiHttpException(
-        _detailFromBody(body) ?? '录音提交失败（${streamed.statusCode}）',
-      );
-    }
-  }
-
-  static String? _detailFromBody(String body) {
-    try {
-      final data = jsonDecode(body);
-      if (data is Map<String, dynamic>) {
-        final detail = data['detail'];
-        if (detail is String && detail.trim().isNotEmpty) {
-          return detail.trim();
-        }
-      }
-    } catch (_) {}
-    return null;
   }
 
   Future<String> _requireToken() async {
@@ -405,6 +383,7 @@ TeacherHomeworkBatch teacherHomeworkBatchFromJson(Map<String, dynamic> json) {
           avatarUrl:
               avatarUrl != null && avatarUrl.isNotEmpty ? avatarUrl : null,
           completed: raw['done'] as bool? ?? false,
+          accuracy: (raw['accuracy'] as num?)?.toDouble(),
           speakScore: speakScore,
           recordingCount: (raw['recording_count'] as num?)?.toInt() ?? 0,
           pendingReviewCount:
@@ -449,6 +428,8 @@ TeacherHomeworkBatch teacherHomeworkBatchFromJson(Map<String, dynamic> json) {
             : students.where((s) => s.completed).length),
     pendingReviewCountOverride: pendingReviewCount,
     avgSpeakScoreOverride: avgSpeakScoreOverride,
+    avgAccuracyOverride: (json['avg_accuracy'] as num?)?.toDouble(),
     modesSummary: modesSummary,
+    speakPassScore: parseSpeakPassScore(json['speak_pass_score']),
   );
 }

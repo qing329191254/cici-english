@@ -42,6 +42,7 @@ from app.services.content_import import (
 )
 from app.services.example_gen import ExampleNeed
 from app.services import zh_enrich
+from app.services.word_ipa import fill_parsed_ipa
 from app.services.zh_enrich import enrich_parsed_units
 
 logger = logging.getLogger(__name__)
@@ -760,6 +761,7 @@ async def commit_book_import(
             else:
                 detail += "，请配置大模型或手工填写后重试"
             raise HTTPException(status_code=400, detail=detail)
+    fill_parsed_ipa(parsed)
 
     existing_units = list(
         (

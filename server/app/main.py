@@ -25,7 +25,7 @@ from app.api.routes import (
     textbooks,
     word_sets,
 )
-from app.core.config import settings
+from app.core.config import require_production_secret, settings
 from app.db.init_db import init_db
 
 
@@ -42,6 +42,7 @@ def _ensure_sqlite_dir() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    require_production_secret()
     _ensure_sqlite_dir()
     await init_db()
     yield
@@ -78,6 +79,7 @@ app.include_router(word_sets.admin_router, prefix=settings.api_prefix)
 app.include_router(homework.teacher_router, prefix=settings.api_prefix)
 app.include_router(homework.student_router, prefix=settings.api_prefix)
 app.include_router(homework.teacher_reviews_router, prefix=settings.api_prefix)
+app.include_router(homework.admin_router, prefix=settings.api_prefix)
 app.include_router(points_mall.points_router, prefix=settings.api_prefix)
 app.include_router(points_mall.mall_router, prefix=settings.api_prefix)
 app.include_router(points_mall.teacher_router, prefix=settings.api_prefix)

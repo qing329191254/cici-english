@@ -117,6 +117,13 @@ async def ensure_schema_patches(conn: AsyncConnection) -> None:
         column="speak_waived",
         ddl="ALTER TABLE homework_word_mastery ADD COLUMN speak_waived BOOLEAN DEFAULT 0",
     )
+    for column in ("choice_first_correct", "spell_first_correct"):
+        await _ensure_column(
+            conn,
+            table="homework_word_mastery",
+            column=column,
+            ddl=f"ALTER TABLE homework_word_mastery ADD COLUMN {column} BOOLEAN",
+        )
     await _rebuild_mall_orders_with_nullable_user(conn)
     await _ensure_column(
         conn,

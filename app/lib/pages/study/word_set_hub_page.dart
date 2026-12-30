@@ -40,14 +40,75 @@ class _WordSetHubPageState extends State<WordSetHubPage> {
   late DemoWordSet _wordSet;
   var _submittingHomework = false;
   final _homeworkApi = HomeworkApiService();
+  List<StudentSpeakReview> _reviews = const [];
+  var _reviewsFailed = false;
+  var _reviewsRequest = 0;
 
   @override
   void initState() {
     super.initState();
     _wordSet = widget.wordSet;
     if (_wordSet.source == WordSetSource.homework) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _reloadHomework());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _reloadHomework();
+        _loadReviews();
+      });
     }
+  }
+
+  Future<void> _loadReviews() async {
+    final hwId = _homeworkId;
+    if (hwId == null || !mounted) return;
+    final request = ++_reviewsRequest;
+    if (_reviewsFailed) setState(() => _reviewsFailed = false);
+    try {
+      final items = await _homeworkApi.listSpeakReviews(hwId);
+      if (!mounted || request != _reviewsRequest) return;
+      setState(() => _reviews = items);
+    } catch (_) {
+      if (!mounted || request != _reviewsRequest) return;
+      setState(() {
+        _reviews = const [];
+        _reviewsFailed = true;
+      });
+    }
+  }
+
+  List<Widget> _buildReviewsSection() {
+    if (!_isHomework || (_reviews.isEmpty && !_reviewsFailed)) return const [];
+    return [
+      const SizedBox(height: 8),
+      const Text(
+        '老师点评',
+        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+      ),
+      const SizedBox(height: 8),
+      if (_reviewsFailed)
+        CartoonCard(
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  '点评加载失败',
+                  style: TextStyle(
+                    color: AppTheme.muted,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              TextButton(onPressed: _loadReviews, child: const Text('重试')),
+            ],
+          ),
+        )
+      else
+        for (final review in _reviews)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _SpeakReviewCard(review: review),
+          ),
+      const SizedBox(height: 8),
+    ];
   }
 
   @override
@@ -259,6 +320,7 @@ class _WordSetHubPageState extends State<WordSetHubPage> {
     );
     if (!mounted) return;
     if (_isHomework) {
+      _loadReviews();
       await _reloadHomework();
     } else {
       setState(() {});
@@ -540,6 +602,7 @@ class _WordSetHubPageState extends State<WordSetHubPage> {
                   ],
                   ..._buildModeSections(wordSet),
                   ..._buildHomeworkSubmitSection(),
+                  ..._buildReviewsSection(),
                   const SizedBox(height: 8),
                   const Text(
                     '内容预览',
@@ -593,6 +656,66 @@ class _WordSetHubPageState extends State<WordSetHubPage> {
               const SliverToBoxAdapter(child: SizedBox(height: 28)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SpeakReviewCard extends StatelessWidget {
+  const _SpeakReviewCard({required this.review});
+
+  final StudentSpeakReview review;
+
+  @override
+  Widget build(BuildContext context) {
+    return CartoonCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  review.wordZh.isEmpty
+                      ? review.word
+                      : '${review.word} · ${review.wordZh}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF2FF),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '跟读 ${review.score} 分',
+                  style: const TextStyle(
+                    color: AppTheme.primary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            review.comment,
+            style: const TextStyle(
+              color: AppTheme.ink,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              height: 1.45,
+            ),
+          ),
+        ],
       ),
     );
   }

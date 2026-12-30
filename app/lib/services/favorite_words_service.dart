@@ -315,7 +315,7 @@ class FavoriteWordsService extends ChangeNotifier {
       wordKey: key,
       en: word.en.trim(),
       zh: word.zh.trim(),
-      ipa: (word.ipaUk ?? word.ipaUs ?? '').trim(),
+      ipa: word.displayIpa.trim(),
       sourceType: sourceType,
       sourceTitle: sourceTitle.trim().isEmpty ? '其它' : sourceTitle.trim(),
       createdAt: DateTime.now(),

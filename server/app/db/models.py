@@ -108,6 +108,20 @@ class PointsSettings(Base):
     )
 
 
+class HomeworkSettings(Base):
+    """单行配置：作业过关规则。"""
+
+    __tablename__ = "homework_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    speak_pass_score: Mapped[int] = mapped_column(Integer, default=60)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+
 class PracticeCategory(Base):
     __tablename__ = "practice_categories"
 
@@ -431,6 +445,9 @@ class HomeworkWordMastery(Base):
     spell_passed: Mapped[bool] = mapped_column(Boolean, default=False)
     speak_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     speak_waived: Mapped[bool] = mapped_column(Boolean, default=False)
+    # 选择、拼写第一次作答是否答对；null 表示还没有记录
+    choice_first_correct: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    spell_first_correct: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
 
 class HomeworkSpeakReviewStatus(str, enum.Enum):

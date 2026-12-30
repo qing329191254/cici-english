@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user
 from app.db.models import Homework, HomeworkProgress, User, UserRole
 from app.db.session import get_db
+from app.schemas.homework import HomeworkSettingsOut
 from app.schemas.homework_modes import modes_or_all
 from app.schemas.speech import (
     SpeechAsrOut,
@@ -17,8 +18,9 @@ from app.schemas.speech import (
     SpeechTtsRequest,
     SpeechWarrantOut,
 )
-from app.services import oral_eval, volc_asr, volc_tts
-from app.services.homework_mastery import homework_words, record_speak_score
+from app.services import homework_speak, oral_eval, volc_asr, volc_tts
+from app.services.audio_quality import quality_issue
+from app.services.homework_mastery import homework_words, record_speak_score, speak_pass_score
 
 router = APIRouter(prefix="/speech", tags=["speech"])
 
@@ -48,6 +50,15 @@ async def speech_status(_: User = Depends(get_current_user)):
         tts_configured=tts,
         asr_configured=asr,
     )
+
+
+@router.get("/pass-score", response_model=HomeworkSettingsOut)
+async def speech_pass_score(
+    _: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """当前跟读过关分，供 App 判断薄弱词和评分颜色。"""
+    return HomeworkSettingsOut(speak_pass_score=await speak_pass_score(db))
 
 
 @router.post("/tts")
@@ -233,21 +244,37 @@ async def evaluate(
             detail=str(exc),
         ) from exc
 
+    pass_score = await speak_pass_score(db)
+    issue = quality_issue(result.raw, audio_bytes, overall=result.overall, pass_score=pass_score)
+    if issue:
+        raise HTTPException(status_code=422, detail=issue, headers={"X-Speech-Issue": "audio-quality"})
+
     details = None
     if isinstance(result.raw, dict):
         inner = result.raw.get("result")
         if isinstance(inner, dict):
             details = inner.get("details")
 
+    sync_error: str | None = None
     if homework_id is not None and speak_word is not None:
+        student_id = user.id
         await record_speak_score(
             db,
             homework_id=int(homework_id),
-            student_id=user.id,
+            student_id=student_id,
             word=speak_word,
             score=float(result.overall),
         )
         await db.commit()
+        sync_error = await homework_speak.save_submission(
+            db,
+            homework_id=int(homework_id),
+            student_id=student_id,
+            word=speak_word,
+            score=float(result.overall),
+            audio=audio_bytes,
+            content_type=audio.content_type or "audio/wav",
+        )
 
     return SpeechEvalOut(
         overall=result.overall,
@@ -262,6 +289,8 @@ async def evaluate(
         warrant_id=result.warrant_id,
         record_id=result.record_id,
         details=details,
+        speak_pass_score=pass_score,
+        recording_sync_error=sync_error,
         phonemes=[
             SpeechPhonemeOut(
                 symbol=p.symbol,

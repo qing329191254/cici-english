@@ -1,7 +1,21 @@
+from pathlib import Path
 from typing import Annotated
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+DEFAULT_SECRET_KEY = "change-me-in-production"
+# 仓库里公开出现过的密钥，生产环境一律不能用。
+_PUBLIC_SECRET_KEYS = frozenset({
+    "",
+    DEFAULT_SECRET_KEY,
+    "replace-with-a-long-random-string",
+    "test-secret-for-pytest",
+    "ui-e2e-local-secret",
+})
+# 生产由 systemd 服务 cici-api 拉起，按进程所在的 cgroup 判断，不依赖 .env 里的开关。
+_CGROUP_FILE = Path("/proc/self/cgroup")
+_PRODUCTION_UNIT = "cici-api.service"
 
 
 class Settings(BaseSettings):
@@ -10,7 +24,7 @@ class Settings(BaseSettings):
     app_name: str = "Cici English API"
     debug: bool = True
     api_prefix: str = "/api/v1"
-    secret_key: str = "change-me-in-production"
+    secret_key: str = DEFAULT_SECRET_KEY
     access_token_expire_minutes: int = 60 * 24 * 7
     database_url: str = "sqlite+aiosqlite:///./data/cici_english.db"
     # NoDecode: 允许 .env / systemd 用逗号分隔，而不是 JSON 数组
@@ -98,3 +112,19 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+def is_production() -> bool:
+    try:
+        lines = _CGROUP_FILE.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return False
+    return any(_PRODUCTION_UNIT in line.split(":", 2)[-1].split("/") for line in lines)
+
+
+def require_production_secret() -> None:
+    """生产环境缺少自己的 SECRET_KEY 时拒绝启动，避免用公开密钥签发登录凭证。"""
+    if is_production() and settings.secret_key.strip() in _PUBLIC_SECRET_KEYS:
+        raise RuntimeError(
+            "生产环境未配置 SECRET_KEY：请在 server/.env 里设置一段足够长的随机字符串，再重启 cici-api"
+        )
